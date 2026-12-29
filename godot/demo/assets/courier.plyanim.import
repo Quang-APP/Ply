@@ -1,0 +1,14 @@
+[remap]
+
+importer="ply.runtime_v1"
+type="Resource"
+uid="uid://bwgprq2nacb7b"
+path="res://.godot/imported/courier.plyanim-86e5b26fd3d02857cef4daf37996963d.res"
+
+[deps]
+
+source_file="res://demo/assets/courier.plyanim"
+dest_files=["res://.godot/imported/courier.plyanim-86e5b26fd3d02857cef4daf37996963d.res"]
+
+[params]
+

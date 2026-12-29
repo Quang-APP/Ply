@@ -1,0 +1,1925 @@
+{
+  "schema": "ply.runtime",
+  "version": 1,
+  "canvas": {
+    "width": 960,
+    "height": 600
+  },
+  "bones": [
+    {
+      "id": "root",
+      "name": "Root",
+      "parent": null,
+      "rest": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 0
+    },
+    {
+      "id": "torso",
+      "name": "Torso",
+      "parent": "root",
+      "rest": {
+        "x": 0,
+        "y": -51,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 85
+    },
+    {
+      "id": "head",
+      "name": "Head",
+      "parent": "torso",
+      "rest": {
+        "x": 0,
+        "y": -72,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 0
+    },
+    {
+      "id": "leg_l",
+      "name": "Leg L",
+      "parent": "root",
+      "rest": {
+        "x": -27,
+        "y": 31,
+        "rotation": 1.82,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 68
+    },
+    {
+      "id": "shin_l",
+      "name": "Shin L",
+      "parent": "leg_l",
+      "rest": {
+        "x": 68,
+        "y": 0,
+        "rotation": -0.19,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 60
+    },
+    {
+      "id": "foot_l",
+      "name": "Foot L",
+      "parent": "shin_l",
+      "rest": {
+        "x": 60,
+        "y": 0,
+        "rotation": -1.48,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 0
+    },
+    {
+      "id": "leg_r",
+      "name": "Leg R",
+      "parent": "root",
+      "rest": {
+        "x": 27,
+        "y": 31,
+        "rotation": 1.33,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 68
+    },
+    {
+      "id": "shin_r",
+      "name": "Shin R",
+      "parent": "leg_r",
+      "rest": {
+        "x": 68,
+        "y": 0,
+        "rotation": 0.19,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 60
+    },
+    {
+      "id": "foot_r",
+      "name": "Foot R",
+      "parent": "shin_r",
+      "rest": {
+        "x": 60,
+        "y": 0,
+        "rotation": -1.48,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 0
+    },
+    {
+      "id": "arm_l",
+      "name": "Arm L",
+      "parent": "torso",
+      "rest": {
+        "x": -47,
+        "y": -27,
+        "rotation": 1.94,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 60
+    },
+    {
+      "id": "forearm_l",
+      "name": "Forearm L",
+      "parent": "arm_l",
+      "rest": {
+        "x": 60,
+        "y": 0,
+        "rotation": -0.3,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 52
+    },
+    {
+      "id": "arm_r",
+      "name": "Arm R",
+      "parent": "torso",
+      "rest": {
+        "x": 47,
+        "y": -27,
+        "rotation": 0.6,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 60
+    },
+    {
+      "id": "forearm_r",
+      "name": "Forearm R",
+      "parent": "arm_r",
+      "rest": {
+        "x": 60,
+        "y": 0,
+        "rotation": 0.5,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 52
+    },
+    {
+      "id": "hand_target",
+      "name": "Hand Target",
+      "parent": "root",
+      "rest": {
+        "x": 133,
+        "y": -20,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 0
+    },
+    {
+      "id": "scarf_a",
+      "name": "Scarf A",
+      "parent": "torso",
+      "rest": {
+        "x": -48,
+        "y": -50,
+        "rotation": 2.95,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 54
+    },
+    {
+      "id": "scarf_b",
+      "name": "Scarf B",
+      "parent": "scarf_a",
+      "rest": {
+        "x": 54,
+        "y": 0,
+        "rotation": 0.15,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 62
+    }
+  ],
+  "slots": [
+    {
+      "id": "left_heel",
+      "name": "left_heel",
+      "bone": "foot_l",
+      "attachment": "left_heel_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "right_heel",
+      "name": "right_heel",
+      "bone": "foot_r",
+      "attachment": "right_heel_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "left_shin",
+      "name": "left_shin",
+      "bone": "shin_l",
+      "attachment": "left_shin_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "right_shin",
+      "name": "right_shin",
+      "bone": "shin_r",
+      "attachment": "right_shin_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "left_leg",
+      "name": "left_leg",
+      "bone": "leg_l",
+      "attachment": "left_leg_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "right_leg",
+      "name": "right_leg",
+      "bone": "leg_r",
+      "attachment": "right_leg_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "left_arm",
+      "name": "left_arm",
+      "bone": "arm_l",
+      "attachment": "left_arm_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "left_forearm",
+      "name": "left_forearm",
+      "bone": "forearm_l",
+      "attachment": "left_forearm_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "scarf",
+      "name": "scarf",
+      "bone": "scarf_a",
+      "attachment": "scarf_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "body",
+      "name": "body",
+      "bone": "torso",
+      "attachment": "body_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "helmet",
+      "name": "helmet",
+      "bone": "head",
+      "attachment": "helmet_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "right_arm",
+      "name": "right_arm",
+      "bone": "arm_r",
+      "attachment": "right_arm_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "right_forearm",
+      "name": "right_forearm",
+      "bone": "forearm_r",
+      "attachment": "right_forearm_base",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "attachments": [
+    {
+      "id": "left_heel_base",
+      "name": "left_heel_base",
+      "slot": "left_heel",
+      "texture": "textures/boot.png",
+      "width": 64,
+      "height": 32,
+      "transform": {
+        "x": -18,
+        "y": -13,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "right_heel_base",
+      "name": "right_heel_base",
+      "slot": "right_heel",
+      "texture": "textures/boot.png",
+      "width": 64,
+      "height": 32,
+      "transform": {
+        "x": -15,
+        "y": -13,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "left_shin_base",
+      "name": "left_shin_base",
+      "slot": "left_shin",
+      "texture": "textures/leg_lower.png",
+      "width": 82,
+      "height": 36,
+      "transform": {
+        "x": -11,
+        "y": -18,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "right_shin_base",
+      "name": "right_shin_base",
+      "slot": "right_shin",
+      "texture": "textures/leg_lower.png",
+      "width": 82,
+      "height": 36,
+      "transform": {
+        "x": -11,
+        "y": -18,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "left_leg_base",
+      "name": "left_leg_base",
+      "slot": "left_leg",
+      "texture": "textures/leg_upper.png",
+      "width": 91,
+      "height": 38,
+      "transform": {
+        "x": -13,
+        "y": -19,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "right_leg_base",
+      "name": "right_leg_base",
+      "slot": "right_leg",
+      "texture": "textures/leg_upper.png",
+      "width": 91,
+      "height": 38,
+      "transform": {
+        "x": -13,
+        "y": -19,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "left_arm_base",
+      "name": "left_arm_base",
+      "slot": "left_arm",
+      "texture": "textures/arm_upper.png",
+      "width": 82,
+      "height": 32,
+      "transform": {
+        "x": -10,
+        "y": -16,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "left_forearm_base",
+      "name": "left_forearm_base",
+      "slot": "left_forearm",
+      "texture": "textures/arm_lower.png",
+      "width": 75,
+      "height": 32,
+      "transform": {
+        "x": -10,
+        "y": -16,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "scarf_base",
+      "name": "scarf_base",
+      "slot": "scarf",
+      "texture": "textures/scarf.png",
+      "width": 120,
+      "height": 32,
+      "transform": {
+        "x": 0,
+        "y": -16,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": {
+        "vertices": [
+          {
+            "x": 0,
+            "y": 0,
+            "u": 0.0,
+            "v": 0.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 1,
+                "x": 0,
+                "y": -16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 0,
+                "x": -54,
+                "y": -16
+              }
+            ]
+          },
+          {
+            "x": 0,
+            "y": 32,
+            "u": 0.0,
+            "v": 1.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 1,
+                "x": 0,
+                "y": 16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 0,
+                "x": -54,
+                "y": 16
+              }
+            ]
+          },
+          {
+            "x": 20,
+            "y": 0,
+            "u": 0.16666666666666666,
+            "v": 0.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 1,
+                "x": 20,
+                "y": -16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 0,
+                "x": -34,
+                "y": -16
+              }
+            ]
+          },
+          {
+            "x": 20,
+            "y": 32,
+            "u": 0.16666666666666666,
+            "v": 1.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 1,
+                "x": 20,
+                "y": 16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 0,
+                "x": -34,
+                "y": 16
+              }
+            ]
+          },
+          {
+            "x": 40,
+            "y": 0,
+            "u": 0.3333333333333333,
+            "v": 0.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 0.85,
+                "x": 40,
+                "y": -16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 0.15,
+                "x": -14,
+                "y": -16
+              }
+            ]
+          },
+          {
+            "x": 40,
+            "y": 32,
+            "u": 0.3333333333333333,
+            "v": 1.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 0.85,
+                "x": 40,
+                "y": 16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 0.15,
+                "x": -14,
+                "y": 16
+              }
+            ]
+          },
+          {
+            "x": 60,
+            "y": 0,
+            "u": 0.5,
+            "v": 0.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 0.35,
+                "x": 60,
+                "y": -16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 0.65,
+                "x": 6,
+                "y": -16
+              }
+            ]
+          },
+          {
+            "x": 60,
+            "y": 32,
+            "u": 0.5,
+            "v": 1.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 0.35,
+                "x": 60,
+                "y": 16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 0.65,
+                "x": 6,
+                "y": 16
+              }
+            ]
+          },
+          {
+            "x": 80,
+            "y": 0,
+            "u": 0.6666666666666666,
+            "v": 0.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 0,
+                "x": 80,
+                "y": -16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 1,
+                "x": 26,
+                "y": -16
+              }
+            ]
+          },
+          {
+            "x": 80,
+            "y": 32,
+            "u": 0.6666666666666666,
+            "v": 1.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 0,
+                "x": 80,
+                "y": 16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 1,
+                "x": 26,
+                "y": 16
+              }
+            ]
+          },
+          {
+            "x": 100,
+            "y": 0,
+            "u": 0.8333333333333334,
+            "v": 0.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 0,
+                "x": 100,
+                "y": -16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 1,
+                "x": 46,
+                "y": -16
+              }
+            ]
+          },
+          {
+            "x": 100,
+            "y": 32,
+            "u": 0.8333333333333334,
+            "v": 1.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 0,
+                "x": 100,
+                "y": 16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 1,
+                "x": 46,
+                "y": 16
+              }
+            ]
+          },
+          {
+            "x": 120,
+            "y": 0,
+            "u": 1.0,
+            "v": 0.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 0,
+                "x": 120,
+                "y": -16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 1,
+                "x": 66,
+                "y": -16
+              }
+            ]
+          },
+          {
+            "x": 120,
+            "y": 32,
+            "u": 1.0,
+            "v": 1.0,
+            "weights": [
+              {
+                "bone": "scarf_a",
+                "weight": 0,
+                "x": 120,
+                "y": 16
+              },
+              {
+                "bone": "scarf_b",
+                "weight": 1,
+                "x": 66,
+                "y": 16
+              }
+            ]
+          }
+        ],
+        "triangles": [
+          0,
+          1,
+          2,
+          1,
+          3,
+          2,
+          2,
+          3,
+          4,
+          3,
+          5,
+          4,
+          4,
+          5,
+          6,
+          5,
+          7,
+          6,
+          6,
+          7,
+          8,
+          7,
+          9,
+          8,
+          8,
+          9,
+          10,
+          9,
+          11,
+          10,
+          10,
+          11,
+          12,
+          11,
+          13,
+          12
+        ]
+      }
+    },
+    {
+      "id": "body_base",
+      "name": "body_base",
+      "slot": "body",
+      "texture": "textures/torso_teal.png",
+      "width": 120,
+      "height": 124,
+      "transform": {
+        "x": -60,
+        "y": -55,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "helmet_base",
+      "name": "helmet_base",
+      "slot": "helmet",
+      "texture": "textures/helmet_teal.png",
+      "width": 150,
+      "height": 120,
+      "transform": {
+        "x": -75,
+        "y": -77,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "right_arm_base",
+      "name": "right_arm_base",
+      "slot": "right_arm",
+      "texture": "textures/arm_upper.png",
+      "width": 82,
+      "height": 32,
+      "transform": {
+        "x": -10,
+        "y": -16,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "right_forearm_base",
+      "name": "right_forearm_base",
+      "slot": "right_forearm",
+      "texture": "textures/arm_lower.png",
+      "width": 75,
+      "height": 32,
+      "transform": {
+        "x": -10,
+        "y": -16,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "body_violet",
+      "name": "body_violet",
+      "slot": "body",
+      "texture": "textures/torso_violet.png",
+      "width": 120,
+      "height": 124,
+      "transform": {
+        "x": -60,
+        "y": -55,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "helmet_violet",
+      "name": "helmet_violet",
+      "slot": "helmet",
+      "texture": "textures/helmet_violet.png",
+      "width": 150,
+      "height": 120,
+      "transform": {
+        "x": -75,
+        "y": -77,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    }
+  ],
+  "skins": [
+    {
+      "id": "teal",
+      "name": "Teal",
+      "slots": {}
+    },
+    {
+      "id": "violet",
+      "name": "Violet",
+      "slots": {
+        "body": "body_violet",
+        "helmet": "helmet_violet"
+      }
+    }
+  ],
+  "default_skin": "teal",
+  "animations": [
+    {
+      "id": "idle",
+      "name": "Idle",
+      "duration": 2,
+      "loop": true,
+      "tracks": [
+        {
+          "bone": "torso",
+          "property": "y",
+          "keys": [
+            {
+              "time": 0,
+              "value": -51,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": -55,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 2,
+              "value": -51,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "head",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -0.045,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": 0.045,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 2,
+              "value": -0.045,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "arm_l",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 1.94,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": 2.04,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 2,
+              "value": 1.94,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "scarf_a",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 2.95,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": 3.07,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 2,
+              "value": 2.95,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "scarf_b",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0.1,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": 0.24,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": -0.1,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1.5,
+              "value": 0.1,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 2,
+              "value": 0.1,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "hand_target",
+          "property": "y",
+          "keys": [
+            {
+              "time": 0,
+              "value": -20,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": -27,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 2,
+              "value": -20,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "events": []
+    },
+    {
+      "id": "wave",
+      "name": "Wave",
+      "duration": 1.8,
+      "loop": true,
+      "tracks": [
+        {
+          "bone": "hand_target",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0,
+              "value": 133,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.35,
+              "value": 104,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.7,
+              "value": 130,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1.05,
+              "value": 104,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1.4,
+              "value": 130,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1.8,
+              "value": 133,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "hand_target",
+          "property": "y",
+          "keys": [
+            {
+              "time": 0,
+              "value": -20,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.35,
+              "value": -145,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.7,
+              "value": -125,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1.05,
+              "value": -145,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1.4,
+              "value": -125,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1.8,
+              "value": -20,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "head",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": -0.045,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.6,
+              "value": 0.14,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1.2,
+              "value": 0.1,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1.8,
+              "value": -0.045,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "torso",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.6,
+              "value": 0.06,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1.8,
+              "value": 0,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "scarf_b",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0.1,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.6,
+              "value": 0.28,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1.2,
+              "value": -0.2,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1.8,
+              "value": 0.1,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "time": 0.35,
+          "name": "wave_peak",
+          "value": "hello"
+        },
+        {
+          "time": 1.05,
+          "name": "wave_peak",
+          "value": "hello"
+        }
+      ]
+    },
+    {
+      "id": "walk",
+      "name": "Walk",
+      "duration": 1,
+      "loop": true,
+      "tracks": [
+        {
+          "bone": "leg_l",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 1.3,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": 2.1,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": 1.3,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "leg_r",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 2.1,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": 1.3,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": 2.1,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "shin_l",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0.15,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.25,
+              "value": -0.5,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": 0.25,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": 0.15,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "shin_r",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0.25,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": 0.15,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.75,
+              "value": -0.5,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": 0.25,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "root",
+          "property": "y",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.25,
+              "value": -8,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": 0,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.75,
+              "value": -8,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": 0,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "arm_l",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 2.3,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": 1.3,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": 2.3,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "hand_target",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0,
+              "value": 125,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": 85,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": 125,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "bone": "scarf_b",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0.1,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": 0.32,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            },
+            {
+              "time": 1,
+              "value": 0.1,
+              "interpolation": "bezier",
+              "curve": [
+                0.42,
+                0,
+                0.58,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "time": 0,
+          "name": "footstep",
+          "value": "left"
+        },
+        {
+          "time": 0.5,
+          "name": "footstep",
+          "value": "right"
+        }
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "right_arm_ik",
+      "name": "Right arm IK",
+      "upper": "arm_r",
+      "lower": "forearm_r",
+      "target": "hand_target",
+      "mix": 1,
+      "bend": -1
+    }
+  ]
+}
