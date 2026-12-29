@@ -1,0 +1,29 @@
+#ifndef AppVersion
+  #error AppVersion is required
+#endif
+[Setup]
+AppId={{0290A581-EBF2-423D-B3C3-33767C563DAB}
+AppName=Ply
+AppVersion={#AppVersion}
+AppPublisher=Quang-APP
+DefaultDirName={localappdata}\Programs\Ply
+DefaultGroupName=Ply
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=..\dist
+OutputBaseFilename=ply-{#AppVersion}-windows-x86_64-setup
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayIcon={app}\ply.exe
+CloseApplications=yes
+RestartApplications=no
+[Files]
+Source: "..\target\release\ply.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+[Icons]
+Name: "{userprograms}\Ply"; Filename: "{app}\ply.exe"; WorkingDir: "{app}"
+[Run]
+Filename: "{app}\ply.exe"; Description: "Launch Ply"; Flags: nowait postinstall skipifsilent

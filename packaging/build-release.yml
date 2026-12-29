@@ -1,0 +1,135 @@
+name: Ply build and release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ply-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Rust and native graphics
+        run: |
+          rustup update stable
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libwayland-dev libvulkan1 mesa-vulkan-drivers libgtk-3-dev libxcb1-dev desktop-file-utils
+      - uses: Swatinem/rust-cache@v2
+      - name: Test and build
+        shell: bash
+        run: |
+          cargo test --locked -j 2
+          cargo build --release --locked -j 2
+      - name: Package and verify clean installation
+        shell: bash
+        run: |
+          sh packaging/linux.sh
+          check="$(mktemp -d)"
+          tar -xzf dist/ply-*-linux-x86_64.tar.gz -C "$check"
+          mkdir -p "$check/home" "$check/data"
+          cd "$check"/ply-*-linux-x86_64
+          HOME="$check/home" XDG_DATA_HOME="$check/data" sh install.sh
+          desktop-file-validate "$check/data/applications/io.github.quangapp.Ply.desktop"
+          "$check/home/.local/bin/ply" --version
+          HOME="$check/home" XDG_DATA_HOME="$check/data" sh uninstall.sh
+          test ! -e "$check/home/.local/bin/ply"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ply-linux-installer
+          path: dist/ply-*-linux-x86_64.tar.gz
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test and build Windows
+        run: |
+          cargo test --locked -j 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --release --locked -j 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package and verify setup
+        shell: pwsh
+        run: |
+          $line = Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1
+          $version = $line.Matches[0].Groups[1].Value
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          & $iscc "/DAppVersion=$version" packaging/ply.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup = (Resolve-Path "dist/ply-$version-windows-x86_64-setup.exe").Path
+          $check = Join-Path $env:RUNNER_TEMP 'Ply-install-smoke'
+          $result = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$check`"" -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Installer failed: $($result.ExitCode)" }
+          $app = Join-Path $check 'ply.exe'
+          if (!(Test-Path $app)) { throw 'Missing installed executable' }
+          $result = Start-Process -FilePath $app -ArgumentList '--version' -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Version smoke failed: $($result.ExitCode)" }
+          $uninstaller = Join-Path $check 'unins000.exe'
+          $result = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Uninstaller failed: $($result.ExitCode)" }
+          Compress-Archive -Path target/release/ply.exe,README.md -DestinationPath "dist/ply-$version-windows-x86_64-portable.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ply-windows-installers
+          path: |
+            dist/*-setup.exe
+            dist/*-portable.zip
+          if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ply-*-installer*
+          path: release
+          merge-multiple: true
+      - name: Publish reviewed preview build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -1)
+          test -n "$version"
+          tag="v${version}-build.${GITHUB_SHA:0:12}"
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" != "$GITHUB_SHA" ]; then
+            echo "Newer main commit; skip stale release."
+            exit 0
+          fi
+          if [ -d godot ]; then
+            (cd godot && zip -q -r "../release/ply-$version-godot.zip" . -x '*/.godot/*' '.godot/*')
+          fi
+          cd release
+          test -f "ply-$version-linux-x86_64.tar.gz"
+          test -f "ply-$version-windows-x86_64-setup.exe"
+          test -f "ply-$version-windows-x86_64-portable.zip"
+          sha256sum ply-* > SHA256SUMS.txt
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already published; preserving its assets."
+            exit 0
+          fi
+          gh release create "$tag" ply-* SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease \
+            --title "Ply $version Preview" --notes "Native 2D animation editor development preview. Linux: extract and run ./install.sh (no sudo). Windows: run setup.exe; portable ZIP also available. See README for verified features and limitations. Installer and runtime assets are unsigned."

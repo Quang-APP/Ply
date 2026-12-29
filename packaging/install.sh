@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+bin_dir="$HOME/.local/bin"
+data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
+install -d "$bin_dir" "$data_dir/applications" "$data_dir/icons/hicolor/scalable/apps"
+tmp=$(mktemp "$bin_dir/.ply.XXXXXX")
+trap 'rm -f "$tmp"' EXIT HUP INT TERM
+install -m 755 "$here/ply" "$tmp"
+mv -f "$tmp" "$bin_dir/ply"
+install -m 644 "$here/ply.svg" "$data_dir/icons/hicolor/scalable/apps/io.github.quangapp.Ply.svg"
+# Desktop Exec quoting follows the freedesktop specification.
+exec_path=$(printf '%s' "$bin_dir/ply" | sed 's/[\\`"$]/\\&/g; s/%/%%/g')
+desktop=$(mktemp "$data_dir/applications/.ply.XXXXXX")
+trap 'rm -f "$tmp" "$desktop"' EXIT HUP INT TERM
+cat > "$desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Ply
+Comment=2D skeletal animation
+Exec="$exec_path" %f
+Icon=io.github.quangapp.Ply
+Terminal=false
+Categories=Graphics;2DGraphics;
+StartupNotify=true
+DESKTOP
+chmod 644 "$desktop"
+mv -f "$desktop" "$data_dir/applications/io.github.quangapp.Ply.desktop"
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$data_dir/applications" || :
+printf 'Ply installed. Open it from your application menu.\n'
