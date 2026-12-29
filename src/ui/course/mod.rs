@@ -248,11 +248,13 @@ impl Course{
    let area=Rect::from_min_size(pos2(0.,0.),vec2(width,160.));
    let mut rects=Vec::new();
    for open in [false,true]{
-    let _=ctx.run_ui(egui::RawInput{screen_rect:Some(area),..Default::default()},|ui|{
+    let mut out=ctx.run_ui(egui::RawInput{screen_rect:Some(area),..Default::default()},|ui|{
      let mut u=child(ui,"test-disclosure",area.shrink(10.));
      let r=disclosure(&mut u,"Details",open);
      rects.push(r.rect);
     });
+    // This layout-only test has no renderer; explicitly discard texture uploads.
+    out.textures_delta.clear();
    }
    assert_eq!(rects[0],rects[1]);assert_eq!(rects[0].height(),28.);
    assert!((rects[0].width()-(width-20.)).abs()<1.);
@@ -267,7 +269,9 @@ impl Course{
     c.page=page;
     for mode in if matches!(page,Page::Lesson(_)){0..4}else{0..1}{
      c.details=mode==1||mode==2;c.show_demo=mode==2;c.live=if mode==3{Some(live::Live::completed_for_test())}else{None};c.demo.value=0.42;c.demo.choice=1;
-     let out=ctx.run_ui(egui::RawInput{screen_rect:Some(frame),..Default::default()},|ui|{let _=c.dock(ui,frame,None);});
+     let mut out=ctx.run_ui(egui::RawInput{screen_rect:Some(frame),..Default::default()},|ui|{let _=c.dock(ui,frame,None);});
+     // Tessellate geometry without a renderer; explicitly discard texture uploads.
+     out.textures_delta.clear();
      assert!(!out.shapes.is_empty());
      for p in ctx.tessellate(out.shapes,out.pixels_per_point){if let egui::epaint::Primitive::Mesh(m)=p.primitive{assert!(m.vertices.iter().all(|v|v.pos.x.is_finite()&&v.pos.y.is_finite()));}}
     }
