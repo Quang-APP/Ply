@@ -1,0 +1,8 @@
+Private, noncommercial course study artwork.
+Alien: Copyright (c) 2013 Esoteric Software LLC.
+Owl: Copyright (c) 2018 Esoteric Software LLC.
+Source: https://github.com/EsotericSoftware/spine-runtimes/tree/4.2/examples/alien
+https://github.com/EsotericSoftware/spine-runtimes/tree/4.2/examples/owl
+Each individual upstream LICENSE.txt is included. The images may be redistributed only accompanied by that license and may not be used commercially. The source project files are public domain and may serve as the basis of derivatives.
+Adaptation into Ply: original full-resolution source image parts, source bone/mesh weighting, original authored motions sampled into editable local keys (source transform constraints baked, not live). Owl animated shear represented by affine helper bones, per-influence deforms converted into equivalent attachment-local offsets, actual Ply directional additive mix built over four authored source poses. Alien eye two-tone tint baked into texture; clips run/jump/hit retained; unsupported death effects excluded. Canvas padding added without changing relative poses. Course practice variants (single key exercises, edited mix controls, etc.) are Ply educational adaptations, not original author animations. No proprietary Spine runtime used.
+This art is not covered by Ply's private source status. Keep these license notices with any copies or exports. For future public/commercial builds disable private-course-art and remove the private-art directory and the private study screenshot references.

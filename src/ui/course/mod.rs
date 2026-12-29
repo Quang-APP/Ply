@@ -42,10 +42,32 @@ fn disclosure(ui:&mut Ui,label:&str,open:bool)->egui::Response{
  ui.ctx().accesskit_node_builder(resp.id,|node|node.set_expanded(open^resp.clicked()));
  resp
 }
-fn prefer_current(id:&str)->bool{matches!(id,"view"|"parts"|"smock"|"finish")}
+fn artist_lesson(id:&str)->bool{practice::PRIVATE_ART&&matches!(id,"parts"|"walk"|"mesh"|"weights"|"deform"|"keys"|"curve"|"timing"|"idle"|"flight"|"event"|"swap"|"additive")}
+fn prefer_current(id:&str)->bool{matches!(id,"view"|"parts"|"smock"|"finish")&&!artist_lesson(id)}
+fn artist_cue(id:&str,phase:u8)->Option<&'static str>{Some(match id{
+ "parts"=>if phase==0{q("In Setup > Slots, hide front-thigh.","Trong Thiết lập > Slot, ẩn front-thigh.")}else{q("Inspect the knee overlap, then restore front-thigh.","Xem phần chồng ở gối, rồi hiện lại front-thigh.")},
+ "walk"=>if phase==0{q("Animate walk; scrub near the start.","Hoạt ảnh walk; kéo gần đầu.")}else{q("Scrub past 70%; compare the supporting leg.","Kéo qua 70%; so sánh chân chịu lực.")},
+ "mesh"=>q("In Assets choose body. Press M, 2, then click inside one triangle.","Trong Tài nguyên chọn body. Nhấn M, 2 rồi bấm trong một tam giác."),
+ "weights"=>q("Assets > body, M, W. Inspect a two-weight vertex; adjust one influence slightly and Set normalized weight.","Tài nguyên > body, M, W. Xem đỉnh hai trọng số; chỉnh nhẹ một ảnh hưởng rồi Đặt trọng số chuẩn hóa."),
+ "deform"=>if phase==0{q("In Animate choose the authored left pose.","Trong Hoạt ảnh chọn dáng gốc left.")}else{q("Choose right. Inspect the beak, eye fit and feather contour.","Chọn right. Xem mỏ, viền mắt và lông.")},
+ "keys"=>q("Make a 2 s clip. Select upper-back-arm; K at 0, R at 1 s, then K at 2 s.","Tạo clip 2 giây. Chọn upper-back-arm; K ở 0, R ở 1 giây rồi K ở 2 giây."),
+ "curve"=>q("Arm timing practice: set a rotation key to Bézier, open Curve.","Arm timing practice: đổi key xoay sang Bézier, mở Đường cong."),
+ "timing"=>q("Move the middle rotation key from 0.8 s toward 1.2 s.","Dời key xoay giữa từ 0,8 giây về 1,2 giây."),
+ "idle"=>q("Make a 2 s looping clip. Key tail-feathers at 0, rotate at 1 s, match the start at 2 s.","Tạo clip lặp 2 giây. Key tail-feathers tại 0, xoay ở 1 giây, khớp đầu ở 2 giây."),
+ "flight"=>match phase{
+  0=>q("Animate jump; scrub below 0.12 s.","Hoạt ảnh jump; kéo dưới 0,12 giây."),
+  1=>q("Scrub near the apex at 0.33 s.","Kéo gần đỉnh tại 0,33 giây."),
+  _=>q("Scrub above 0.60 s. Compare the recovery.","Kéo qua 0,60 giây. So sánh hồi thế.")
+ },
+ "event"=>q("In jump, add an event named landing_fx at 0.60 s.","Trong jump, thêm sự kiện tên landing_fx ở 0,60 giây."),
+ "swap"=>if phase<=1{q("Animate Wink practice; in slot L_eye-closed at 0.5 s choose L_eye-closed.","Hoạt ảnh Wink practice; ở slot L_eye-closed tại 0,5 giây chọn L_eye-closed.")}else{q("At 0.7 s choose No attachment.","Tại 0,7 giây chọn Không ảnh gắn.")},
+ "additive"=>if phase==0{q("F3: Direction practice. Layer 2: Additive, weight 0.5; scroll to XY and move it.","F3: Direction practice. Lớp 2: Cộng thêm, trọng số 0,5; cuộn tới XY rồi kéo.")}else{q("Scrub past 0.5 s; inspect eyes and idle.","Kéo qua 0,5 giây; xem mắt và idle.")},
+ _=>return None
+})}
+
 /// One imperative cue. The full bilingual rationale and exact instructions
 /// remain available under Details, rather than competing with the real editor.
-fn cue(id:&str,phase:u8,guide:bool,mechanical:bool)->&'static str{match id{
+fn cue(id:&str,phase:u8,guide:bool,mechanical:bool)->&'static str{if artist_lesson(id){if let Some(c)=artist_cue(id,phase){return c}}match id{
  "view"=>match phase{
   0=>q("Press H and drag the canvas, or scroll to zoom.","Nhấn H rồi kéo vùng vẽ, hoặc cuộn để phóng."),
   1=>q("Press F to fit the artwork.","Nhấn F để vừa khung hình."),
@@ -119,7 +141,7 @@ impl Course{
   let r=icon(ui,icons::DOTS,false,26.,q("Practice options","Tùy chọn luyện tập"),"");
   popup(&r,218.,|ui|{
    if l.id!="smock"&&menu_row(ui,q("Open practice copy","Mở bản luyện tập"),"",Some(icons::FOLDER)).clicked(){ui.close();*action=Some(Action::Open(starter))}
-   if !advanced::is_advanced(l.id)&&menu_row(ui,if self.live.is_some(){q("Restart current check","Kiểm tra lại dự án")}else{q("Use current project","Dùng dự án hiện tại")},"",Some(icons::UNDO)).clicked(){ui.close();if let Some(e)=e{self.start_live(e,false)}}
+   if !artist_lesson(l.id)&&!advanced::is_advanced(l.id)&&menu_row(ui,if self.live.is_some(){q("Restart current check","Kiểm tra lại dự án")}else{q("Use current project","Dùng dự án hiện tại")},"",Some(icons::UNDO)).clicked(){ui.close();if let Some(e)=e{self.start_live(e,false)}}
    if let Some(f)=finished{if menu_row(ui,q("Open reference copy","Mở bản tham khảo"),"",Some(icons::COPY)).clicked(){ui.close();*action=Some(Action::Open(f))}}
   });
  }
@@ -192,6 +214,10 @@ impl Course{
  fn lesson(&mut self,ui:&mut Ui,i:usize,e:Option<&Editor>,action:&mut Option<Action>){
   let l=lessons()[i];let t=theme();
   ui.add(egui::Label::new(egui::RichText::new(l.name.s()).font(bold(16.)).color(t.text)).wrap());
+  if let Some(artist)=l.exercises().0.artist_name().filter(|_|practice::PRIVATE_ART){
+   note(ui,&format!("{artist} · Esoteric Software"));
+   note(ui,q("Private noncommercial study","Bài tập riêng phi thương mại"));
+  }
   ui.add_space(8.);
   let active=self.live.is_some();let passed=self.live.as_ref().is_some_and(|l|l.passed);
   if passed{
@@ -217,9 +243,14 @@ impl Course{
    note(ui,l.goal.s());ui.add_space(4.);ui.label(l.watch.s());ui.add_space(4.);
    ui.label(l.editor.s());
    if l.id=="reuse"{ui.hyperlink_to(q("Peasant · ruberboy (CC0 source)","Peasant · ruberboy (nguồn CC0)"),"https://opengameart.org/content/peasantanimated");}
-   if matches!(l.id,"export"|"finish"){
+   if matches!(l.id,"export"|"finish")||practice::PRIVATE_ART&&l.id=="walk"{
     let credit=q("Reference: Klea by Skadii · CC BY 4.0. Converted to Ply; original artwork unchanged.","Tham khảo: Klea của Skadii · CC BY 4.0. Chuyển sang Ply; hình gốc giữ nguyên.");
     note(ui,credit);ui.hyperlink_to("Skadii · original source","https://rigby2d.com/demos/#community-klea");ui.hyperlink_to(q("CC BY 4.0 license","Giấy phép CC BY 4.0"),"https://creativecommons.org/licenses/by/4.0/");
+   }
+   if let Some(artist)=l.exercises().0.artist_name().filter(|_|practice::PRIVATE_ART){
+    note(ui,q("Original artist art and rig adapted to Ply. Authored constraints sampled into keys; not live source constraints. Keep the original license with copies and exports. No commercial use.","Hình và rig họa sĩ gốc được chuyển sang Ply. Ràng buộc gốc đã bake thành key, không trực tiếp. Giữ giấy phép gốc cùng bản sao và tệp xuất. Không dùng thương mại."));
+    let url=if artist=="Alien"{"https://github.com/EsotericSoftware/spine-runtimes/tree/4.2/examples/alien"}else{"https://github.com/EsotericSoftware/spine-runtimes/tree/4.2/examples/owl"};
+    ui.hyperlink_to(q("Original artwork and license","Hình gốc và giấy phép"),url);
    }
    note(ui,q("Practice copies use the usual unsaved-changes check.","Mở bản luyện tập có kiểm tra thay đổi chưa lưu."));
    if l.demo!=plan::Demo::Native&&disclosure(ui,q("Illustration","Minh họa"),self.show_demo).clicked(){self.show_demo=!self.show_demo;if !self.show_demo{self.pause()}}

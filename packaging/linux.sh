@@ -20,4 +20,8 @@ if [ -f assets/course/Klea.ply ]; then
   install -d "dist/$name/assets/course"
   install -m 644 assets/course/Klea-LICENSE.md assets/course/Klea-ATTRIBUTION.txt "dist/$name/assets/course/"
 fi
+if [ -d assets/course/private-art ]; then
+  install -d "dist/$name/assets/course/private-art"
+  install -m 644 assets/course/private-art/Alien-LICENSE.txt assets/course/private-art/Owl-LICENSE.txt assets/course/private-art/ATTRIBUTION.txt "dist/$name/assets/course/private-art/"
+fi
 tar -czf "dist/$name.tar.gz" -C dist "$name"

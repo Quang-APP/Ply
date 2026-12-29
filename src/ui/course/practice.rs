@@ -4,7 +4,7 @@ use glam::{Affine2,Vec2};
 use image::{Rgba,RgbaImage};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum Exercise { Arm,ArmParent,ArmBind,ArmDone,Ribbon,RibbonDone,Courier,ArmIdle,ArmAction,CourierLab,Lumen,Kelp,Klea }
+pub enum Exercise { Arm,ArmParent,ArmBind,ArmDone,Ribbon,RibbonDone,Courier,ArmIdle,ArmAction,CourierLab,Lumen,Kelp,Klea,Alien,AlienKeys,AlienTiming,Owl,OwlIdle,OwlSwap,OwlMix }
 impl Exercise {
  pub fn project(self)->Result<Project>{match self {
     Self::Arm=>arm(0),Self::ArmParent=>arm(1),Self::ArmBind=>arm(2),Self::ArmDone=>arm(3),Self::Ribbon=>ribbon(false),Self::RibbonDone=>ribbon(true),
@@ -14,7 +14,66 @@ impl Exercise {
     Self::Lumen=>embedded(include_bytes!("../../../assets/course/Lumen-MotionLab.ply")),
     Self::Kelp=>embedded(include_bytes!("../../../assets/course/Kelp-PathStudy.ply")),
     Self::Klea=>embedded(include_bytes!("../../../assets/course/Klea.ply")),
+    Self::Alien|Self::AlienKeys|Self::AlienTiming|Self::Owl|Self::OwlIdle|Self::OwlSwap|Self::OwlMix=>artist(self),
  }}
+}
+// Noncommercial artist examples are optional, embedded once as immutable
+// compressed PNG project bytes; parse/decode only on explicit practice launch.
+// Public builds can omit the feature and remove assets/course/private-art.
+pub const PRIVATE_ART:bool=cfg!(feature="private-course-art");
+impl Exercise{
+ pub fn artist_name(self)->Option<&'static str>{match self{
+  Self::Alien|Self::AlienKeys|Self::AlienTiming=>Some("Alien"),
+  Self::Owl|Self::OwlIdle|Self::OwlSwap|Self::OwlMix=>Some("Owl"),_=>None
+ }}
+}
+#[cfg(not(feature="private-course-art"))]
+fn artist(_e:Exercise)->Result<Project>{Err("Private noncommercial course art is not included in this build.".into())}
+#[cfg(feature="private-course-art")]
+fn artist(e:Exercise)->Result<Project>{
+ use ply::mixing::{MixMode,MixSource};
+ let n=e.artist_name().ok_or("Not an artist exercise")?;
+ let mut p=embedded(if n=="Alien"{include_bytes!("../../../assets/course/private-art/Alien.ply")}else{include_bytes!("../../../assets/course/private-art/Owl.ply")})?;
+ // Native editor's XY pad is mathematical (positive Y points up). Map
+ // source pose names to visual screen directions; names are from the owl's
+ // own orientation. Only the course mix control mapping changes.
+ if n=="Owl"{for m in &mut p.scene.mixes{for l in &mut m.layers{if let MixSource::Directional{points,..}=&mut l.source{for point in points{
+  match point.animation.as_str(){"anim-left"=>{point.x=1.;point.y=0.;},"anim-right"=>{point.x=-1.;point.y=0.;},"anim-up"=>{point.x=0.;point.y=1.;},"anim-down"=>{point.x=0.;point.y=-1.;},_=>{}}
+ }}}}}
+ // All variants start from the exact source art and rig. Deliberate lesson
+ // edits are made in-memory in a fresh copy, never modifying source assets.
+ match e{
+  Exercise::AlienKeys|Exercise::AlienTiming=>{
+   p.name="Alien · key practice · Esoteric Software (noncommercial)".into();
+   p.scene.animations.clear();p.scene.mixes.clear();
+   if e==Exercise::AlienTiming{
+    let aid=p.add_animation("Arm timing practice",2.)?;
+    let bone=p.scene.bones.iter().find(|b|b.name=="upper-back-arm").ok_or("Missing practice bone")?.clone();
+    let a=p.scene.animation_mut(&aid).ok_or("Missing clip")?;
+    for (t,v) in [(0.,bone.rest.rotation),(0.8,bone.rest.rotation+0.26),(2.,bone.rest.rotation)]{a.set_key(&bone.id,Property::Rotation,t,v)?;}
+   }
+  }
+  Exercise::OwlIdle=>{
+   p.name="Owl · tail idle practice · Esoteric Software (noncommercial)".into();
+   p.scene.animations.clear();p.scene.mixes.clear();
+  }
+  Exercise::OwlSwap=>{
+   p.name="Owl · wink practice · Esoteric Software (noncommercial)".into();
+   p.scene.mixes.clear();p.scene.animations.clear();
+   let aid=p.add_animation("Wink practice",1.)?;
+   let slot=p.scene.slots.iter().find(|s|s.name=="L_eye-closed").ok_or("Missing eye slot")?.id.clone();
+   // Seed the explicit empty attachment at start. User creates the close and
+   // reopen keys; no other slots are touched.
+   p.scene.animation_mut(&aid).unwrap().set_attachment(&slot,0.,None)?;
+  }
+  Exercise::OwlMix=>{
+   p.name="Owl · directional practice · Esoteric Software (noncommercial)".into();
+   let mix=p.scene.mixes.iter_mut().find(|m|m.id=="mix-xy").ok_or("Missing direction mix")?;
+   mix.name="Direction practice".into();mix.layers[1].mode=MixMode::Override;mix.layers[1].weight=1.;
+  }
+  _=>{}
+ }
+ p.synchronize_version();p.validate()?;Ok(p)
 }
 // The mechanical action and starter derive from the same course rig; no
 // repeated raster payload. This replaces previously rejected character art.
@@ -123,6 +182,18 @@ fn ribbon(done:bool)->Result<Project>{
 #[cfg(test)]mod tests{
  use super::*;
  #[test]fn every_exercise_is_portable_and_valid(){for e in [Exercise::Arm,Exercise::ArmParent,Exercise::ArmBind,Exercise::ArmDone,Exercise::Ribbon,Exercise::RibbonDone,Exercise::Courier,Exercise::ArmIdle,Exercise::ArmAction,Exercise::CourierLab,Exercise::Lumen,Exercise::Kelp,Exercise::Klea]{let p=e.project().unwrap();p.validate().unwrap();assert!(!p.scene.slots.is_empty());for t in p.textures.values(){t.decode().unwrap();}let text=serde_json::to_vec(&p).unwrap();let copy:Project=serde_json::from_slice(&text).unwrap();assert_eq!(p,copy);}}
+ #[cfg(feature="private-course-art")]
+ #[test]fn private_artist_fixtures_are_valid_and_only_one_texture_payload_each(){
+  let alien=Exercise::Alien.project().unwrap();let owl=Exercise::Owl.project().unwrap();
+  assert_eq!(alien.scene.animations.iter().map(|a|a.name.as_str()).collect::<Vec<_>>(),vec!["run","jump","hit"]);
+  assert_eq!(owl.scene.animations.len(),7);assert_eq!(owl.scene.mixes[0].layers.len(),3);
+  for e in [Exercise::Alien,Exercise::AlienKeys,Exercise::AlienTiming,Exercise::Owl,Exercise::OwlIdle,Exercise::OwlSwap,Exercise::OwlMix]{
+   let p=e.project().unwrap();p.validate().unwrap();assert_eq!(p.textures,if e.artist_name()==Some("Alien"){alien.textures.clone()}else{owl.textures.clone()});
+   let encoded=serde_json::to_vec(&p).unwrap();let copy:Project=serde_json::from_slice(&encoded).unwrap();assert_eq!(p,copy);
+  }
+  assert!(Exercise::AlienKeys.project().unwrap().scene.animations.is_empty());
+  assert!(Exercise::OwlIdle.project().unwrap().scene.animations.is_empty());
+ }
  #[test]fn high_resolution_plate_preserves_world_joint_centers(){
   for stage in [0,3]{
    let p=arm(stage).unwrap();let rig=p.validate().unwrap();let pose=rig.evaluate(&p.scene,None,0.,false);

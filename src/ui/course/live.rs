@@ -2,7 +2,7 @@
 //! fingerprints are recomputed only after a committed edit; playback/scrub
 //! checks inspect only the current playhead. No project clone or idle timer.
 use super::super::editor::{Editor,Mode,Tree,Tool};
-use ply::model::{Property,Id,Runtime,Animation};
+use ply::model::{Property,Id,Runtime,Animation,Mesh,Interpolation};
 use std::{collections::{BTreeMap,BTreeSet},hash::{Hash,Hasher,DefaultHasher}};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
@@ -17,7 +17,7 @@ fn signature(e:&Editor,id:&str)->u64{signature_scene(&e.project.scene,id)}
 fn signature_scene(p:&Runtime,id:&str)->u64{
  let mut h=DefaultHasher::new();
  match id{
-  "parts"=>for s in &p.slots{s.id.hash(&mut h);s.visible.hash(&mut h)},
+  "parts"=>{let specific=p.slots.iter().any(|s|s.name=="front-thigh");for s in p.slots.iter().filter(|s|!specific||s.name=="front-thigh"){s.id.hash(&mut h);s.visible.hash(&mut h)}},
   "skin"=>{for s in &p.skins{s.id.hash(&mut h);s.slots.hash(&mut h)}}
   "fk"|"ik"=>{for b in &p.bones{if id=="fk"||p.constraints.iter().any(|c|c.target==b.id){b.id.hash(&mut h);if id=="fk"{hash_f(&mut h,b.rest.rotation)}else{hash_f(&mut h,b.rest.x);hash_f(&mut h,b.rest.y);}}}for a in &p.animations{for t in &a.tracks{if (id=="fk"&&t.property==Property::Rotation)||(id=="ik"&&matches!(t.property,Property::X|Property::Y)&&p.constraints.iter().any(|c|c.target==t.bone)){t.bone.hash(&mut h);t.property.hash(&mut h);for k in &t.keys{hash_f(&mut h,k.time);hash_f(&mut h,k.value)}}}}}
   "keys"|"idle"|"curve"|"timing"=>for a in &p.animations{a.id.hash(&mut h);for t in &a.tracks{t.bone.hash(&mut h);t.property.hash(&mut h);for k in &t.keys{if id!="curve"{hash_f(&mut h,k.time)}if matches!(id,"keys"|"idle"){hash_f(&mut h,k.value)}if id=="curve"{(k.interpolation as u8).hash(&mut h);for v in k.curve{hash_f(&mut h,v)}}}}},
@@ -51,6 +51,11 @@ fn reach_action(a:&Animation)->bool{
  a.name=="Reach action"&&!a.looping&&marker(a,"contact").is_some()&&marker(a,"recover").is_some()
 }
 impl ActionProgress{
+ fn alien_update(&mut self,a:Option<&Animation>,time:f32){
+  let Some(a)=a.filter(|a|a.id=="anim-jump"&&!a.looping)else{self.clip=None;self.phase=0;return};
+  if self.clip.as_ref()!=Some(&a.id){self.clip=Some(a.id.clone());self.phase=0;}
+  match self.phase{0 if time<=0.12=>self.phase=1,1 if (time-0.33).abs()<=0.055=>self.phase=2,2 if time>=0.60=>self.phase=3,_=>{}}
+ }
  fn update(&mut self,a:Option<&Animation>,time:f32,mechanical:bool){
   let Some(a)=a.filter(|a|if mechanical{reach_action(a)}else{!a.looping})else{self.clip=None;self.phase=0;return};
   if self.clip.as_ref()!=Some(&a.id){self.clip=Some(a.id.clone());self.phase=0;}
@@ -64,15 +69,18 @@ impl ActionProgress{
   }
  }
 }
-struct EventGoal{clip:Id,time:f32,baseline:BTreeSet<(String,u32,String)>}
+struct EventGoal{clip:Id,time:f32,required:Option<&'static str>,baseline:BTreeSet<(String,u32,String)>}
 fn event_key(ev:&ply::model::Event)->(String,u32,String){(ev.name.clone(),ev.time.to_bits(),ev.value.clone())}
 impl EventGoal{
  fn new(scene:&Runtime)->Option<Self>{
   let a=scene.animations.iter().find(|a|reach_action(a))?;
-  Some(Self{clip:a.id.clone(),time:marker(a,"contact")?,baseline:a.events.iter().map(event_key).collect()})
+  Some(Self{clip:a.id.clone(),time:marker(a,"contact")?,required:None,baseline:a.events.iter().map(event_key).collect()})
+ }
+ fn alien(scene:&Runtime)->Option<Self>{
+  let a=scene.animation("anim-jump")?;Some(Self{clip:a.id.clone(),time:0.60,required:Some("landing_fx"),baseline:a.events.iter().map(event_key).collect()})
  }
  fn added(&self,scene:&Runtime)->bool{
-  scene.animations.iter().find(|a|a.id==self.clip).is_some_and(|a|a.events.len()>self.baseline.len()&&a.events.iter().any(|ev|(ev.time-self.time).abs()<=0.05&&!self.baseline.contains(&event_key(ev))))
+  scene.animations.iter().find(|a|a.id==self.clip).is_some_and(|a|a.events.len()>self.baseline.len()&&a.events.iter().any(|ev|(ev.time-self.time).abs()<=0.05&&!self.baseline.contains(&event_key(ev))&&self.required.is_none_or(|name|ev.name==name)))
  }
 }
 #[derive(Clone)]
@@ -91,28 +99,50 @@ fn joint_goal(e:&Editor,id:&str,fixture:bool)->Option<JointGoal>{
  let parent=e.project.scene.bones.iter().find(|b|b.name==parent)?.id.clone();
  Some(JointGoal{start:glam::Vec2::from_array(start),end:glam::Vec2::from_array(end),parent})
 }
+// Artist-specific gates target meaningful source parts rather than unrelated edits.
+fn artist_body(p:&Runtime)->Option<&Mesh>{p.attachments.iter().find(|a|a.name=="body")?.mesh.as_ref()}
+fn body_split(old:&Mesh,new:&Mesh)->bool{
+ new.vertices.len()==old.vertices.len()+1&&new.triangles.len()==old.triangles.len()+6&&
+ new.vertices[..old.vertices.len()]==old.vertices&&new.vertices.last().is_some_and(|v|!v.weights.is_empty()&&(v.weights.iter().map(|w|w.weight).sum::<f32>()-1.).abs()<0.001)
+}
+fn artist_rotation<'a>(p:&Runtime,a:&'a Animation,bone:&str)->Option<&'a ply::model::Track>{let id=&p.bones.iter().find(|b|b.name==bone)?.id;a.tracks.iter().find(|t|&t.bone==id&&t.property==Property::Rotation)}
+fn artist_three_keys(p:&Runtime,a:&Animation,bone:&str)->bool{
+ (a.duration-2.).abs()<0.05&&artist_rotation(p,a,bone).is_some_and(|t|{
+  t.keys.len()>=3&&t.keys.iter().any(|k|k.time.abs()<0.04)&&t.keys.iter().any(|k|(k.time-1.).abs()<0.08&&(k.value-t.keys[0].value).abs()>0.02)&&t.keys.iter().any(|k|(k.time-2.).abs()<0.04)
+ })
+}
+fn timing_ready(p:&Runtime,a:&Animation)->bool{
+ let Some(t)=artist_rotation(p,a,"upper-back-arm")else{return false};
+ let Some(b)=p.bones.iter().find(|b|b.name=="upper-back-arm")else{return false};
+ a.name=="Arm timing practice"&&t.keys.len()==3&&t.keys[0].time.abs()<0.025&&(t.keys[2].time-2.).abs()<0.025&&
+ (t.keys[1].time-1.2).abs()<0.12&&(t.keys[0].value-b.rest.rotation).abs()<0.002&&(t.keys[1].value-b.rest.rotation-0.26).abs()<0.002&&(t.keys[2].value-b.rest.rotation).abs()<0.002
+}
+fn artist_curve(p:&Runtime,a:&Animation)->bool{a.name=="Arm timing practice"&&artist_rotation(p,a,"upper-back-arm").is_some_and(|t|t.keys.iter().any(|k|k.interpolation==Interpolation::Bezier))}
+fn artist_weight_pair(v:&ply::model::Vertex)->bool{v.weights.len()==2&&v.weights.iter().all(|w|matches!(w.bone.as_str(),"b3"|"b4")&&w.weight>0.0001)}
 pub struct Live{
  doc:u64,revision:u64,initial:u64,sig:u64,number:usize,now_number:usize,
  export:u64,bindings:BTreeMap<Id,Id>,changed_bindings:usize,known_bones:BTreeSet<Id>,goal:Option<JointGoal>,
  zoom:f32,pan:egui::Vec2,camera_moved:bool,fit_seen:bool,setup:bool,animate:bool,
  low:bool,high:bool,changed:bool,graph:bool,weight:Option<(Id,usize,u64)>,
- strike:ActionProgress,mechanical:bool,event_goal:Option<EventGoal>,event_seen:bool,advanced:super::advanced::Advanced,pub passed:bool,
+ strike:ActionProgress,mechanical:bool,artist:bool,mesh_goal:Option<Mesh>,event_goal:Option<EventGoal>,event_seen:bool,advanced:super::advanced::Advanced,pub passed:bool,
 }
 impl Live {
  pub fn new(e:&Editor,id:&str,fixture:bool)->Self{
   let (doc,revision,export)=e.course_stamp();let sig=signature(e,id);let n=count(e,id);
   let mechanical=fixture&&e.project.name.starts_with("Mechanical arm ·");
+  let artist=fixture&&super::practice::PRIVATE_ART&&(e.project.name.starts_with("Alien ·")||e.project.name.starts_with("Owl ·"));
   Self{doc,revision,initial:sig,sig,number:n,now_number:n,export,
    bindings:if id=="bind"{e.project.scene.slots.iter().map(|s|(s.id.clone(),s.bone.clone())).collect()}else{BTreeMap::new()},changed_bindings:0,known_bones:if matches!(id,"pivot"|"parent"){e.project.scene.bones.iter().map(|b|b.id.clone()).collect()}else{BTreeSet::new()},goal:joint_goal(e,id,fixture),
    zoom:e.camera.zoom,pan:e.camera.pan,camera_moved:false,fit_seen:false,setup:e.mode==Mode::Setup,animate:e.mode==Mode::Animate,
    low:false,high:false,changed:false,graph:false,weight:None,
-   strike:ActionProgress::default(),mechanical,event_goal:if mechanical&&id=="event"{EventGoal::new(&e.project.scene)}else{None},event_seen:false,advanced:super::advanced::Advanced::new(e,id),passed:false}
+   strike:ActionProgress::default(),mechanical,artist,mesh_goal:if artist&&id=="mesh"{artist_body(&e.project.scene).cloned()}else{None},
+   event_goal:if id=="event"&&artist{EventGoal::alien(&e.project.scene)}else if mechanical&&id=="event"{EventGoal::new(&e.project.scene)}else{None},event_seen:false,advanced:super::advanced::Advanced::new(e,id),passed:false}
  }
  #[cfg(test)]
  pub(super) fn completed_for_test()->Self{
   Self{doc:1,revision:1,initial:0,sig:1,number:0,now_number:1,export:0,bindings:BTreeMap::new(),changed_bindings:0,known_bones:BTreeSet::new(),goal:None,
    zoom:1.,pan:egui::Vec2::ZERO,camera_moved:false,fit_seen:false,setup:true,animate:false,low:false,high:false,
-   changed:true,graph:false,weight:None,strike:ActionProgress::default(),mechanical:false,event_goal:None,event_seen:false,advanced:super::advanced::Advanced::default(),passed:true}
+   changed:true,graph:false,weight:None,strike:ActionProgress::default(),mechanical:false,artist:false,mesh_goal:None,event_goal:None,event_seen:false,advanced:super::advanced::Advanced::default(),passed:true}
  }
  pub fn phase(&self,id:&str)->u8{match id{
   "view"=>if !self.camera_moved{0}else if !self.fit_seen{1}else if !self.animate{2}else{3},
@@ -143,8 +173,15 @@ impl Live {
    "walk"=>clip.is_some_and(|a|a.name.split_whitespace().any(|n|n.eq_ignore_ascii_case("walk"))),
    _=>clip.is_some()
   };
-  if e.mode==Mode::Animate&&eligible{self.low|=fraction<0.25;self.high|=fraction>0.70;}
-  if id=="flight"&&e.mode==Mode::Animate{self.strike.update(clip,e.time,self.mechanical);}
+  if e.mode==Mode::Animate&&eligible{
+   if self.artist&&id=="deform"{
+    if !e.pose_dirty{
+     if clip.is_some_and(|a|a.id=="anim-left"){self.low=true;}
+     if self.low&&clip.is_some_and(|a|a.id=="anim-right"){self.high=true;}
+    }
+   }else{self.low|=fraction<0.25;self.high|=fraction>0.70;}
+  }
+  if id=="flight"&&e.mode==Mode::Animate&&!e.pose_dirty{if self.artist{self.strike.alien_update(clip,e.time)}else{self.strike.update(clip,e.time,self.mechanical);}}
   self.graph|=e.graph;
   let selected=if matches!(id,"pivot"|"parent"){e.selected_bone().and_then(|b|e.project.scene.bone(&b))}else{None};
   self.passed=match id{
@@ -158,14 +195,14 @@ impl Live {
    "ik"=>self.sig!=self.initial&&!e.pose_dirty&&e.mode==Mode::Animate&&e.project.scene.constraints.iter().any(|c|{let Some(lower)=e.project.scene.bone(&c.lower)else{return false};let (Some(&li),Some(&ti))=(e.rig.by_id.get(&c.lower),e.rig.by_id.get(&c.target))else{return false};e.pose.world[li].transform_point2(glam::Vec2::new(lower.length,0.)).distance(e.pose.world[ti].translation)<4.}),
    "walk"=>self.low&&self.high,
    "flight"=>self.strike.phase==3,
-   "mesh"=>self.now_number>self.number&&e.tool==Tool::Mesh,
+   "mesh"=>if self.artist{e.mode==Mode::Setup&&e.tool==Tool::Mesh&&e.selected_attachment().and_then(|id|e.project.scene.attachment(&id)).is_some_and(|a|a.name=="body")&&self.mesh_goal.as_ref().zip(artist_body(&e.project.scene)).is_some_and(|(old,new)|body_split(old,new))}else{self.now_number>self.number&&e.tool==Tool::Mesh},
    "weights"=>self.weight_changed(e),
-   "deform"=>self.low&&self.high&&e.project.scene.attachments.iter().any(|a|a.mesh.is_some()),
-   "keys"=>self.sig!=self.initial&&clip.is_some_and(|a|a.tracks.iter().any(|t|t.keys.len()>=3)),
-   "curve"=>self.sig!=self.initial&&self.now_number==self.number&&self.graph,
-   "timing"=>self.sig!=self.initial&&self.now_number==self.number,
-   "idle"=>self.sig!=self.initial&&loop_matches(e),
-   "event"=>if self.mechanical{self.event_seen}else{self.now_number>self.number},
+   "deform"=>self.low&&self.high&&e.project.scene.attachments.iter().any(|a|a.mesh.is_some())&&(!self.artist||!e.pose_dirty),
+   "keys"=>self.sig!=self.initial&&clip.is_some_and(|a|if self.artist{artist_three_keys(&e.project.scene,a,"upper-back-arm")}else{a.tracks.iter().any(|t|t.keys.len()>=3)}),
+   "curve"=>self.sig!=self.initial&&self.now_number==self.number&&self.graph&&(!self.artist||clip.is_some_and(|a|artist_curve(&e.project.scene,a))),
+   "timing"=>self.sig!=self.initial&&self.now_number==self.number&&(!self.artist||clip.is_some_and(|a|timing_ready(&e.project.scene,a))),
+   "idle"=>self.sig!=self.initial&&loop_matches(e)&&(!self.artist||clip.is_some_and(|a|artist_three_keys(&e.project.scene,a,"tail-feathers"))),
+   "event"=>if self.mechanical||self.artist{self.event_seen}else{self.now_number>self.number},
    "export"=>export!=self.export,
    "finish"=>self.setup&&self.animate&&self.low&&self.high,
    _=>false
@@ -174,7 +211,8 @@ impl Live {
  fn weight_changed(&mut self,e:&Editor)->bool{
   let Some(i)=e.selected_vertex else{self.weight=None;return false};
   let Some(id)=e.selected_attachment()else{self.weight=None;return false};
-  let Some(v)=e.project.scene.attachment(&id).and_then(|a|a.mesh.as_ref()).and_then(|m|m.vertices.get(i))else{self.weight=None;return false};
+  let Some(v)=e.project.scene.attachment(&id).filter(|a|!self.artist||a.name=="body").and_then(|a|a.mesh.as_ref()).and_then(|m|m.vertices.get(i))else{self.weight=None;return false};
+  if self.artist&&!artist_weight_pair(v){self.weight=None;return false}
   let mut h=DefaultHasher::new();for w in &v.weights{w.bone.hash(&mut h);hash_f(&mut h,w.weight);}let sig=h.finish();
   if let Some((old_id,old_i,old_sig))=&self.weight{if old_id==&id&&*old_i==i{return *old_sig!=sig&&!v.weights.is_empty()&&(v.weights.iter().map(|w|w.weight).sum::<f32>()-1.).abs()<0.001}}
   self.weight=Some((id,i,sig));false
@@ -187,6 +225,28 @@ mod tests {
  use super::*;
  use crate::ui::course::practice::Exercise;
  use ply::model::Interpolation;
+ #[cfg(feature="private-course-art")]
+ #[test]fn artist_tasks_require_real_source_mesh_and_target_keys(){
+  let mut p=Exercise::Owl.project().unwrap();let aid=p.scene.attachments.iter().find(|a|a.name=="body").unwrap().id.clone();
+  let old=artist_body(&p.scene).unwrap().clone();
+  assert!(!body_split(&old,&old));assert!(artist_weight_pair(&old.vertices[3]));assert!(!artist_weight_pair(&old.vertices[2]));
+  // Actual user action: split an authored source triangle, preserve all
+  // original vertices, weights and artwork. Model topology must remain valid.
+  p.insert_mesh_vertex(&aid,0,[1./3.,1./3.,1./3.]).unwrap();
+  assert!(body_split(&old,artist_body(&p.scene).unwrap()));p.validate().unwrap();
+  let mut wrong=artist_body(&p.scene).unwrap().clone();wrong.vertices[0].x+=1.;assert!(!body_split(&old,&wrong));
+  let p=Exercise::Alien.project().unwrap();let jump=p.scene.animation("anim-jump").unwrap();let mut a=ActionProgress::default();
+  a.alien_update(Some(jump),0.63);assert_eq!(a.phase,0);a.alien_update(Some(jump),0.1);assert_eq!(a.phase,1);a.alien_update(Some(jump),0.63);assert_eq!(a.phase,1);a.alien_update(Some(jump),0.33);assert_eq!(a.phase,2);a.alien_update(Some(jump),0.63);assert_eq!(a.phase,3);a.alien_update(p.scene.animation("anim-hit"),0.3);assert_eq!(a.phase,0);
+  let mut p=Exercise::Alien.project().unwrap();let event=EventGoal::alien(&p.scene).unwrap();
+  p.scene.animation_mut("anim-jump").unwrap().events.push(ply::model::Event{time:0.6,name:"wrong".into(),value:String::new()});assert!(!event.added(&p.scene));
+  p.scene.animation_mut("anim-jump").unwrap().events.push(ply::model::Event{time:0.34,name:"landing_fx".into(),value:String::new()});assert!(!event.added(&p.scene));
+  p.scene.animation_mut("anim-jump").unwrap().events.push(ply::model::Event{time:0.6,name:"landing_fx".into(),value:String::new()});assert!(event.added(&p.scene));
+  let mut p=Exercise::AlienTiming.project().unwrap();assert!(!timing_ready(&p.scene,&p.scene.animations[0]));assert!(!artist_curve(&p.scene,&p.scene.animations[0]));
+  p.scene.animations[0].tracks[0].keys[1].time=1.2;
+  assert!(timing_ready(&p.scene,&p.scene.animations[0]));
+  p.scene.animations[0].tracks[0].keys[1].value+=0.1;assert!(!timing_ready(&p.scene,&p.scene.animations[0]));
+  p.scene.animations[0].tracks[0].keys[0].interpolation=Interpolation::Bezier;assert!(artist_curve(&p.scene,&p.scene.animations[0]));
+ }
  #[test]fn signatures_ignore_unrelated_edits(){
   let mut p=Exercise::ArmDone.project().unwrap().scene;
   let fk=signature_scene(&p,"fk");p.bones[1].rest.x+=20.;

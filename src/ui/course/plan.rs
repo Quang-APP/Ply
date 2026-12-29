@@ -1,6 +1,6 @@
 //! Bilingual course source. Plain text, one stable lesson ID per row.
 use std::sync::OnceLock;
-use super::{super::i18n,practice::Exercise};
+use super::{super::i18n,practice::{Exercise,PRIVATE_ART}};
 #[derive(Clone,Copy,Debug)]pub struct Text(pub &'static str,pub &'static str);
 impl Text{pub fn s(self)->&'static str{if i18n::vi(){self.1}else{self.0}}}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]pub enum Demo{View,Layers,Bind,Flow,Pivot,Parent,Fk,Skin,Ik,Mesh,Weights,Key,Curve,Timeline,Loop,Strike,Event,Native}
@@ -10,16 +10,32 @@ pub const STAGES:[(Text,Text);9]=[
  (Text("First steps","Bước đầu"),Text("See the workspace and prepare separate artwork.","Hiểu giao diện và chuẩn bị hình tách mảnh.")),
  (Text("Build a skeleton","Tạo bộ xương"),Text("Mechanical arm: pivots, hierarchy, binding.","Tay máy: tâm xoay, phân cấp, gắn hình.")),
  (Text("Control the rig","Điều khiển rig"),Text("Mechanical FK and humanoid IK, skins, walk.","FK tay máy, IK người, skin và đi bộ.")),
- (Text("Deform soft artwork","Biến dạng hình mềm"),Text("A ribbon: vertices, weights and movement.","Dải vải: đỉnh, trọng số và chuyển động.")),
+ (Text("Deform soft artwork","Biến dạng hình mềm"),Text("Mesh vertices, weights and movement.","Đỉnh lưới, trọng số và chuyển động.")),
  (Text("Animate with intention","Tạo chuyển động có chủ đích"),Text("Keys, easing and timing for any rig.","Key, easing và nhịp cho mọi rig.")),
- (Text("Action and timing","Hành động và nhịp"),Text("Mechanical idle, single reach and gameplay cues.","Idle tay máy, lần vươn và tín hiệu gameplay.")),
+ (Text("Action and timing","Hành động và nhịp"),Text("Idle, authored actions and gameplay cues.","Idle, hành động gốc và tín hiệu gameplay.")),
  (Text("Compose animation","Kết hợp hoạt ảnh"),Text("Texture reuse, frame swaps, layers, transitions, additive blends and skins.","Dùng lại ảnh, đổi khung, lớp, chuyển mượt, trộn cộng và skin.")),
  (Text("Live constraints","Ràng buộc trực tiếp"),Text("Open and closed paths, clipping and transform links.","Đường mở và kín, vùng cắt và liên kết transform.")),
  (Text("Into the game","Đưa vào game"),Text("Export, check and refine your work.","Xuất, kiểm tra và tinh chỉnh sản phẩm.")),
 ];
-pub fn lessons()->&'static [Lesson]{static ALL:OnceLock<Vec<Lesson>>=OnceLock::new();ALL.get_or_init(||include_str!("lessons.txt").lines().filter(|s|!s.starts_with('#')&&!s.is_empty()).map(|s|{let v:Vec<_>=s.split('|').collect();assert_eq!(v.len(),15,"{s}");Lesson{id:v[0],stage:v[1].parse().expect("stage"),demo:Demo::read(v[2]).expect("demo"),name:Text(v[3],v[4]),goal:Text(v[5],v[6]),watch:Text(v[7],v[8]),practice:Text(v[9],v[10]),editor:Text(v[11],v[12]),review:Text(v[13],v[14])}}).collect())}
+pub fn lessons()->&'static [Lesson]{static ALL:OnceLock<Vec<Lesson>>=OnceLock::new();ALL.get_or_init(||{
+ let base=include_str!("lessons.txt");
+ let extras=if PRIVATE_ART{include_str!("artist_lessons.txt")}else{""};
+ let replacements:std::collections::HashMap<_,_>=extras.lines().filter(|s|!s.starts_with('#')&&!s.is_empty()).map(|s|(s.split('|').next().unwrap(),s)).collect();
+ base.lines().filter(|s|!s.starts_with('#')&&!s.is_empty()).map(|s|{let s=replacements.get(s.split('|').next().unwrap()).copied().unwrap_or(s);let v:Vec<_>=s.split('|').collect();assert_eq!(v.len(),15,"{s}");Lesson{id:v[0],stage:v[1].parse().expect("stage"),demo:Demo::read(v[2]).expect("demo"),name:Text(v[3],v[4]),goal:Text(v[5],v[6]),watch:Text(v[7],v[8]),practice:Text(v[9],v[10]),editor:Text(v[11],v[12]),review:Text(v[13],v[14])}}).collect()})}
 impl Lesson{
  pub fn exercises(self)->(Exercise,Option<Exercise>){
+    if PRIVATE_ART{match self.id{
+        "parts"=>return (Exercise::Alien,None),
+        "walk"=>return (Exercise::Klea,None),
+        "mesh"|"weights"|"deform"=>return (Exercise::Owl,None),
+        "keys"=>return (Exercise::AlienKeys,Some(Exercise::Alien)),
+        "curve"|"timing"=>return (Exercise::AlienTiming,Some(Exercise::Alien)),
+        "idle"=>return (Exercise::OwlIdle,Some(Exercise::Owl)),
+        "flight"|"event"=>return (Exercise::Alien,None),
+        "swap"=>return (Exercise::OwlSwap,Some(Exercise::Owl)),
+        "additive"=>return (Exercise::OwlMix,Some(Exercise::Owl)),
+        _=>{}
+    }}
     match self.id{
         "pivot"=>(Exercise::Arm,Some(Exercise::ArmDone)),
         "parent"=>(Exercise::ArmParent,Some(Exercise::ArmDone)),

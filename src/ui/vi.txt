@@ -326,3 +326,5 @@ Path influences|Ảnh hưởng đường dẫn
 No independent follower bone is available.|Không có xương đi theo độc lập phù hợp.
 Shared texture|Ảnh dùng chung
 attachments|ảnh gắn
+
+Vertex inserted|Đã chèn đỉnh

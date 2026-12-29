@@ -30,6 +30,7 @@ jobs:
         shell: bash
         run: |
           cargo test --locked -j 2
+          cargo test --locked --no-default-features --features desktop --bin ply -j 2
           cargo build --release --locked -j 2
       - name: Package and verify clean installation
         shell: bash
@@ -42,11 +43,17 @@ jobs:
           HOME="$check/home" XDG_DATA_HOME="$check/data" sh install.sh
           cmp assets/course/Klea-LICENSE.md "$check/data/ply/assets/course/Klea-LICENSE.md"
           cmp assets/course/Klea-ATTRIBUTION.txt "$check/data/ply/assets/course/Klea-ATTRIBUTION.txt"
+          for notice in Alien-LICENSE.txt Owl-LICENSE.txt ATTRIBUTION.txt; do
+            cmp "assets/course/private-art/$notice" "$check/data/ply/assets/course/private-art/$notice"
+          done
           desktop-file-validate "$check/data/applications/io.github.quangapp.Ply.desktop"
           "$check/home/.local/bin/ply" --version
           HOME="$check/home" XDG_DATA_HOME="$check/data" sh uninstall.sh
           test ! -e "$check/data/ply/assets/course/Klea-LICENSE.md"
           test ! -e "$check/data/ply/assets/course/Klea-ATTRIBUTION.txt"
+          for notice in Alien-LICENSE.txt Owl-LICENSE.txt ATTRIBUTION.txt; do
+            test ! -e "$check/data/ply/assets/course/private-art/$notice"
+          done
           test ! -e "$check/home/.local/bin/ply"
       - uses: actions/upload-artifact@v4
         with:
@@ -89,6 +96,11 @@ jobs:
             $installed = (Get-FileHash "$check/assets/course/$notice" -Algorithm SHA256).Hash
             if ($source -ne $installed) { throw "Installed course notice mismatch: $notice" }
           }
+          foreach ($notice in 'Alien-LICENSE.txt','Owl-LICENSE.txt','ATTRIBUTION.txt') {
+            $source = (Get-FileHash "assets/course/private-art/$notice" -Algorithm SHA256).Hash
+            $installed = (Get-FileHash "$check/assets/course/private-art/$notice" -Algorithm SHA256).Hash
+            if ($source -ne $installed) { throw "Installed private course notice mismatch: $notice" }
+          }
           $result = Start-Process -FilePath $app -ArgumentList '--version' -Wait -PassThru
           if ($result.ExitCode -ne 0) { throw "Version smoke failed: $($result.ExitCode)" }
           $uninstaller = Join-Path $check 'unins000.exe'
@@ -97,12 +109,16 @@ jobs:
           foreach ($notice in 'Klea-LICENSE.md','Klea-ATTRIBUTION.txt') {
             if (Test-Path "$check/assets/course/$notice") { throw "Course notice remained after uninstall: $notice" }
           }
+          foreach ($notice in 'Alien-LICENSE.txt','Owl-LICENSE.txt','ATTRIBUTION.txt') {
+            if (Test-Path "$check/assets/course/private-art/$notice") { throw "Private course notice remained after uninstall: $notice" }
+          }
           $portable = Join-Path $env:RUNNER_TEMP 'ply-portable'
-          New-Item -ItemType Directory -Force "$portable/assets/fonts", "$portable/assets/licenses", "$portable/assets/course" | Out-Null
+          New-Item -ItemType Directory -Force "$portable/assets/fonts", "$portable/assets/licenses", "$portable/assets/course", "$portable/assets/course/private-art" | Out-Null
           Copy-Item target/release/ply.exe,README.md,DESIGN.md,RUNTIME.md,THIRD_PARTY.md -Destination $portable
           Copy-Item assets/fonts/OFL-Bricolage.txt "$portable/assets/fonts/"
           Copy-Item assets/licenses/LUCIDE.txt "$portable/assets/licenses/"
           Copy-Item assets/course/Klea-LICENSE.md,assets/course/Klea-ATTRIBUTION.txt "$portable/assets/course/"
+          Copy-Item assets/course/private-art/Alien-LICENSE.txt,assets/course/private-art/Owl-LICENSE.txt,assets/course/private-art/ATTRIBUTION.txt "$portable/assets/course/private-art/"
           Compress-Archive -Path "$portable/*" -DestinationPath "dist/ply-$version-windows-x86_64-portable.zip"
       - uses: actions/upload-artifact@v4
         with:

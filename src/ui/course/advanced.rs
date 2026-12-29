@@ -17,6 +17,13 @@ fn path_tip(p:&Runtime)->Option<&str>{p.path_constraints.iter().find(|c|c.id=="p
 fn polygon_area(p:&[[f32;2]])->f32{if p.len()<3{return 0.}p.iter().zip(p.iter().cycle().skip(1)).map(|(a,b)|a[0]*b[1]-a[1]*b[0]).sum::<f32>().abs()*0.5}
 fn named_attachment<'a>(p:&'a Runtime,name:&str)->Option<&'a str>{p.attachments.iter().find(|a|a.name==name).map(|a|a.id.as_str())}
 fn swap_phase(p:&Runtime,a:&Animation)->u8{
+ if a.name=="Wink practice"{
+  let Some(slot)=p.slots.iter().find(|s|s.name=="L_eye-closed")else{return 0};
+  let Some(closed)=named_attachment(p,"L_eye-closed")else{return 0};
+  let Some(tr)=a.attachment_tracks.iter().find(|t|t.slot==slot.id)else{return 0};
+  let key=|time,value:Option<&str>|tr.keys.iter().any(|k|close(k.time,time,0.055)&&k.value.as_deref()==value);
+  return if !key(0.,None){0}else if !key(0.5,Some(closed)){1}else if !key(0.7,None){2}else{3}
+ }
  if a.name!="Blink practice"{return 0}
  let (Some(base),Some(blink))=(named_attachment(p,"Helmet"),named_attachment(p,"Helmet blink"))else{return 0};
  let Some(slot)=p.slots.iter().find(|s|s.name=="Helmet")else{return 0};
@@ -36,7 +43,9 @@ fn layer_ready(p:&Runtime,m:&MixPreset)->bool{
  p.bones.iter().find(|b|b.name=="Arm.R").is_some_and(|b|m.layers[1].mask.as_ref().is_some_and(|ids|ids.len()==1&&ids[0]==b.id))&&close(m.layers[1].weight,0.5,0.055)
 }
 fn additive_ready(m:&MixPreset)->bool{
- m.name=="Direction practice"&&m.layers.len()==2&&m.layers[1].mode==MixMode::Additive&&close(m.layers[1].weight,0.5,0.055)&&
+ m.name=="Direction practice"&&(m.layers.len()==2&&!matches!(&m.layers[1].source,MixSource::Directional{points,..} if points.iter().any(|p|p.animation=="anim-center"))||m.layers.len()==3&&
+ m.layers[0].references("anim-idle")&&m.layers[2].references("anim-blink")&&
+ matches!(&m.layers[1].source,MixSource::Directional{points,..} if points.len()==5&&["anim-center","anim-left","anim-right","anim-up","anim-down"].iter().all(|id|points.iter().any(|p|p.animation==*id))))&&m.layers[1].mode==MixMode::Additive&&close(m.layers[1].weight,0.5,0.055)&&
  matches!(&m.layers[1].source,MixSource::Directional{points,x,y} if points.len()>=2&&x.abs().max(y.abs())>=0.3)
 }
 fn clip_changed(p:&Runtime,old:&[[f32;2]])->bool{
@@ -89,7 +98,7 @@ impl Advanced{
    }
    "swap"=>{
     self.phase=e.current_animation().filter(|_|e.mode==Mode::Animate).map_or(0,|a|swap_phase(p,a));
-    edited&&self.phase==3
+    edited&&self.phase==3&&(!p.animations.iter().any(|a|a.name=="Wink practice")||e.time>=0.65&&p.slots.iter().find(|s|s.name=="L_eye-closed").is_some_and(|s|e.slot_attachment(&s.id).is_none()))
    }
    "transition"=>{
     let Some(m)=e.selected_mix().filter(|_|e.mix_open&&e.mode==Mode::Animate)else{self.phase=0;return false};
@@ -106,7 +115,7 @@ impl Advanced{
    "additive"=>{
     let ready=e.selected_mix().filter(|_|e.mix_open&&e.mode==Mode::Animate).is_some_and(additive_ready);
     self.phase=u8::from(ready);
-    edited&&ready&&e.time>=0.3
+    edited&&ready&&e.time>=if p.animations.iter().any(|a|a.id=="anim-center"){0.5}else{0.3}
    }
    "skinset"=>{
     let Some(set)=p.skin_sets.iter().find(|s|s.name=="Travel gear")else{return false};
@@ -144,6 +153,14 @@ impl Advanced{
 
 #[cfg(test)]mod tests{
  use super::*;use crate::ui::course::practice::Exercise;
+ #[cfg(feature="private-course-art")]
+ #[test]fn artist_mix_and_wink_have_exact_gates(){
+  let p=Exercise::OwlSwap.project().unwrap().scene;let slot=p.slots.iter().find(|s|s.name=="L_eye-closed").unwrap().id.clone();let closed=named_attachment(&p,"L_eye-closed").unwrap().to_owned();let mut a=p.animations[0].clone();
+  assert_eq!(swap_phase(&p,&a),1);a.set_attachment(&slot,0.3,Some(closed.clone())).unwrap();assert_eq!(swap_phase(&p,&a),1);
+  a.set_attachment(&slot,0.5,Some(closed)).unwrap();assert_eq!(swap_phase(&p,&a),2);a.set_attachment(&slot,0.7,None).unwrap();assert_eq!(swap_phase(&p,&a),3);
+  let p=Exercise::OwlMix.project().unwrap().scene;let mut m=p.mixes[0].clone();assert!(!additive_ready(&m));m.layers[1].mode=MixMode::Additive;m.layers[1].weight=0.5;assert!(!additive_ready(&m));
+  if let MixSource::Directional{x,..}=&mut m.layers[1].source{*x=0.7;}assert!(additive_ready(&m));m.layers.pop();assert!(!additive_ready(&m));
+ }
  #[test]fn advanced_checks_reject_wrong_controls(){
   let p=Exercise::CourierLab.project().unwrap().scene;
   let base=named_attachment(&p,"Helmet").unwrap().to_owned();let blink=named_attachment(&p,"Helmet blink").unwrap().to_owned();let slot=p.slots.iter().find(|s|s.name=="Helmet").unwrap().id.clone();let clip=p.animations.iter().find(|a|a.name=="Blink practice").unwrap().clone();
