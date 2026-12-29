@@ -23,6 +23,11 @@ RestartApplications=no
 [Files]
 Source: "..\target\release\ply.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\DESIGN.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\RUNTIME.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\THIRD_PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\assets\fonts\OFL-Bricolage.txt"; DestDir: "{app}\assets\fonts"; Flags: ignoreversion
+Source: "..\assets\licenses\LUCIDE.txt"; DestDir: "{app}\assets\licenses"; Flags: ignoreversion
 [Icons]
 Name: "{userprograms}\Ply"; Filename: "{app}\ply.exe"; WorkingDir: "{app}"
 [Run]

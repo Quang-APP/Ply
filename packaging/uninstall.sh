@@ -2,5 +2,9 @@
 set -eu
 data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
 rm -f "$HOME/.local/bin/ply" "$data_dir/applications/io.github.quangapp.Ply.desktop" "$data_dir/icons/hicolor/scalable/apps/io.github.quangapp.Ply.svg"
+doc_dir="$data_dir/ply"
+for doc in README.md DESIGN.md RUNTIME.md THIRD_PARTY.md LICENSE; do rm -f "$doc_dir/$doc"; done
+rm -f "$doc_dir/assets/fonts/OFL-Bricolage.txt" "$doc_dir/assets/licenses/LUCIDE.txt"
+rmdir "$doc_dir/assets/fonts" "$doc_dir/assets/licenses" "$doc_dir/assets" "$doc_dir" 2>/dev/null || :
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$data_dir/applications" || :
 printf 'Ply removed. Your projects and preferences are untouched.\n'

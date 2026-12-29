@@ -9,6 +9,13 @@ trap 'rm -f "$tmp"' EXIT HUP INT TERM
 install -m 755 "$here/ply" "$tmp"
 mv -f "$tmp" "$bin_dir/ply"
 install -m 644 "$here/ply.svg" "$data_dir/icons/hicolor/scalable/apps/io.github.quangapp.Ply.svg"
+doc_dir="$data_dir/ply"
+install -d "$doc_dir/assets/fonts" "$doc_dir/assets/licenses"
+for doc in README.md DESIGN.md RUNTIME.md THIRD_PARTY.md LICENSE; do
+    [ ! -f "$here/$doc" ] || install -m 644 "$here/$doc" "$doc_dir/"
+done
+install -m 644 "$here/assets/fonts/OFL-Bricolage.txt" "$doc_dir/assets/fonts/"
+install -m 644 "$here/assets/licenses/LUCIDE.txt" "$doc_dir/assets/licenses/"
 # Desktop Exec quoting follows the freedesktop specification.
 exec_path=$(printf '%s' "$bin_dir/ply" | sed 's/[\\`"$]/\\&/g; s/%/%%/g')
 desktop=$(mktemp "$data_dir/applications/.ply.XXXXXX")

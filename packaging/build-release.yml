@@ -85,7 +85,12 @@ jobs:
           $uninstaller = Join-Path $check 'unins000.exe'
           $result = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
           if ($result.ExitCode -ne 0) { throw "Uninstaller failed: $($result.ExitCode)" }
-          Compress-Archive -Path target/release/ply.exe,README.md -DestinationPath "dist/ply-$version-windows-x86_64-portable.zip"
+          $portable = Join-Path $env:RUNNER_TEMP 'ply-portable'
+          New-Item -ItemType Directory -Force "$portable/assets/fonts", "$portable/assets/licenses" | Out-Null
+          Copy-Item target/release/ply.exe,README.md,DESIGN.md,RUNTIME.md,THIRD_PARTY.md -Destination $portable
+          Copy-Item assets/fonts/OFL-Bricolage.txt "$portable/assets/fonts/"
+          Copy-Item assets/licenses/LUCIDE.txt "$portable/assets/licenses/"
+          Compress-Archive -Path "$portable/*" -DestinationPath "dist/ply-$version-windows-x86_64-portable.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: ply-windows-installers

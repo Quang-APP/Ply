@@ -1,0 +1,182 @@
+Accept resized textures|Chấp nhận ảnh đổi kích thước
+Accept resized textures?|Chấp nhận ảnh đổi kích thước?
+Activate skin|Dùng skin
+Add|Thêm
+Add alternate|Thêm ảnh thay thế
+Add event|Thêm sự kiện
+Animate|Hoạt ảnh
+Animate · edits key the playhead|Hoạt ảnh · chỉnh sửa tạo key tại đầu đọc
+Assets|Tài nguyên
+Attachment|Ảnh gắn
+Attachment / Mesh / Pan|Ảnh gắn / Lưới / Di chuyển góc nhìn
+Attachment geometry is edited in Setup.|Chỉnh hình học ảnh gắn trong Thiết lập.
+Attachment overrides|Ảnh thay thế
+Auto weight|Tự gán trọng số
+Backward|Lùi xuống
+Base attachment|Ảnh gắn gốc
+Bend +|Gập +
+Bend −|Gập −
+Bezier|Bezier
+Bind to bone|Gắn vào xương
+Bind to slot|Gắn theo slot
+Bind vertices to the nearest two bones|Gán đỉnh vào hai xương gần nhất
+Bones|Xương
+Cancel|Hủy
+Choose all three bones|Chọn đủ ba xương
+Choose an animation first|Chọn hoạt ảnh trước
+Choose bone|Chọn xương
+Close|Đóng
+Columns|Cột
+Continue|Tiếp tục
+Create|Tạo
+Create IK|Tạo IK
+Create an animation to key a pose.|Tạo hoạt ảnh để đặt key cho tư thế.
+Create grid mesh|Tạo lưới ô
+Crop origin changed; rig anchor retained|Vùng cắt đổi vị trí; giữ điểm neo rig
+Curve graph|Đồ thị đường cong
+Delete IK|Xóa IK
+Delete bone|Xóa xương
+Delete event|Xóa sự kiện
+Delete key|Xóa key
+Delete selection|Xóa mục chọn
+Delete skin|Xóa skin
+Delete slot|Xóa slot
+Discard|Bỏ thay đổi
+Dope sheet|Bảng keyframe
+Draw a bone on the canvas|Kéo để vẽ xương trên canvas
+Draw bone|Vẽ xương
+Draw order|Thứ tự vẽ
+Duration|Thời lượng
+Duration (s)|Thời lượng (s)
+Edit attachment|Chỉnh ảnh gắn
+Edit in Smock|Sửa bằng Smock
+Edit vertices|Chỉnh đỉnh lưới
+Enter a local file path or new export folder.|Nhập đường dẫn tệp hoặc thư mục xuất mới.
+Event|Sự kiện
+Event needs a name|Sự kiện cần tên
+Events|Sự kiện
+Export animation sequence|Xuất chuỗi hoạt ảnh
+Export runtime|Xuất runtime
+Export texture atlas|Xuất atlas ảnh
+File menu|Menu tệp
+File path…|Đường dẫn tệp…
+Fit canvas|Vừa canvas
+Forward|Đưa lên
+Fullscreen|Toàn màn hình
+Hierarchy|Cấu trúc rig
+IK skipped|IK bị bỏ qua
+Import image|Nhập ảnh
+Interpolation|Nội suy
+Key pose|Đặt key tư thế
+Keyboard shortcuts|Phím tắt
+Keyframe|Keyframe
+Language|Ngôn ngữ
+Length|Chiều dài
+Linear|Tuyến tính
+Local pose · changes insert keys|Tư thế cục bộ · chỉnh sửa tạo key
+Loop|Lặp
+Lower|Xương dưới
+Maximize|Phóng to
+Mesh|Lưới
+Mesh vertices|Đỉnh lưới
+Minimize|Thu nhỏ
+Mix|Mức ảnh hưởng
+Move|Di chuyển
+Name|Tên
+New animation|Hoạt ảnh mới
+New event|Sự kiện mới
+New project|Dự án mới
+No Smock source linked|Chưa liên kết nguồn Smock
+No animation|Chưa có hoạt ảnh
+No attachment|Không có ảnh gắn
+No parent|Không có xương cha
+No selection|Chưa chọn
+Onion skin|Bóng khung hình
+Open project or Smock manifest|Mở dự án hoặc manifest Smock
+Open sample|Mở mẫu
+Opened in Smock|Đã mở trong Smock
+Pan|Di chuyển góc nhìn
+Parent|Xương cha
+Play / pause|Phát / tạm dừng
+Project saved|Đã lưu dự án
+Properties|Thuộc tính
+Redo|Làm lại
+Refresh textures|Cập nhật ảnh
+Remove animation|Xóa hoạt ảnh
+Remove mesh|Xóa lưới
+Resized images replace texture pixels but keep existing geometry and weights. Crop-origin changes retain the current rig anchor.|Ảnh đổi kích thước thay pixel nhưng giữ hình học và trọng số. Nếu vùng cắt dịch chuyển, điểm neo rig vẫn được giữ nguyên.
+Resized textures|Ảnh đổi kích thước
+Rest transform|Biến đổi gốc
+Rotate|Xoay
+Rotation (°)|Góc xoay (°)
+Rotation|Góc xoay
+Rows|Hàng
+Save|Lưu
+Save As|Lưu thành
+Save changes before continuing?|Lưu thay đổi trước khi tiếp tục?
+Save project|Lưu dự án
+Scale X|Tỉ lệ X
+Scale Y|Tỉ lệ Y
+Select|Chọn
+Select / Bone / Move / Rotate|Chọn / Xương / Di chuyển / Xoay
+Select a bone, slot or attachment.|Chọn xương, slot hoặc ảnh gắn.
+Select a connected upper and lower bone, and an independent target.|Chọn hai xương nối nhau và một mục tiêu độc lập.
+Select a keyed track to show its curve.|Chọn track có key để xem đường cong.
+Select a slot first|Chọn slot trước
+Select slot|Chọn slot
+Selected bone tracks|Track của xương đang chọn
+Set default skin|Đặt skin mặc định
+Set normalized weight|Đặt trọng số chuẩn hóa
+Setup|Thiết lập
+Setup · rest pose|Thiết lập · tư thế gốc
+Show bones|Hiện xương
+Show graph|Hiện đồ thị
+Show grid|Hiện lưới
+Skin override|Ảnh thay thế theo skin
+Skins|Skin
+Slot bindings are edited in Setup.|Chỉnh gắn slot trong Thiết lập.
+Slots|Slot
+Smock links|Liên kết Smock
+Smock not found|Chưa tìm thấy Smock
+Smock source missing|Thiếu tệp nguồn Smock
+Snap frames|Bám khung hình
+Step|Bậc
+Switch to Setup to edit attachments|Chuyển sang Thiết lập để chỉnh ảnh gắn
+Switch to Setup to edit the mesh|Chuyển sang Thiết lập để chỉnh lưới
+Switch to Setup to edit the rig|Chuyển sang Thiết lập để chỉnh rig
+Target|Mục tiêu
+Theme|Giao diện
+Time (s)|Thời gian (s)
+Tint|Màu phủ
+Toggle visibility|Bật/tắt hiển thị
+Two-bone IK|IK hai xương
+Undo|Hoàn tác
+Unsaved changes|Thay đổi chưa lưu
+Unweighted · follows attachment|Chưa có trọng số · theo ảnh gắn
+Upper|Xương trên
+Use base attachment|Dùng ảnh gắn gốc
+Value|Giá trị
+Vertex|Đỉnh
+Visible|Hiển thị
+Wait for the active file operation to finish.|Chờ thao tác tệp hoàn thành.
+Weight|Trọng số
+Weight bone|Xương gán trọng số
+added|đã thêm
+missing; retained|bị thiếu; vẫn giữ
+triangles|tam giác
+updated|đã cập nhật
+vertices|đỉnh
+Open project|Mở dự án
+Refresh Smock link|Cập nhật liên kết Smock
+Export|Xuất
+Fit artwork|Vừa hình vẽ
+Bone|Xương
+Slot|Slot
+Position|Vị trí
+Scale|Tỉ lệ
+Pose|Tư thế
+Expand / collapse|Mở / thu gọn
+First frame|Khung đầu
+Last frame|Khung cuối
+Previous key|Key trước
+Next key|Key sau

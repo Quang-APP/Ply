@@ -1,0 +1,349 @@
+//! Versioned portable projects, bounded image I/O, explicit Smock links and runtime export.
+use crate::model::*;
+use base64::Engine;
+use glam::{Affine2,Vec2};
+use image::{ImageFormat,ImageReader,RgbaImage,DynamicImage};
+use serde::{Deserialize,Serialize,Serializer,Deserializer};
+use std::{collections::{BTreeMap,HashSet},fs::{self,File,OpenOptions},io::{Cursor,Read,Write},path::{Path,PathBuf},sync::{Arc,atomic::{AtomicU64,Ordering}},time::{SystemTime,UNIX_EPOCH}};
+
+const PROJECT_SCHEMA:&str="ply.project";
+const LINK_SCHEMA:&str="ply.smock.assets";
+const MAX_PROJECT_BYTES:u64=384*1024*1024;
+const MAX_IMAGE_BYTES:u64=64*1024*1024;
+const MAX_IMAGE_PIXELS:u64=32*1024*1024;
+const MAX_TEXTURE_BYTES:usize=256*1024*1024;
+static SERIAL:AtomicU64=AtomicU64::new(1);
+fn nonce()->String{format!("{}-{}-{}",std::process::id(),SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos(),SERIAL.fetch_add(1,Ordering::Relaxed))}
+fn err(e:impl std::fmt::Display)->String{e.to_string()}
+fn read_limited(path:&Path,max:u64)->Result<Vec<u8>>{
+    let meta=fs::metadata(path).map_err(err)?;if !meta.is_file()||meta.len()>max{return Err(format!("File is not a regular file or exceeds the size limit: {}",path.display()))}
+    let mut b=Vec::with_capacity(meta.len() as usize);File::open(path).map_err(err)?.take(max+1).read_to_end(&mut b).map_err(err)?;
+    if b.len() as u64>max{return Err("File exceeds the size limit.".into())}Ok(b)
+}
+fn dimensions_ok(w:u32,h:u32)->bool{w>0&&h>0&&w<=MAX_DIM&&h<=MAX_DIM&&(w as u64)*(h as u64)<=MAX_IMAGE_PIXELS}
+fn encode_png(img:RgbaImage)->Result<Vec<u8>>{let mut out=Cursor::new(Vec::new());DynamicImage::ImageRgba8(img).write_to(&mut out,ImageFormat::Png).map_err(err)?;Ok(out.into_inner())}
+
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+pub struct Texture {
+    pub width:u32,pub height:u32,
+    #[serde(serialize_with="encode_data",deserialize_with="decode_data")]pub png:Arc<Vec<u8>>,
+}
+fn encode_data<S:Serializer>(b:&Arc<Vec<u8>>,s:S)->std::result::Result<S::Ok,S::Error>{
+    s.serialize_str(&base64::engine::general_purpose::STANDARD.encode(b.as_slice()))
+}
+fn decode_data<'de,D:Deserializer<'de>>(d:D)->std::result::Result<Arc<Vec<u8>>,D::Error>{
+    let s=String::deserialize(d)?;if s.len()>((MAX_IMAGE_BYTES as usize)*4/3+8){return Err(serde::de::Error::custom("Embedded texture too large"))}
+    base64::engine::general_purpose::STANDARD.decode(s).map(Arc::new).map_err(serde::de::Error::custom)
+}
+impl Texture {
+    pub fn from_rgba(img:RgbaImage)->Result<Self>{
+        let (w,h)=img.dimensions();if !dimensions_ok(w,h){return Err("Image dimensions out of bounds.".into())}
+        let b=encode_png(img)?;if b.len() as u64>MAX_IMAGE_BYTES{return Err("Encoded image exceeds the limit.".into())}
+        Ok(Self{width:w,height:h,png:Arc::new(b)})
+    }
+    pub fn from_png(bytes:Vec<u8>)->Result<Self>{
+        if bytes.len() as u64>MAX_IMAGE_BYTES{return Err("Image too large.".into())}
+        let (w,h)=png_dims(&bytes)?;
+        let tex=Self{width:w,height:h,png:Arc::new(bytes)};tex.decode()?;Ok(tex)
+    }
+    pub fn from_file(path:&Path)->Result<Self>{
+        let bytes=read_limited(path,MAX_IMAGE_BYTES)?;
+        let format=image::guess_format(&bytes).map_err(err)?;
+        if format==ImageFormat::Png{return Self::from_png(bytes)}
+        if format!=ImageFormat::Jpeg{return Err("Use PNG or JPEG images.".into())}
+        let (w,h)=ImageReader::with_format(Cursor::new(&bytes),format).into_dimensions().map_err(err)?;
+        if !dimensions_ok(w,h){return Err("Image dimensions out of bounds.".into())}
+        let img=ImageReader::with_format(Cursor::new(&bytes),format).decode().map_err(err)?.into_rgba8();
+        Self::from_rgba(img)
+    }
+    pub fn decode(&self)->Result<RgbaImage>{
+        let (w,h)=png_dims(self.png.as_slice())?;if w!=self.width||h!=self.height{return Err("Texture metadata differs from its PNG.".into())}
+        ImageReader::with_format(Cursor::new(self.png.as_slice()),ImageFormat::Png).decode().map_err(err).map(|d|d.into_rgba8())
+    }
+}
+fn png_dims(b:&[u8])->Result<(u32,u32)>{
+    if b.len()<33||b[..8]!=[137,80,78,71,13,10,26,10]||&b[12..16]!=b"IHDR"{return Err("Invalid PNG header.".into())}
+    let w=u32::from_be_bytes(b[16..20].try_into().unwrap());let h=u32::from_be_bytes(b[20..24].try_into().unwrap());
+    if !dimensions_ok(w,h){return Err("Image dimensions out of bounds.".into())}Ok((w,h))
+}
+
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+pub struct SmockLink {
+    pub id:Id,pub manifest:PathBuf,pub source_project:Option<PathBuf>,
+    pub assets:Vec<LinkedAsset>,
+}
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+pub struct LinkedAsset {
+    pub asset_id:Id,pub attachment:Id,pub width:u32,pub height:u32,pub source_x:i32,pub source_y:i32,
+}
+#[derive(Clone,Debug,Deserialize)]
+pub struct Manifest {pub schema:String,pub version:u32,pub canvas:Canvas,pub source_project:Option<PathBuf>,pub assets:Vec<ManifestAsset>}
+#[derive(Clone,Debug,Deserialize)]
+pub struct ManifestAsset {pub id:Id,pub name:String,pub image:String,pub x:i32,pub y:i32,pub width:u32,pub height:u32,pub visible:bool}
+#[derive(Clone,Debug,Default)]
+pub struct RefreshReport {pub updated:usize,pub added:usize,pub missing:Vec<String>,pub resized:Vec<String>,pub moved:Vec<String>,pub skipped:Vec<String>}
+
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+pub struct Project {
+    pub schema:String,pub version:u32,pub name:String,pub scene:Runtime,
+    #[serde(default)]pub textures:BTreeMap<String,Texture>,
+    #[serde(default)]pub links:Vec<SmockLink>,#[serde(default="first_id")]next_id:u64,
+}
+fn first_id()->u64{1}
+impl Project {
+    pub fn empty(name:&str,canvas:Canvas)->Self{
+        let mut p=Self{schema:PROJECT_SCHEMA.into(),version:VERSION,name:name.into(),scene:Runtime::empty(canvas),textures:BTreeMap::new(),links:vec![],next_id:1};
+        let root=p.id("bone");p.scene.bones.push(Bone{id:root,name:"Root".into(),parent:None,rest:Transform::default(),length:0.});p
+    }
+    pub fn id(&mut self,prefix:&str)->Id{
+        loop{
+            let id=format!("{prefix}:{}",self.next_id);self.next_id=self.next_id.wrapping_add(1).max(1);
+            let used=self.scene.bones.iter().any(|x|x.id==id)||self.scene.slots.iter().any(|x|x.id==id)||self.scene.attachments.iter().any(|x|x.id==id)||self.scene.animations.iter().any(|x|x.id==id)||self.scene.skins.iter().any(|x|x.id==id)||self.scene.constraints.iter().any(|x|x.id==id)||self.links.iter().any(|x|x.id==id)||self.textures.contains_key(&format!("textures/{id}.png"));
+            if !used{return id}
+        }
+    }
+    pub fn validate(&self)->Result<RigMap>{
+        if self.schema!=PROJECT_SCHEMA||self.version!=VERSION{return Err("Unsupported Ply project version.".into())}
+        let rig=self.scene.validate()?;if self.textures.len()>MAX_ASSETS{return Err("Too many textures.".into())}
+        let mut total=0usize;
+        for (path,t) in &self.textures{
+            if !relative_png(path)||png_dims(t.png.as_slice())? != (t.width,t.height){return Err(format!("Invalid embedded texture: {path}"))}
+            total=total.checked_add(t.png.len()).ok_or("Texture limit")?;if total>MAX_TEXTURE_BYTES{return Err("Total embedded textures exceed 256 MiB.".into())}
+        }
+        for a in &self.scene.attachments{if !self.textures.contains_key(&a.texture){return Err(format!("Missing texture: {}",a.texture))}}
+        let mut link_ids=HashSet::new();let mut linked_attachments=HashSet::new();for l in &self.links{
+            if !link_ids.insert(&l.id)||l.assets.len()>MAX_ASSETS||!l.manifest.is_absolute(){return Err("Invalid Smock link.".into())}
+            let mut ids=HashSet::new();
+            for a in &l.assets{if !ids.insert(&a.asset_id)||!linked_attachments.insert(&a.attachment)||self.scene.attachment(&a.attachment).is_none(){return Err("Invalid Smock link asset.".into())}}
+        }
+        Ok(rig)
+    }
+    pub fn add_bone(&mut self,name:String,parent:Option<Id>,world_start:Vec2,world_end:Vec2)->Result<Id>{
+        if self.scene.bones.len()>=MAX_BONES{return Err("Bone limit reached.".into())}
+        let rig=self.scene.validate()?;let pose=rig.evaluate(&self.scene,None,0.,false);
+        let m=if let Some(parent)=&parent{let i=*rig.by_id.get(parent).ok_or("Unknown parent")?;pose.world[i].inverse()}else{Affine2::IDENTITY};
+        let a=m.transform_point2(world_start);let b=m.transform_point2(world_end);let delta=b-a;let len=delta.length();
+        if !len.is_finite()||len<0.5{return Err("Draw a longer bone.".into())}
+        let id=self.id("bone");self.scene.bones.push(Bone{id:id.clone(),name,parent,rest:Transform::at(a.x,a.y,delta.y.atan2(delta.x)),length:len});Ok(id)
+    }
+    pub fn reparent(&mut self,bone:&str,parent:Option<Id>)->Result<()>{
+        let rig=self.scene.validate()?;let i=*rig.by_id.get(bone).ok_or("Unknown bone")?;
+        if self.scene.bones[i].parent==parent{return Ok(())}
+        let pi=parent.as_ref().map(|p|rig.by_id.get(p).copied().ok_or("Unknown parent")).transpose()?;
+        if pi.is_some_and(|p|p==i||rig.is_descendant(p,i)){return Err("A bone cannot be its own ancestor.".into())}
+        if self.scene.constraints.iter().any(|c|c.upper==bone||c.lower==bone){return Err("Remove the IK constraint before changing its chain.".into())}
+        if self.scene.animations.iter().any(|a|a.tracks.iter().any(|t|t.bone==bone&&!t.keys.is_empty())){return Err("Reparent in Setup before animating this bone. Existing animation keys would change meaning.".into())}
+        let pose=rig.evaluate(&self.scene,None,0.,false);let m=pi.map(|p|pose.world[p]).unwrap_or(Affine2::IDENTITY);
+        let rest=Transform::from_affine(m.inverse()*pose.world[i])?;
+        let mut bones=self.scene.bones.clone();bones[i].parent=parent;bones[i].rest=rest;
+        // Stable topological reorder, preserving IDs and children.
+        let mut ordered=Vec::with_capacity(bones.len());let mut done=HashSet::new();
+        while !bones.is_empty(){let Some(k)=bones.iter().position(|b|b.parent.as_ref().is_none_or(|p|done.contains(p)))else{return Err("Bone cycle.".into())};let b=bones.remove(k);done.insert(b.id.clone());ordered.push(b)}
+        self.scene.bones=ordered;Ok(())
+    }
+    pub fn delete_bone(&mut self,id:&str)->Result<()>{
+        if self.scene.bones.iter().any(|b|b.parent.as_deref()==Some(id))||self.scene.slots.iter().any(|s|s.bone==id)||self.scene.constraints.iter().any(|c|c.upper==id||c.lower==id||c.target==id)||self.scene.attachments.iter().any(|a|a.mesh.as_ref().is_some_and(|m|m.vertices.iter().any(|v|v.weights.iter().any(|w|w.bone==id)))){return Err("Bone still has children, slots, mesh weights or IK references.".into())}
+        if self.scene.bones.len()<=1{return Err("Keep at least one root bone.".into())}
+        self.scene.bones.retain(|b|b.id!=id);for a in &mut self.scene.animations{a.tracks.retain(|t|t.bone!=id)}Ok(())
+    }
+    pub fn add_image(&mut self,name:String,bone:&str,texture:Texture,transform:Transform,visible:bool)->Result<(Id,Id)>{
+        if self.scene.bone(bone).is_none()||self.scene.slots.len()>=MAX_ASSETS||self.scene.attachments.len()>=MAX_ASSETS{return Err("Invalid bone or attachment limit.".into())}
+        let (w,h)=(texture.width,texture.height);let sid=self.id("slot");let aid=self.id("attachment");let path=format!("textures/{}.png",aid.replace(':',"-"));
+        self.textures.insert(path.clone(),texture);self.scene.attachments.push(Attachment{id:aid.clone(),name:name.clone(),slot:sid.clone(),texture:path,width:w,height:h,transform,mesh:None});
+        self.scene.slots.push(Slot{id:sid.clone(),name,bone:bone.into(),attachment:Some(aid.clone()),visible,color:[1.;4]});Ok((sid,aid))
+    }
+    pub fn rebind_slot(&mut self,slot:&str,bone:&str)->Result<()>{
+        let rig=self.scene.validate()?;let pose=rig.evaluate(&self.scene,None,0.,false);let i=self.scene.slots.iter().position(|s|s.id==slot).ok_or("Unknown slot")?;
+        let old=self.scene.slots[i].bone.clone();if old==bone{return Ok(())}
+        let new=*rig.by_id.get(bone).ok_or("Unknown bone")?;let prev=*rig.by_id.get(&old).ok_or("Unknown old bone")?;
+        let mut updates=vec![];for (i,a) in self.scene.attachments.iter().enumerate().filter(|(_,a)|a.slot==slot){
+            updates.push((i,Transform::from_affine(pose.world[new].inverse()*pose.world[prev]*a.transform.affine())?));
+        }
+        for (i,t) in updates{self.scene.attachments[i].transform=t}
+        self.scene.slots[i].bone=bone.into();Ok(())
+    }
+    pub fn delete_slot(&mut self,id:&str)->Result<()>{
+        let removed:HashSet<_>=self.scene.attachments.iter().filter(|a|a.slot==id).map(|a|a.id.clone()).collect();
+        self.scene.slots.retain(|s|s.id!=id);self.scene.attachments.retain(|a|!removed.contains(&a.id));
+        for s in &mut self.scene.skins{s.slots.remove(id);}
+        for l in &mut self.links{l.assets.retain(|a|!removed.contains(&a.attachment))}
+        self.prune_textures();Ok(())
+    }
+    pub fn prune_textures(&mut self){let used:HashSet<_>=self.scene.attachments.iter().map(|a|a.texture.as_str()).collect();self.textures.retain(|k,_|used.contains(k.as_str()));}
+    pub fn add_animation(&mut self,name:&str,duration:f32)->Result<Id>{
+        if !duration.is_finite()||!(0.01..=3600.).contains(&duration){return Err("Invalid duration.".into())}
+        let id=self.id("animation");self.scene.animations.push(Animation{id:id.clone(),name:name.into(),duration,looping:true,tracks:vec![],events:vec![]});Ok(id)
+    }
+    pub fn add_skin(&mut self,name:&str)->Id{let id=self.id("skin");self.scene.skins.push(Skin{id:id.clone(),name:name.into(),slots:BTreeMap::new()});if self.scene.default_skin.is_none(){self.scene.default_skin=Some(id.clone())}id}
+    pub fn add_alternate(&mut self,slot:&str,name:String,texture:Texture)->Result<Id>{
+        let s=self.scene.slot(slot).ok_or("Unknown slot")?;let old=s.attachment.as_ref().and_then(|a|self.scene.attachment(a)).map(|a|a.transform).unwrap_or_default();
+        let id=self.id("attachment");let path=format!("textures/{}.png",id.replace(':',"-"));let (width,height)=(texture.width,texture.height);
+        self.textures.insert(path.clone(),texture);self.scene.attachments.push(Attachment{id:id.clone(),name,slot:slot.into(),texture:path,width,height,transform:old,mesh:None});Ok(id)
+    }
+    pub fn add_ik(&mut self,upper:&str,lower:&str,target:&str)->Result<Id>{
+        let rig=self.scene.validate()?;let id=self.id("ik");
+        let c=Ik{id:id.clone(),name:"IK".into(),upper:upper.into(),lower:lower.into(),target:target.into(),mix:1.,bend:1};
+        let Some((u,l,_))=rig.ik_indices(&c)else{return Err("IK needs a direct two-bone chain and an independent target.".into())};
+        let up=self.scene.bones[u].rest;let lo=self.scene.bones[l].rest;
+        if (lo.x-self.scene.bones[u].length).abs()>0.01||lo.y.abs()>0.01||(up.scale_x-up.scale_y).abs()>0.01||up.scale_x<=0.||lo.scale_x<=0.||self.scene.bones[u].length<=0.||self.scene.bones[l].length<=0.{return Err("IK chain must be connected tip-to-root, with positive uniform upper scale.".into())}
+        self.scene.constraints.push(c);Ok(id)
+    }
+}
+fn canonical_manifest(path:&Path)->Result<PathBuf>{
+    let p=if path.is_dir(){path.join("manifest.json")}else{path.to_owned()};fs::canonicalize(p).map_err(err)
+}
+fn manifest(path:&Path)->Result<(Manifest,Vec<Texture>)>{
+    let m:Manifest=serde_json::from_slice(&read_limited(path,16*1024*1024)?).map_err(err)?;
+    if m.schema!=LINK_SCHEMA||m.version!=1||m.assets.len()>MAX_ASSETS||!dimensions_ok(m.canvas.width,m.canvas.height){return Err("Unsupported Smock asset manifest.".into())}
+    let parent=path.parent().ok_or("Manifest has no directory")?;
+    let mut seen=HashSet::new();let mut textures=Vec::with_capacity(m.assets.len());let mut total=0usize;
+    for a in &m.assets{
+        if a.id.is_empty()||a.id.len()>128||!seen.insert(a.id.clone())||!relative_png(&a.image)||!dimensions_ok(a.width,a.height){return Err("Invalid Smock asset entry.".into())}
+        let p=fs::canonicalize(parent.join(&a.image)).map_err(err)?;
+        if !p.starts_with(parent){return Err("Smock texture escapes its manifest folder.".into())}
+        let t=Texture::from_png(read_limited(&p,MAX_IMAGE_BYTES)?)?;
+        if t.width!=a.width||t.height!=a.height{return Err(format!("Smock asset dimensions differ from PNG: {}",a.name))}
+        total=total.checked_add(t.png.len()).ok_or("Texture limit")?;if total>MAX_TEXTURE_BYTES{return Err("Manifest embeds too many textures.".into())}
+        textures.push(t);
+    }
+    Ok((m,textures))
+}
+fn source_path(m:&Manifest,path:&Path)->Option<PathBuf>{m.source_project.as_ref().map(|p|if p.is_absolute(){p.clone()}else{path.parent().unwrap_or(Path::new(".")).join(p)})}
+pub fn from_smock(path:&Path)->Result<Project>{
+    let path=canonical_manifest(path)?;let (m,textures)=manifest(&path)?;
+    let name=m.source_project.as_ref().and_then(|p|p.file_stem()).and_then(|s|s.to_str()).unwrap_or("Smock import");
+    let mut p=Project::empty(name,m.canvas);let root=p.scene.bones[0].id.clone();let lid=p.id("smock");
+    let mut link=SmockLink{id:lid,manifest:path.clone(),source_project:source_path(&m,&path),assets:vec![]};
+    for (a,t) in m.assets.into_iter().zip(textures){let (_,attachment)=p.add_image(a.name,&root,t,Transform::at(a.x as f32,a.y as f32,0.),a.visible)?;
+        link.assets.push(LinkedAsset{asset_id:a.id,attachment,width:a.width,height:a.height,source_x:a.x,source_y:a.y});}
+    p.links.push(link);p.validate()?;Ok(p)
+}
+/// Explicit, transactional stable-ID refresh. Existing rig geometry and ordering are never rewritten.
+pub fn refresh_smock(project:&mut Project,index:usize,accept_resize:bool)->Result<RefreshReport>{
+    let mut next=project.clone();let old=next.links.get(index).ok_or("Unknown Smock link")?.clone();
+    let (m,textures)=manifest(&old.manifest)?;let source=source_path(&m,&old.manifest);
+    let mut report=RefreshReport::default();let mut link=old.clone();link.source_project=source;
+    let present:HashSet<_>=m.assets.iter().map(|a|a.id.clone()).collect();
+    for l in &old.assets{if !present.contains(&l.asset_id){report.missing.push(l.asset_id.clone())}}
+    let root=next.scene.bones.first().ok_or("Rig has no bones")?.id.clone();
+    for (a,t) in m.assets.into_iter().zip(textures){
+        if let Some(l)=link.assets.iter_mut().find(|l|l.asset_id==a.id){
+            let Some(att)=next.scene.attachment(&l.attachment)else{report.skipped.push(a.name);continue};
+            if (a.x,a.y)!=(l.source_x,l.source_y){report.moved.push(format!("{}: ({}, {}) → ({}, {})",a.name,l.source_x,l.source_y,a.x,a.y));}
+            if (a.width,a.height)!=(l.width,l.height){
+                report.resized.push(format!("{}: {}×{} → {}×{}",a.name,l.width,l.height,a.width,a.height));
+                if !accept_resize{continue}
+                l.width=a.width;l.height=a.height;
+            }
+            next.textures.insert(att.texture.clone(),t);l.source_x=a.x;l.source_y=a.y;report.updated+=1;
+        }else{
+            let (_,attachment)=next.add_image(a.name.clone(),&root,t,Transform::at(a.x as f32,a.y as f32,0.),a.visible)?;
+            link.assets.push(LinkedAsset{asset_id:a.id,attachment,width:a.width,height:a.height,source_x:a.x,source_y:a.y});report.added+=1
+        }
+    }
+    next.links[index]=link;next.validate()?;*project=next;Ok(report)
+}
+
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub struct FileStamp {len:u64,modified:Option<SystemTime>,hash:u64}
+pub fn stamp(path:&Path)->Result<FileStamp>{
+    let b=read_limited(path,MAX_PROJECT_BYTES)?;let m=fs::metadata(path).map_err(err)?;
+    let mut hash=0xcbf29ce484222325u64;for x in b{hash^=x as u64;hash=hash.wrapping_mul(0x100000001b3)}
+    Ok(FileStamp{len:m.len(),modified:m.modified().ok(),hash})
+}
+pub fn load(path:&Path)->Result<(Project,FileStamp)>{
+    let before=stamp(path)?;let bytes=read_limited(path,MAX_PROJECT_BYTES)?;
+    let p:Project=serde_json::from_slice(&bytes).map_err(err)?;
+    p.validate()?;for t in p.textures.values(){t.decode()?;}
+    let after=stamp(path)?;let mut hash=0xcbf29ce484222325u64;for x in bytes{hash^=x as u64;hash=hash.wrapping_mul(0x100000001b3);}
+    if before!=after||hash!=after.hash{return Err("Project changed while opening. Please reopen.".into())}Ok((p,after))
+}
+struct Staged(PathBuf);impl Drop for Staged{fn drop(&mut self){let _=if self.0.is_dir(){fs::remove_dir_all(&self.0)}else{fs::remove_file(&self.0)};}}
+fn parent(path:&Path)->Result<&Path>{let p=path.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new("."));if p.is_dir(){Ok(p)}else{Err("Destination folder does not exist.".into())}}
+pub fn save(path:&Path,p:&Project,expected:Option<FileStamp>)->Result<FileStamp>{
+    p.validate()?;let dir=parent(path)?;let exists=path.exists();
+    if exists{if expected.is_none(){return Err("File already exists. Choose another filename.".into())}if fs::symlink_metadata(path).map_err(err)?.file_type().is_symlink(){return Err("Cannot save through a symbolic link.".into())}if stamp(path)?!=expected.unwrap(){return Err("Project changed outside Ply. Save As to keep both copies.".into())}}
+    else if expected.is_some(){return Err("The opened project no longer exists. Save As instead.".into())}
+    let staged=Staged(dir.join(format!(".ply-save-{}.tmp",nonce())));
+    let mut f=OpenOptions::new().create_new(true).write(true).open(&staged.0).map_err(err)?;
+    serde_json::to_writer(&mut f,p).map_err(err)?;f.flush().map_err(err)?;f.sync_all().map_err(err)?;drop(f);
+    if fs::metadata(&staged.0).map_err(err)?.len()>MAX_PROJECT_BYTES{return Err("Project exceeds the portable file limit.".into())}
+    if exists{if stamp(path)?!=expected.unwrap(){return Err("Project changed while saving. Save As instead.".into())}fs::rename(&staged.0,path).map_err(err)?}
+    else{fs::hard_link(&staged.0,path).map_err(err)?;}
+    #[cfg(unix)]{let _=File::open(dir).and_then(|f|f.sync_all());}
+    stamp(path)
+}
+fn stage_dir(dest:&Path)->Result<Staged>{if dest.exists(){return Err("Export folder already exists. Choose a new folder.".into())}let s=Staged(parent(dest)?.join(format!(".ply-export-{}",nonce())));fs::create_dir(&s.0).map_err(err)?;Ok(s)}
+fn publish_dir(stage:&Staged,dest:&Path)->Result<()>{if dest.exists(){return Err("Export destination appeared during export.".into())}fs::rename(&stage.0,dest).map_err(err)}
+fn write_file(path:&Path,bytes:&[u8])->Result<()> {
+    if let Some(p)=path.parent(){fs::create_dir_all(p).map_err(err)?;}let mut f=OpenOptions::new().create_new(true).write(true).open(path).map_err(err)?;
+    f.write_all(bytes).and_then(|_|f.sync_all()).map_err(err)
+}
+pub fn export_runtime(dest:&Path,p:&Project)->Result<PathBuf>{
+    p.validate()?;let stage=stage_dir(dest)?;
+    let mut used=HashSet::new();for a in &p.scene.attachments{if used.insert(&a.texture){let t=&p.textures[&a.texture];write_file(&stage.0.join(&a.texture),&t.png)?;}}
+    write_file(&stage.0.join("rig.plyanim"),&serde_json::to_vec_pretty(&p.scene).map_err(err)?)?;
+    publish_dir(&stage,dest)?;Ok(dest.join("rig.plyanim"))
+}
+pub fn export_atlas(dest:&Path,p:&Project)->Result<()>{
+    p.validate()?;let stage=stage_dir(dest)?;let mut items:Vec<_>=p.textures.iter().collect();items.sort_by(|a,b|b.1.height.cmp(&a.1.height).then(a.0.cmp(b.0)));
+    let width=items.iter().map(|(_,t)|t.width+4).max().unwrap_or(4).next_power_of_two().max(512).min(MAX_DIM);
+    let mut x=2;let mut y=2;let mut row=0;let mut placements=vec![];
+    for (n,t) in items{
+        if t.width+4>width{return Err("Texture exceeds atlas width.".into())}
+        if x+t.width+2>width{x=2;y+=row+4;row=0;}
+        if y+t.height+2>MAX_DIM{return Err("Atlas exceeds 8192 pixels. Split the rig into smaller textures.".into())}
+        placements.push((n,t,x,y));x+=t.width+4;row=row.max(t.height);
+    }
+    let height=(y+row+2).next_power_of_two().max(4);if !dimensions_ok(width,height){return Err("Atlas pixel limit exceeded.".into())}
+    let mut img=RgbaImage::new(width,height);let mut regions=BTreeMap::new();
+    for (name,t,x,y) in placements{let tex=t.decode()?;image::imageops::replace(&mut img,&tex,x as i64,y as i64);regions.insert(name.clone(),serde_json::json!({"x":x,"y":y,"width":t.width,"height":t.height}));}
+    write_file(&stage.0.join("atlas.png"),&encode_png(img)?)?;
+    write_file(&stage.0.join("atlas.json"),&serde_json::to_vec_pretty(&serde_json::json!({"schema":"ply.atlas","version":1,"image":"atlas.png","width":width,"height":height,"regions":regions})).map_err(err)?)?;
+    publish_dir(&stage,dest)
+}
+
+/// CPU raster export deliberately separate from the cached GPU editor canvas.
+pub struct RasterCache{pub decoded:BTreeMap<String,RgbaImage>}
+impl RasterCache{pub fn new(p:&Project)->Result<Self>{let mut decoded=BTreeMap::new();let mut total=0u64;for (n,t) in &p.textures{total+=(t.width as u64)*(t.height as u64);if total>64*1024*1024{return Err("Decoded texture pixel limit exceeded.".into())}decoded.insert(n.clone(),t.decode()?);}Ok(Self{decoded})}}
+pub fn render(p:&Project,rig:&RigMap,pose:&Pose,skin:Option<&str>,cache:&RasterCache)->Result<RgbaImage>{
+    let w=p.scene.canvas.width;let h=p.scene.canvas.height;if !dimensions_ok(w,h){return Err("Render size limit.".into())}
+    let mut dst=RgbaImage::new(w,h);
+    for s in &p.scene.slots{
+        if !s.visible||s.color[3]<=0.{continue}
+        let Some(a)=p.scene.attachment_for(s,skin)else{continue};
+        let Some(tex)=cache.decoded.get(&a.texture)else{continue};
+        let Some((pos,uv,tri))=pose.vertices(rig,s,a)else{continue};
+        for q in tri.chunks_exact(3){
+            let (i,j,k)=(q[0]as usize,q[1]as usize,q[2]as usize);
+            triangle(&mut dst,tex,[pos[i],pos[j],pos[k]],[uv[i],uv[j],uv[k]],s.color);
+        }
+    }Ok(dst)
+}
+fn edge(a:Vec2,b:Vec2,p:Vec2)->f32{(b-a).perp_dot(p-a)}
+fn top_left(a:Vec2,b:Vec2)->bool{let d=b-a;d.y<0.||(d.y==0.&&d.x>0.)}
+fn triangle(dst:&mut RgbaImage,tex:&RgbaImage,mut p:[Vec2;3],mut uv:[Vec2;3],color:[f32;4]){
+    let mut area=edge(p[0],p[1],p[2]);if !area.is_finite()||area.abs()<1e-6{return}if area<0.{p.swap(1,2);uv.swap(1,2);area=-area;}
+    let min=p[0].min(p[1]).min(p[2]);let max=p[0].max(p[1]).max(p[2]);let x0=min.x.floor().max(0.)as u32;let y0=min.y.floor().max(0.)as u32;
+    let x1=max.x.ceil().min(dst.width()as f32).max(0.)as u32;let y1=max.y.ceil().min(dst.height()as f32).max(0.)as u32;
+    let tl=[top_left(p[1],p[2]),top_left(p[2],p[0]),top_left(p[0],p[1])];
+    for y in y0..y1{for x in x0..x1{let a=Vec2::new(x as f32+0.5,y as f32+0.5);let es=[edge(p[1],p[2],a),edge(p[2],p[0],a),edge(p[0],p[1],a)];
+        if es.iter().zip(tl).any(|(e,tl)|*e<0.||(*e==0.&&!tl)){continue}
+        let v=(uv[0]*es[0]+uv[1]*es[1]+uv[2]*es[2])/area;let tx=(v.x*tex.width()as f32-0.5).clamp(0.,(tex.width()-1)as f32);let ty=(v.y*tex.height()as f32-0.5).clamp(0.,(tex.height()-1)as f32);
+        let ix=tx.floor()as u32;let iy=ty.floor()as u32;let fx=tx-ix as f32;let fy=ty-iy as f32;
+        let taps=[(ix,iy,(1.-fx)*(1.-fy)),((ix+1).min(tex.width()-1),iy,fx*(1.-fy)),(ix,(iy+1).min(tex.height()-1),(1.-fx)*fy),((ix+1).min(tex.width()-1),(iy+1).min(tex.height()-1),fx*fy)];
+        let mut src=[0f32;4];for (tx,ty,weight) in taps{let c=tex.get_pixel(tx,ty).0;let a=c[3]as f32/255.;src[3]+=a*weight;for i in 0..3{src[i]+=c[i]as f32/255.*a*weight;}}
+        if src[3]<=0.{continue}for i in 0..3{src[i]*=color[i]*color[3];}src[3]*=color[3];
+        let d=dst.get_pixel_mut(x,y);let da=d[3]as f32/255.;let inv=1.-src[3];let oa=src[3]+da*inv;
+        if oa>0.{for i in 0..3{d[i]=(((src[i]+d[i]as f32/255.*da*inv)/oa).clamp(0.,1.)*255.).round()as u8;}d[3]=(oa.clamp(0.,1.)*255.).round()as u8;}
+    }}
+}
+pub fn export_sequence(dest:&Path,p:&Project,animation:&str,fps:u32,skin:Option<&str>)->Result<usize>{
+    let rig=p.validate()?;let a=p.scene.animation(animation).ok_or("Choose an animation first.")?;
+    if !(1..=60).contains(&fps){return Err("FPS must be 1–60.".into())}
+    let n=(a.duration*fps as f32).ceil().max(1.)as usize;let pixels=n as u64*p.scene.canvas.width as u64*p.scene.canvas.height as u64;
+    if n>600||pixels>512*1024*1024{return Err("Sequence exceeds frame or pixel budget. Reduce duration, canvas size or FPS.".into())}
+    let stage=stage_dir(dest)?;let cache=RasterCache::new(p)?;
+    for i in 0..n{let pose=rig.evaluate(&p.scene,Some(a),i as f32/fps as f32,false);let b=encode_png(render(p,&rig,&pose,skin,&cache)?)?;write_file(&stage.0.join(format!("frame-{i:04}.png")),&b)?}
+    write_file(&stage.0.join("sequence.json"),&serde_json::to_vec_pretty(&serde_json::json!({"schema":"ply.sequence","version":1,"animation":a.name,"fps":fps,"frames":n,"pattern":"frame-%04d.png"})).map_err(err)?)?;publish_dir(&stage,dest)?;Ok(n)
+}

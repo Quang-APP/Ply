@@ -1,0 +1,51 @@
+{
+  "schema": "ply.smock.assets",
+  "version": 1,
+  "canvas": {
+    "width": 260,
+    "height": 133
+  },
+  "source_project": null,
+  "assets": [
+    {
+      "id": "layer:1",
+      "name": "Torso",
+      "image": "assets/layer-1-74244baa330d15d8.png",
+      "x": 80,
+      "y": 60,
+      "width": 80,
+      "height": 65,
+      "visible": true
+    },
+    {
+      "id": "layer:2",
+      "name": "Head",
+      "image": "assets/layer-2-c612db409fd5f87c.png",
+      "x": 100,
+      "y": 20,
+      "width": 40,
+      "height": 41,
+      "visible": true
+    },
+    {
+      "id": "layer:3",
+      "name": "Hidden wing",
+      "image": "assets/layer-3-4fd7f177fb3bae1c.png",
+      "x": 5,
+      "y": 45,
+      "width": 45,
+      "height": 45,
+      "visible": false
+    },
+    {
+      "id": "layer:4",
+      "name": "Empty hand",
+      "image": "assets/layer-4-e0b7b5ba22b61d52.png",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1,
+      "visible": true
+    }
+  ]
+}
