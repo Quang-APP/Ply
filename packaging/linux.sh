@@ -16,4 +16,8 @@ done
 install -d "dist/$name/assets/fonts" "dist/$name/assets/licenses"
 install -m 644 assets/fonts/OFL-Bricolage.txt "dist/$name/assets/fonts/"
 install -m 644 assets/licenses/LUCIDE.txt "dist/$name/assets/licenses/"
+if [ -f assets/course/Klea.ply ]; then
+  install -d "dist/$name/assets/course"
+  install -m 644 assets/course/Klea-LICENSE.md assets/course/Klea-ATTRIBUTION.txt "dist/$name/assets/course/"
+fi
 tar -czf "dist/$name.tar.gz" -C dist "$name"

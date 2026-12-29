@@ -1,0 +1,386 @@
+{
+  "schema": "ply.runtime",
+  "version": 3,
+  "canvas": {
+    "width": 320,
+    "height": 220
+  },
+  "bones": [
+    {
+      "id": "bone:1",
+      "name": "Root",
+      "parent": null,
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 0.0
+    },
+    {
+      "id": "bone:2",
+      "name": "Anchor A",
+      "parent": "bone:1",
+      "rest": {
+        "x": 30.0,
+        "y": 60.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 10.0
+    },
+    {
+      "id": "bone:3",
+      "name": "Anchor B",
+      "parent": "bone:1",
+      "rest": {
+        "x": 30.0,
+        "y": 60.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 10.0
+    },
+    {
+      "id": "bone:4",
+      "name": "Sample 1",
+      "parent": "bone:1",
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 8.0
+    },
+    {
+      "id": "bone:7",
+      "name": "Sample 2",
+      "parent": "bone:1",
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 8.0
+    },
+    {
+      "id": "bone:10",
+      "name": "Sample 3",
+      "parent": "bone:1",
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 8.0
+    },
+    {
+      "id": "bone:13",
+      "name": "Sample 4",
+      "parent": "bone:1",
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 8.0
+    },
+    {
+      "id": "bone:16",
+      "name": "Sample 5",
+      "parent": "bone:1",
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 8.0
+    }
+  ],
+  "slots": [
+    {
+      "id": "slot:5",
+      "name": "Marker 1",
+      "bone": "bone:4",
+      "attachment": "attachment:6",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "slot:8",
+      "name": "Marker 2",
+      "bone": "bone:7",
+      "attachment": "attachment:9",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "slot:11",
+      "name": "Marker 3",
+      "bone": "bone:10",
+      "attachment": "attachment:12",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "slot:14",
+      "name": "Marker 4",
+      "bone": "bone:13",
+      "attachment": "attachment:15",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "slot:17",
+      "name": "Marker 5",
+      "bone": "bone:16",
+      "attachment": "attachment:18",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "attachments": [
+    {
+      "id": "attachment:6",
+      "name": "Marker 1",
+      "slot": "slot:5",
+      "texture": "textures/attachment-6.png",
+      "width": 20,
+      "height": 10,
+      "transform": {
+        "x": -10.0,
+        "y": -5.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "attachment:9",
+      "name": "Marker 2",
+      "slot": "slot:8",
+      "texture": "textures/attachment-9.png",
+      "width": 20,
+      "height": 10,
+      "transform": {
+        "x": -10.0,
+        "y": -5.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "attachment:12",
+      "name": "Marker 3",
+      "slot": "slot:11",
+      "texture": "textures/attachment-12.png",
+      "width": 20,
+      "height": 10,
+      "transform": {
+        "x": -10.0,
+        "y": -5.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "attachment:15",
+      "name": "Marker 4",
+      "slot": "slot:14",
+      "texture": "textures/attachment-15.png",
+      "width": 20,
+      "height": 10,
+      "transform": {
+        "x": -10.0,
+        "y": -5.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "attachment:18",
+      "name": "Marker 5",
+      "slot": "slot:17",
+      "texture": "textures/attachment-18.png",
+      "width": 20,
+      "height": 10,
+      "transform": {
+        "x": -10.0,
+        "y": -5.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    }
+  ],
+  "skins": [],
+  "default_skin": null,
+  "animations": [
+    {
+      "id": "animation:19",
+      "name": "Anchor travel",
+      "duration": 2.0,
+      "loop": true,
+      "tracks": [
+        {
+          "bone": "bone:3",
+          "property": "y",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 60.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 1.0,
+              "value": 140.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 2.0,
+              "value": 60.0,
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ],
+      "events": []
+    }
+  ],
+  "constraints": [],
+  "path_constraints": [
+    {
+      "id": "weighted-path",
+      "name": "Weighted cubic controls",
+      "closed": false,
+      "points": [
+        {
+          "bone": "bone:2",
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "bone": "bone:2",
+          "x": 80.0,
+          "y": -25.0,
+          "weights": [
+            {
+              "bone": "bone:2",
+              "x": 80.0,
+              "y": -25.0,
+              "weight": 0.75
+            },
+            {
+              "bone": "bone:3",
+              "x": 80.0,
+              "y": -25.0,
+              "weight": 0.25
+            }
+          ]
+        },
+        {
+          "bone": "bone:2",
+          "x": 160.0,
+          "y": 25.0,
+          "weights": [
+            {
+              "bone": "bone:2",
+              "x": 160.0,
+              "y": 25.0,
+              "weight": 0.25
+            },
+            {
+              "bone": "bone:3",
+              "x": 160.0,
+              "y": 25.0,
+              "weight": 0.75
+            }
+          ]
+        },
+        {
+          "bone": "bone:3",
+          "x": 250.0,
+          "y": 0.0
+        }
+      ],
+      "followers": [
+        {
+          "bone": "bone:4",
+          "position": 0.0,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "bone:7",
+          "position": 0.25,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "bone:10",
+          "position": 0.5,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "bone:13",
+          "position": 0.75,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "bone:16",
+          "position": 1.0,
+          "rotation_offset": 0.0
+        }
+      ],
+      "driver": null,
+      "position": 0.0,
+      "translate_mix": 1.0,
+      "rotate_mix": 1.0
+    }
+  ]
+}

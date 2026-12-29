@@ -8,7 +8,7 @@ fn main()->Result<()>{
   r.slots.push(Slot{id:sid.clone(),name:sid.clone(),bone:format!("b{i}"),attachment:Some(aid.clone()),visible:true,color:[1.;4]});
   r.attachments.push(Attachment{id:aid.clone(),name:aid,slot:sid,texture:"textures/fixture.png".into(),width:32,height:32,transform:Transform::at(-2.,-16.,0.),mesh:Some(grid_mesh(32,32,4,4)?)});
  }
- let mut a=Animation{id:"anim".into(),name:"Benchmark".into(),duration:1.,looping:true,tracks:vec![],events:vec![]};
+ let mut a=Animation::new("anim".into(),"Benchmark".into(),1.);
  for i in 0..200{for k in 0..5{a.set_key(&format!("b{i}"),Property::Rotation,k as f32/4.,i as f32*0.021+(k as f32*0.4).sin()*0.2)?;}}
  r.animations.push(a);let rig=r.validate()?;let mut draw=DrawList::new(&r,&rig,None);let mut pose=Pose::default();
  for i in 0..100{rig.evaluate_into(&r,Some(&r.animations[0]),i as f32/100.,true,&mut pose);draw.deform(&r,&pose);}

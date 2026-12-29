@@ -1,0 +1,15 @@
+[remap]
+
+importer="ply.runtime_v1"
+importer_version=2
+type="Resource"
+uid="uid://dnf3moukhg4k8"
+path="res://.godot/imported/rig.plyanim-ef7c70c1c2cbd914d1a540d44967bf98.res"
+
+[deps]
+
+source_file="res://tests/fixtures/kelp_v3/rig.plyanim"
+dest_files=["res://.godot/imported/rig.plyanim-ef7c70c1c2cbd914d1a540d44967bf98.res"]
+
+[params]
+

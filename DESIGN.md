@@ -66,3 +66,157 @@ idle redraw; do not claim tablet or OS-specific tests that did not run.
 ## Rig overlay contrast
 
 Bones and joints use a dark contour plus a restrained bright inner stroke in screen points, independent of artwork luminance and application theme. Selected bones have a thicker warm-paper stroke and a compact backed label; IK targets are amber crosshairs. Check over pale and dark pixels, zoomed out and in both themes. Never let an overlay disappear into a similarly coloured sprite.
+
+
+## Advanced animation interactions
+
+Slot visibility, tint, attachment, and draw order are edited in Setup or
+keyed in Animate. A first keyed change at nonzero time seeds a zero-time
+baseline; absent tracks preserve setup. Use semantic glyphs and a single
+current-state inspector. Discrete keys use hollow diamonds; interpolated
+keys are filled. Dope sheet rows show target and property with sampled value,
+and use virtualized rows and bounded visible key ranges. Shift-click adds or
+removes keys from the selection; dragging any selected key retimes the group
+without changing spacing or replacing conflicting keys. Delete and undo
+operate on the whole group. Mesh deform uses the actual weighted mesh handles,
+does not modify bind geometry, and uses a copy-on-write dense offset key.
+An expanded timeline must leave the entire tool rail usable, including after
+window resize. In the compact 820×560 editor keep the canvas and full pose
+transform visible, elide titles with full-title hover, show duration and
+frame/time in the toolbar, and place lower-priority commands in the same
+native overflow menu. The timeline divider resizes vertically and the
+collapse button preserves transport controls. Properties and hierarchy have
+independent scrolling and a draggable split. A selected mesh vertex defaults
+to its strongest existing influence and actual normalized weight; selecting
+another influence shows that influence's current value before applying an
+edit. Native keyboard shortcuts work with a focused key; text edits retain
+their local keyboard handling.
+
+
+
+## Contextual Learn dock
+
+The canvas remains the only primary composition. Learn is a compact,
+resizable utility region (230 pt default), visually aligned with the
+Properties panel. The outline is a simple numbered list grouped by topic,
+with a single completion count and quiet completed marks. During practice
+the outline is hidden, accessible by one native back icon. Returning to the
+current lesson maintains its observation and checklist. No progress bars,
+intro cards, duplicate resume controls or decorative preview blocks.
+
+A lesson opens directly to one actionable cue in the actual editor. The
+header has the lesson position and native options/close icons. The body
+contains its title, current instruction, and the one required action when
+a project must be chosen. Other project choices are in the native options
+menu. Details and optional interactive illustrations are explicit, reversible
+disclosures, never a separate concept screen or a prerequisite. Real
+numbered canvas marks indicate exact joint placement, and the next cue follows
+observed user actions. On success, a technical observation and a human
+review question remain distinct. The footer keeps Next stable; progression
+never modifies the rig, camera, selection or playhead. Copy replacement
+always uses the normal unsaved-changes check. Cancel does not clear evidence.
+
+Hidden Learn schedules no repaint, runs no observation, and pauses demos.
+Progress persists only on explicit navigation/completion. QA both 1360×850
+and 820×560, dark/light, EN/VI: outline, live cue, real canvas targets,
+incorrect and correct technical gates, optional details, unsaved cancel,
+timeline, hide/resume and unchanged editor state.
+
+## Design review: avoid generated-interface clutter
+
+Before implementing any surface, identify its task, native reference
+screen, visual focal point, and exactly which information/actions need to
+appear now. Keep the rest available on demand. Evaluate the rendered app,
+not the implementation or an idealized mock-up.
+
+- **One composition.** The user's actual artwork, document or timeline is
+  the focal point. Supporting controls should not become a competing
+  dashboard. Check at the smallest supported window and the usual desktop.
+- **Remove duplication.** Every title, label, status, icon and progress
+  indicator must answer a distinct question. If two say the same thing,
+  remove one. Hide secondary controls behind a familiar contextual menu.
+- **Useful density.** Space belongs to the work; large low-information
+  containers, unnecessary padding, repeated pill buttons, and ornamental
+  preview boxes waste attention. Use the native outline, flat text and
+  separators. Radius and shadow belong to interactions, not every group.
+- **Hierarchy and color.** Use the app's type scale, tokens and icon geometry.
+  Only one main action at a time. Semantic colors signal actual state;
+  neutral chrome must not compete with artwork. Match both themes, and
+  verify longer localized text without relying on tiny sizes.
+- **Motion and state.** No unrequested walkthrough, transition that changes
+  the layout during work, forced illustration, or moving hover targets.
+  Keep docks, headers, and action positions stable. Help should be accessible
+  when needed and dismissible without losing the user's work.
+- **Proof.** Inspect native before/after screenshots and perform actual
+  workflows, including negative cases, cancel, resize and accessibility.
+  Simplification must not hide required functions or manufacture completion.
+
+These criteria draw on NN/g's research on [generic AI prototyping layouts](https://www.nngroup.com/articles/vague-prototyping/)
+and [contextual help](https://www.nngroup.com/articles/onboarding-tutorials/),
+and OpenAI's guidance on [deliberate frontend composition and verification](https://developers.openai.com/blog/designing-delightful-frontends-with-gpt-5-4).
+They are applied here to a native canvas-first editor, not to a generic
+web page.
+
+## Mesh workspace (Setup)
+
+M / Edit mesh is a contextual same-canvas mode. If nothing is selected,
+prompt for artwork rather than showing an inactive tool. Focus the selected
+attachment and dim other artwork, reveal its asset row, and compress the
+inactive timeline into a footer; restore the original canvas camera and
+timeline when leaving. The compact Edit / Weights tabs and floating tool
+bar are independent of the main header. Display only actionable creation
+tools until a mesh exists. The larger compact property region shows brush
+settings without scrolling; context-specific scrolling avoids inherited
+offsets when leaving. Tooltip shortcuts describe actual input. Escape first
+dismisses any popup, then cancels an outline, then exits the mesh context.
+
+Auto-fit uses a conservative alpha-support hull, staggered interior control
+points and constrained local Delaunay refinement. Reject degenerate,
+self-crossing and nonmanifold edits; fall back to a clearly reported regular
+grid if triangle quality is poor. Manual outline supports simple concave
+boundaries. Insert inside a triangle and interpolate UV, position, influence
+weights and each deform key; remove a vertex and remap indices/offsets.
+Move preserves UV mapping, refuses local face folds, validates the resulting
+boundary on release. Whole-mesh replacement confirms loss of existing
+topology/weights/deform keys before mutation. Weight brush binds normalized
+influences without moving setup artwork. Selected influence has a 0–100%
+heatmap; explicit inspect mode does not paint. Setup topology tools never
+appear in Animate (deform offsets only).
+
+Cache wire edges and incident triangles, selected preview geometry and
+one-bit alpha masks for accurate transparent artwork selection. Painting
+does not rebuild the rig or allocate mesh geometry every dab; position
+preserving normalized weight changes rebuild only at stroke completion.
+Triangulation is done only in explicit create/edit operations, never
+playback or idle. Check actual mesh quality on original sample silhouettes,
+small/dense edit timing, hover tips, keyboard undo/redo, popup Escape,
+compact dark/light VI, and key-array preservation after save/reopen.
+
+## Language
+
+English is the default on a clean install, independent of OS locale. Use
+short, precise English-first terminology throughout the editor, course,
+export operations and tooltips; Vietnamese is an optional translation, not
+a different interaction or layout. Explicit language choices persist locally
+across restarts and installer updates; launch flags override one session.
+Keep the English view the first native visual QA pass, then check Vietnamese
+for longer labels, clipping, and equivalent actions. Never translate project
+asset names or identifiers; they belong to the user's document. The English
+path performs no translation-map initialization and no preference polling.
+
+
+### Constraint authoring
+
+Use the existing hierarchy Constraints tab and native + menu instead of a
+second editor shell. Properties scroll independently for each selected
+constraint; the hierarchy reveals the selected row. Show only the selected
+path/window control geometry in the canvas: high-contrast fixed-size handles,
+quiet green contours, selected amber handle. Setup drags are one undo gesture.
+Use existing numeric fields, scroll and responsive sizing; no permanent side
+cards, no overlay blocking the timeline. Animate driver/target bones in the
+normal timeline and keep constraints live. Avoid per-frame path-table rebuilds
+when world-space anchors are unchanged.
+
+### Mixer workspace
+
+F3 uses the existing timeline area, not a modal/window. Clip and blend mode dropdowns, mask and timing are anchored overlays; adjacent controls do not move. Actual layer span/fade bars and playhead when width permits. At small sizes scroll within timeline; canvas and hierarchy remain accessible. Preview is read-only for source keys with live pose values, not disabled fake edit fields. Selection, transport and skin preview remain functional.

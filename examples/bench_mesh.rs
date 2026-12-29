@@ -1,0 +1,9 @@
+use ply::{mesh_edit::*,model::*};
+use glam::Vec2;use image::{Rgba,RgbaImage};use std::{hint::black_box,time::Instant};
+fn grid(n:u32)->Mesh{let mut vertices=Vec::new();let mut triangles=Vec::new();for y in 0..=n{for x in 0..=n{vertices.push(Vertex{x:x as f32,y:y as f32,u:x as f32/n as f32,v:y as f32/n as f32,weights:vec![]});}}for y in 0..n{for x in 0..n{let a=y*(n+1)+x;let b=a+1;let c=a+n+1;triangles.extend([a,b,c+1,a,c+1,c]);}}Mesh{vertices,triangles}}
+fn main()->Result<()>{
+ for n in [4,32,128]{let m=grid(n);let t=Instant::now();validate_topology(&m)?;let validate=t.elapsed();let t=Instant::now();let edges=wire_edges(&m.triangles);let cache=t.elapsed();let index=(n/2*(n+1)+n/2)as usize;let incident=incident_triangles(&m,index);let p=Vec2::new(m.vertices[index].x+0.1,m.vertices[index].y+0.05);let t=Instant::now();for _ in 0..100_000{black_box(validate_move_with_incident(&m,index,p,&incident)?);}let drag=t.elapsed();println!("{} verts / {} triangles / {} edges: topology {:.3} ms, edge cache {:.3} ms, cached incident check {:.3} µs",m.vertices.len(),m.triangles.len()/3,edges.len(),validate.as_secs_f64()*1e3,cache.as_secs_f64()*1e3,drag.as_secs_f64()*10.);}
+ for dim in [128,1024]{let mut img=RgbaImage::new(dim,dim);for y in 0..dim{for x in 0..dim{let p=Vec2::new(x as f32,y as f32)/dim as f32-Vec2::splat(0.5);if p.length()<0.45{img.put_pixel(x,y,Rgba([255;4]));}}}let t=Instant::now();let report=auto_mesh_report(&img,16,16)?;let q=mesh_quality(&report.mesh);println!("Auto-fit {}×{}: {} verts, {:.3} ms CPU, fallback {}, quality {:?}",dim,dim,report.mesh.vertices.len(),t.elapsed().as_secs_f64()*1e3,report.grid_fallback,q);}
+ let p=ply::sample::courier()?;for name in ["Helmet","Torso"]{let a=p.scene.attachments.iter().find(|a|a.name==name).unwrap();let img=p.textures[&a.texture].decode()?;let r=auto_mesh_report(&img,5,4)?;println!("Actual {name}: {} verts, fallback {}, {:?}",r.mesh.vertices.len(),r.grid_fallback,mesh_quality(&r.mesh));}
+ Ok(())
+}

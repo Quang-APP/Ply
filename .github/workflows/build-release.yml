@@ -40,9 +40,13 @@ jobs:
           mkdir -p "$check/home" "$check/data"
           cd "$check"/ply-*-linux-x86_64
           HOME="$check/home" XDG_DATA_HOME="$check/data" sh install.sh
+          cmp assets/course/Klea-LICENSE.md "$check/data/ply/assets/course/Klea-LICENSE.md"
+          cmp assets/course/Klea-ATTRIBUTION.txt "$check/data/ply/assets/course/Klea-ATTRIBUTION.txt"
           desktop-file-validate "$check/data/applications/io.github.quangapp.Ply.desktop"
           "$check/home/.local/bin/ply" --version
           HOME="$check/home" XDG_DATA_HOME="$check/data" sh uninstall.sh
+          test ! -e "$check/data/ply/assets/course/Klea-LICENSE.md"
+          test ! -e "$check/data/ply/assets/course/Klea-ATTRIBUTION.txt"
           test ! -e "$check/home/.local/bin/ply"
       - uses: actions/upload-artifact@v4
         with:
@@ -80,16 +84,25 @@ jobs:
           if ($result.ExitCode -ne 0) { throw "Installer failed: $($result.ExitCode)" }
           $app = Join-Path $check 'ply.exe'
           if (!(Test-Path $app)) { throw 'Missing installed executable' }
+          foreach ($notice in 'Klea-LICENSE.md','Klea-ATTRIBUTION.txt') {
+            $source = (Get-FileHash "assets/course/$notice" -Algorithm SHA256).Hash
+            $installed = (Get-FileHash "$check/assets/course/$notice" -Algorithm SHA256).Hash
+            if ($source -ne $installed) { throw "Installed course notice mismatch: $notice" }
+          }
           $result = Start-Process -FilePath $app -ArgumentList '--version' -Wait -PassThru
           if ($result.ExitCode -ne 0) { throw "Version smoke failed: $($result.ExitCode)" }
           $uninstaller = Join-Path $check 'unins000.exe'
           $result = Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
           if ($result.ExitCode -ne 0) { throw "Uninstaller failed: $($result.ExitCode)" }
+          foreach ($notice in 'Klea-LICENSE.md','Klea-ATTRIBUTION.txt') {
+            if (Test-Path "$check/assets/course/$notice") { throw "Course notice remained after uninstall: $notice" }
+          }
           $portable = Join-Path $env:RUNNER_TEMP 'ply-portable'
-          New-Item -ItemType Directory -Force "$portable/assets/fonts", "$portable/assets/licenses" | Out-Null
+          New-Item -ItemType Directory -Force "$portable/assets/fonts", "$portable/assets/licenses", "$portable/assets/course" | Out-Null
           Copy-Item target/release/ply.exe,README.md,DESIGN.md,RUNTIME.md,THIRD_PARTY.md -Destination $portable
           Copy-Item assets/fonts/OFL-Bricolage.txt "$portable/assets/fonts/"
           Copy-Item assets/licenses/LUCIDE.txt "$portable/assets/licenses/"
+          Copy-Item assets/course/Klea-LICENSE.md,assets/course/Klea-ATTRIBUTION.txt "$portable/assets/course/"
           Compress-Archive -Path "$portable/*" -DestinationPath "dist/ply-$version-windows-x86_64-portable.zip"
       - uses: actions/upload-artifact@v4
         with:
@@ -98,9 +111,32 @@ jobs:
             dist/*-setup.exe
             dist/*-portable.zip
           if-no-files-found: error
+  godot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Godot and software OpenGL display
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth unzip libgl1 libgl1-mesa-dri libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2 libxkbcommon0 libwayland-client0 libwayland-cursor0 libwayland-egl1
+          file=Godot_v4.8-stable_linux.x86_64.zip
+          curl --fail --show-error --location --retry 3 --output "$RUNNER_TEMP/$file" "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$file"
+          echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  $RUNNER_TEMP/$file" | sha256sum --check -
+          unzip -q "$RUNNER_TEMP/$file" -d "$RUNNER_TEMP/godot"
+          "$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64" --version
+      - name: Verify clean import, runtime transitions, paths, constraints and real pixels
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GODOT_BIN="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
+          export PLY_PIXEL_QA=1 LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2
+          xvfb-run -a -s "-screen 0 1280x720x24" bash godot/tests/verify.sh
   release:
     if: github.ref == 'refs/heads/main'
-    needs: [linux, windows]
+    needs: [linux, windows, godot]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

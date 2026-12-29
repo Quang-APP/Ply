@@ -1,0 +1,191 @@
+{
+  "schema": "ply.runtime",
+  "version": 2,
+  "canvas": {
+    "width": 64,
+    "height": 64
+  },
+  "bones": [
+    {
+      "id": "bone:1",
+      "name": "Root",
+      "parent": null,
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 0.0
+    }
+  ],
+  "slots": [
+    {
+      "id": "slot:2",
+      "name": "Red",
+      "bone": "bone:1",
+      "attachment": "attachment:3",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "slot:4",
+      "name": "Green",
+      "bone": "bone:1",
+      "attachment": "attachment:5",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "attachments": [
+    {
+      "id": "attachment:3",
+      "name": "Red",
+      "slot": "slot:2",
+      "texture": "textures/attachment-3.png",
+      "width": 24,
+      "height": 24,
+      "transform": {
+        "x": 8.0,
+        "y": 8.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "attachment:5",
+      "name": "Green",
+      "slot": "slot:4",
+      "texture": "textures/attachment-5.png",
+      "width": 24,
+      "height": 24,
+      "transform": {
+        "x": 16.0,
+        "y": 16.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "attachment:6",
+      "name": "Blue",
+      "slot": "slot:2",
+      "texture": "textures/attachment-6.png",
+      "width": 24,
+      "height": 24,
+      "transform": {
+        "x": 8.0,
+        "y": 8.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    }
+  ],
+  "skins": [],
+  "default_skin": null,
+  "animations": [
+    {
+      "id": "animation:7",
+      "name": "Animated",
+      "duration": 3.0,
+      "loop": true,
+      "tracks": [],
+      "events": [],
+      "visibility_tracks": [
+        {
+          "slot": "slot:2",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": true
+            },
+            {
+              "time": 2.5,
+              "value": false
+            }
+          ]
+        }
+      ],
+      "color_tracks": [
+        {
+          "slot": "slot:2",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "interpolation": "bezier"
+            },
+            {
+              "time": 2.0,
+              "value": [
+                0.5,
+                0.5,
+                0.5,
+                0.5
+              ],
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ],
+      "attachment_tracks": [
+        {
+          "slot": "slot:2",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": "attachment:3"
+            },
+            {
+              "time": 1.0,
+              "value": "attachment:6"
+            },
+            {
+              "time": 2.25,
+              "value": null
+            }
+          ]
+        }
+      ],
+      "draw_order_keys": [
+        {
+          "time": 0.0,
+          "value": [
+            "slot:2",
+            "slot:4"
+          ]
+        },
+        {
+          "time": 1.5,
+          "value": [
+            "slot:4",
+            "slot:2"
+          ]
+        }
+      ]
+    }
+  ],
+  "constraints": []
+}

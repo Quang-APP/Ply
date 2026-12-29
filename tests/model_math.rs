@@ -35,7 +35,7 @@ fn bind_weights_preserve_rest_and_deform(){
 }
 #[test]
 fn scalar_keys_ease_loop_and_events(){
- let mut a=Animation{id:"a".into(),name:"Animation".into(),duration:2.,looping:true,tracks:vec![],events:vec![Event{time:0.,name:"start".into(),value:"".into()},Event{time:1.9,name:"end".into(),value:"".into()}]};
+ let mut a=Animation{id:"a".into(),name:"Animation".into(),duration:2.,looping:true,tracks:vec![],visibility_tracks:vec![],color_tracks:vec![],attachment_tracks:vec![],draw_order_keys:vec![],deform_tracks:vec![],events:vec![Event{time:0.,name:"start".into(),value:"".into()},Event{time:1.9,name:"end".into(),value:"".into()}]};
  a.set_key("b",Property::Rotation,0.5,0.).unwrap();a.set_key("b",Property::Rotation,1.5,PI*4.).unwrap();
  let t=&mut a.tracks[0];assert_eq!(t.sample(0.),Some(0.));assert_eq!(t.sample(2.),Some(4.*PI));assert!((t.sample(1.).unwrap()-PI*2.).abs()<0.0001);assert_eq!(t.sample(f32::NAN),Some(0.));
  t.keys[0].interpolation=Interpolation::Step;assert_eq!(t.sample(1.),Some(0.));assert_eq!(t.sample(1.5),Some(PI*4.));

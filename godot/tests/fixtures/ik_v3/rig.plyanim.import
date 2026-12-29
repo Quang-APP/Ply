@@ -1,0 +1,15 @@
+[remap]
+
+importer="ply.runtime_v1"
+importer_version=2
+type="Resource"
+uid="uid://cm6bhmaqysxmp"
+path="res://.godot/imported/rig.plyanim-8890361f4d052cb78747da54cb450647.res"
+
+[deps]
+
+source_file="res://tests/fixtures/ik_v3/rig.plyanim"
+dest_files=["res://.godot/imported/rig.plyanim-8890361f4d052cb78747da54cb450647.res"]
+
+[params]
+

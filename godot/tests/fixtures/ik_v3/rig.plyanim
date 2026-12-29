@@ -1,0 +1,301 @@
+{
+  "schema": "ply.runtime",
+  "version": 3,
+  "canvas": {
+    "width": 320,
+    "height": 240
+  },
+  "bones": [
+    {
+      "id": "bone:1",
+      "name": "Root",
+      "parent": null,
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 0.0
+    },
+    {
+      "id": "bone:2",
+      "name": "Upper linkage",
+      "parent": "bone:1",
+      "rest": {
+        "x": 55.0,
+        "y": 65.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 60.0
+    },
+    {
+      "id": "bone:3",
+      "name": "Lower linkage",
+      "parent": "bone:2",
+      "rest": {
+        "x": 60.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 50.0
+    },
+    {
+      "id": "bone:4",
+      "name": "Linkage target",
+      "parent": "bone:1",
+      "rest": {
+        "x": 155.0,
+        "y": 95.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 4.0
+    },
+    {
+      "id": "bone:5",
+      "name": "Indicator",
+      "parent": "bone:1",
+      "rest": {
+        "x": 80.0,
+        "y": 180.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 40.0
+    },
+    {
+      "id": "bone:6",
+      "name": "Indicator target",
+      "parent": "bone:1",
+      "rest": {
+        "x": 140.0,
+        "y": 165.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 4.0
+    }
+  ],
+  "slots": [
+    {
+      "id": "slot:7",
+      "name": "Upper linkage",
+      "bone": "bone:2",
+      "attachment": "attachment:8",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "slot:9",
+      "name": "Lower linkage",
+      "bone": "bone:3",
+      "attachment": "attachment:10",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "slot:11",
+      "name": "Indicator",
+      "bone": "bone:5",
+      "attachment": "attachment:12",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "attachments": [
+    {
+      "id": "attachment:8",
+      "name": "Upper linkage",
+      "slot": "slot:7",
+      "texture": "textures/attachment-8.png",
+      "width": 60,
+      "height": 12,
+      "transform": {
+        "x": 0.0,
+        "y": -6.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "attachment:10",
+      "name": "Lower linkage",
+      "slot": "slot:9",
+      "texture": "textures/attachment-10.png",
+      "width": 50,
+      "height": 12,
+      "transform": {
+        "x": 0.0,
+        "y": -6.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "attachment:12",
+      "name": "Indicator",
+      "slot": "slot:11",
+      "texture": "textures/attachment-12.png",
+      "width": 40,
+      "height": 8,
+      "transform": {
+        "x": 0.0,
+        "y": -4.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    }
+  ],
+  "skins": [],
+  "default_skin": null,
+  "animations": [
+    {
+      "id": "animation:13",
+      "name": "Travel",
+      "duration": 2.0,
+      "loop": true,
+      "tracks": [
+        {
+          "bone": "bone:4",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 155.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 1.0,
+              "value": 205.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 2.0,
+              "value": 125.0,
+              "interpolation": "linear"
+            }
+          ]
+        },
+        {
+          "bone": "bone:4",
+          "property": "y",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 95.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 1.0,
+              "value": 65.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 2.0,
+              "value": 110.0,
+              "interpolation": "linear"
+            }
+          ]
+        },
+        {
+          "bone": "bone:6",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 140.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 1.0,
+              "value": 160.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 2.0,
+              "value": 110.0,
+              "interpolation": "linear"
+            }
+          ]
+        },
+        {
+          "bone": "bone:6",
+          "property": "y",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 165.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 1.0,
+              "value": 180.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 2.0,
+              "value": 150.0,
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ],
+      "events": []
+    }
+  ],
+  "constraints": [],
+  "live_ik": [
+    {
+      "id": "linkage",
+      "name": "Linkage",
+      "upper": "bone:2",
+      "lower": "bone:3",
+      "target": "bone:4",
+      "mix": 1.0,
+      "bend": 1,
+      "stretch": true,
+      "max_stretch": 1.5
+    },
+    {
+      "id": "indicator",
+      "name": "Indicator",
+      "upper": "bone:5",
+      "lower": null,
+      "target": "bone:6",
+      "mix": 1.0,
+      "bend": 1,
+      "stretch": true,
+      "max_stretch": 2.0
+    }
+  ]
+}

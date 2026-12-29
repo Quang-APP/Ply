@@ -1,0 +1,1076 @@
+{
+  "schema": "ply.runtime",
+  "version": 3,
+  "canvas": {
+    "width": 1200,
+    "height": 760
+  },
+  "bones": [
+    {
+      "id": "root",
+      "name": "Root",
+      "parent": null,
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 0.0
+    },
+    {
+      "id": "deck",
+      "name": "Deck",
+      "parent": "root",
+      "rest": {
+        "x": 600.0,
+        "y": 380.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 0.0
+    },
+    {
+      "id": "transport",
+      "name": "Transport · one-turn driver",
+      "parent": "root",
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 24.0
+    },
+    {
+      "id": "carrier-00",
+      "name": "Carrier 01",
+      "parent": "root",
+      "rest": {
+        "x": 290.0,
+        "y": 226.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "carrier-01",
+      "name": "Carrier 02",
+      "parent": "root",
+      "rest": {
+        "x": 468.73157,
+        "y": 226.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "carrier-02",
+      "name": "Carrier 03",
+      "parent": "root",
+      "rest": {
+        "x": 647.46313,
+        "y": 226.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "carrier-03",
+      "name": "Carrier 04",
+      "parent": "root",
+      "rest": {
+        "x": 826.19464,
+        "y": 226.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "carrier-04",
+      "name": "Carrier 05",
+      "parent": "root",
+      "rest": {
+        "x": 998.1989,
+        "y": 256.1714,
+        "rotation": 0.6592099,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "carrier-05",
+      "name": "Carrier 06",
+      "parent": "root",
+      "rest": {
+        "x": 1046.2485,
+        "y": 416.60837,
+        "rotation": 1.9004012,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "carrier-06",
+      "name": "Carrier 07",
+      "parent": "root",
+      "rest": {
+        "x": 910.0,
+        "y": 514.0,
+        "rotation": 3.1415927,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "carrier-07",
+      "name": "Carrier 08",
+      "parent": "root",
+      "rest": {
+        "x": 731.26843,
+        "y": 514.0,
+        "rotation": 3.1415927,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "carrier-08",
+      "name": "Carrier 09",
+      "parent": "root",
+      "rest": {
+        "x": 552.53687,
+        "y": 514.0,
+        "rotation": 3.1415927,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "carrier-09",
+      "name": "Carrier 10",
+      "parent": "root",
+      "rest": {
+        "x": 373.80533,
+        "y": 514.0,
+        "rotation": 3.1415927,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "carrier-10",
+      "name": "Carrier 11",
+      "parent": "root",
+      "rest": {
+        "x": 201.80109,
+        "y": 483.8286,
+        "rotation": 3.8008025,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "carrier-11",
+      "name": "Carrier 12",
+      "parent": "root",
+      "rest": {
+        "x": 153.75148,
+        "y": 323.39163,
+        "rotation": 5.041994,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "rotor-primary",
+      "name": "Primary rotor · animated",
+      "parent": "root",
+      "rest": {
+        "x": 355.0,
+        "y": 370.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "rotor-secondary",
+      "name": "Secondary rotor · follows primary",
+      "parent": "root",
+      "rest": {
+        "x": 845.0,
+        "y": 370.0,
+        "rotation": 0.5235988,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 42.0
+    },
+    {
+      "id": "inspection-window",
+      "name": "Inspection aperture",
+      "parent": "root",
+      "rest": {
+        "x": 600.0,
+        "y": 370.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 32.0
+    },
+    {
+      "id": "scanner-sweep",
+      "name": "Signal sweep",
+      "parent": "root",
+      "rest": {
+        "x": 460.0,
+        "y": 370.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 28.0
+    }
+  ],
+  "slots": [
+    {
+      "id": "deck",
+      "name": "Machine housing",
+      "bone": "deck",
+      "attachment": "a-deck",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "carrier-slot-00",
+      "name": "Specimen carrier 01",
+      "bone": "carrier-00",
+      "attachment": "a-carrier-slot-00",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "carrier-slot-01",
+      "name": "Specimen carrier 02",
+      "bone": "carrier-01",
+      "attachment": "a-carrier-slot-01",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "carrier-slot-02",
+      "name": "Specimen carrier 03",
+      "bone": "carrier-02",
+      "attachment": "a-carrier-slot-02",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "carrier-slot-03",
+      "name": "Specimen carrier 04",
+      "bone": "carrier-03",
+      "attachment": "a-carrier-slot-03",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "carrier-slot-04",
+      "name": "Specimen carrier 05",
+      "bone": "carrier-04",
+      "attachment": "a-carrier-slot-04",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "carrier-slot-05",
+      "name": "Specimen carrier 06",
+      "bone": "carrier-05",
+      "attachment": "a-carrier-slot-05",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "carrier-slot-06",
+      "name": "Specimen carrier 07",
+      "bone": "carrier-06",
+      "attachment": "a-carrier-slot-06",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "carrier-slot-07",
+      "name": "Specimen carrier 08",
+      "bone": "carrier-07",
+      "attachment": "a-carrier-slot-07",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "carrier-slot-08",
+      "name": "Specimen carrier 09",
+      "bone": "carrier-08",
+      "attachment": "a-carrier-slot-08",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "carrier-slot-09",
+      "name": "Specimen carrier 10",
+      "bone": "carrier-09",
+      "attachment": "a-carrier-slot-09",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "carrier-slot-10",
+      "name": "Specimen carrier 11",
+      "bone": "carrier-10",
+      "attachment": "a-carrier-slot-10",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "carrier-slot-11",
+      "name": "Specimen carrier 12",
+      "bone": "carrier-11",
+      "attachment": "a-carrier-slot-11",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "primary-rotor",
+      "name": "Primary rotor",
+      "bone": "rotor-primary",
+      "attachment": "a-primary-rotor",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "secondary-rotor",
+      "name": "Secondary rotor",
+      "bone": "rotor-secondary",
+      "attachment": "a-secondary-rotor",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "scanner-bed",
+      "name": "Dark inspection bed",
+      "bone": "inspection-window",
+      "attachment": "a-scanner-bed",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "scan-sheet",
+      "name": "Signal sheet · clipped by aperture",
+      "bone": "scanner-sweep",
+      "attachment": "a-scan-sheet",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "scanner-frame",
+      "name": "Inspection frame",
+      "bone": "inspection-window",
+      "attachment": "a-scanner-frame",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "attachments": [
+    {
+      "id": "a-deck",
+      "name": "Machine housing",
+      "slot": "deck",
+      "texture": "textures/deck.png",
+      "width": 1200,
+      "height": 760,
+      "transform": {
+        "x": -600.0,
+        "y": -380.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-carrier-slot-00",
+      "name": "Specimen carrier 01",
+      "slot": "carrier-slot-00",
+      "texture": "textures/carrier.png",
+      "width": 106,
+      "height": 70,
+      "transform": {
+        "x": -53.0,
+        "y": -35.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-carrier-slot-01",
+      "name": "Specimen carrier 02",
+      "slot": "carrier-slot-01",
+      "texture": "textures/carrier.png",
+      "width": 106,
+      "height": 70,
+      "transform": {
+        "x": -53.0,
+        "y": -35.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-carrier-slot-02",
+      "name": "Specimen carrier 03",
+      "slot": "carrier-slot-02",
+      "texture": "textures/carrier.png",
+      "width": 106,
+      "height": 70,
+      "transform": {
+        "x": -53.0,
+        "y": -35.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-carrier-slot-03",
+      "name": "Specimen carrier 04",
+      "slot": "carrier-slot-03",
+      "texture": "textures/carrier.png",
+      "width": 106,
+      "height": 70,
+      "transform": {
+        "x": -53.0,
+        "y": -35.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-carrier-slot-04",
+      "name": "Specimen carrier 05",
+      "slot": "carrier-slot-04",
+      "texture": "textures/carrier.png",
+      "width": 106,
+      "height": 70,
+      "transform": {
+        "x": -53.0,
+        "y": -35.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-carrier-slot-05",
+      "name": "Specimen carrier 06",
+      "slot": "carrier-slot-05",
+      "texture": "textures/carrier.png",
+      "width": 106,
+      "height": 70,
+      "transform": {
+        "x": -53.0,
+        "y": -35.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-carrier-slot-06",
+      "name": "Specimen carrier 07",
+      "slot": "carrier-slot-06",
+      "texture": "textures/carrier.png",
+      "width": 106,
+      "height": 70,
+      "transform": {
+        "x": -53.0,
+        "y": -35.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-carrier-slot-07",
+      "name": "Specimen carrier 08",
+      "slot": "carrier-slot-07",
+      "texture": "textures/carrier.png",
+      "width": 106,
+      "height": 70,
+      "transform": {
+        "x": -53.0,
+        "y": -35.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-carrier-slot-08",
+      "name": "Specimen carrier 09",
+      "slot": "carrier-slot-08",
+      "texture": "textures/carrier.png",
+      "width": 106,
+      "height": 70,
+      "transform": {
+        "x": -53.0,
+        "y": -35.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-carrier-slot-09",
+      "name": "Specimen carrier 10",
+      "slot": "carrier-slot-09",
+      "texture": "textures/carrier.png",
+      "width": 106,
+      "height": 70,
+      "transform": {
+        "x": -53.0,
+        "y": -35.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-carrier-slot-10",
+      "name": "Specimen carrier 11",
+      "slot": "carrier-slot-10",
+      "texture": "textures/carrier.png",
+      "width": 106,
+      "height": 70,
+      "transform": {
+        "x": -53.0,
+        "y": -35.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-carrier-slot-11",
+      "name": "Specimen carrier 12",
+      "slot": "carrier-slot-11",
+      "texture": "textures/carrier.png",
+      "width": 106,
+      "height": 70,
+      "transform": {
+        "x": -53.0,
+        "y": -35.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-primary-rotor",
+      "name": "Primary rotor",
+      "slot": "primary-rotor",
+      "texture": "textures/rotor.png",
+      "width": 138,
+      "height": 138,
+      "transform": {
+        "x": -53.82,
+        "y": -53.82,
+        "rotation": 0.0,
+        "scale_x": 0.78,
+        "scale_y": 0.78
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-secondary-rotor",
+      "name": "Secondary rotor",
+      "slot": "secondary-rotor",
+      "texture": "textures/rotor.png",
+      "width": 138,
+      "height": 138,
+      "transform": {
+        "x": -53.82,
+        "y": -53.82,
+        "rotation": 0.0,
+        "scale_x": 0.78,
+        "scale_y": 0.78
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-scanner-bed",
+      "name": "Dark inspection bed",
+      "slot": "scanner-bed",
+      "texture": "textures/scanner-bed.png",
+      "width": 322,
+      "height": 76,
+      "transform": {
+        "x": -161.0,
+        "y": -38.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-scan-sheet",
+      "name": "Signal sheet · clipped by aperture",
+      "slot": "scan-sheet",
+      "texture": "textures/scan-sheet.png",
+      "width": 210,
+      "height": 170,
+      "transform": {
+        "x": -105.0,
+        "y": -85.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "a-scanner-frame",
+      "name": "Inspection frame",
+      "slot": "scanner-frame",
+      "texture": "textures/scanner-frame.png",
+      "width": 380,
+      "height": 122,
+      "transform": {
+        "x": -190.0,
+        "y": -61.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    }
+  ],
+  "skins": [],
+  "default_skin": null,
+  "animations": [
+    {
+      "id": "sort-cycle",
+      "name": "Sort cycle · 6 s",
+      "duration": 6.0,
+      "loop": true,
+      "tracks": [
+        {
+          "bone": "rotor-primary",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 0.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 6.0,
+              "value": 12.566371,
+              "interpolation": "linear"
+            }
+          ]
+        },
+        {
+          "bone": "scanner-sweep",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 460.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 3.0,
+              "value": 740.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 6.0,
+              "value": 460.0,
+              "interpolation": "linear"
+            }
+          ]
+        },
+        {
+          "bone": "transport",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 0.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 6.0,
+              "value": 1.0,
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "time": 1.5,
+          "name": "inspect",
+          "value": "specimen"
+        },
+        {
+          "time": 4.5,
+          "name": "inspect",
+          "value": "specimen"
+        }
+      ]
+    }
+  ],
+  "constraints": [],
+  "transform_constraints": [
+    {
+      "id": "link-rotation",
+      "name": "Secondary rotor follows primary",
+      "bone": "rotor-secondary",
+      "target": "rotor-primary",
+      "translate_mix": 0.0,
+      "rotate_mix": 1.0,
+      "scale_mix": 0.0,
+      "offset": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.5235988,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      }
+    }
+  ],
+  "path_constraints": [
+    {
+      "id": "carrier-loop",
+      "name": "Specimen transport · closed loop",
+      "closed": true,
+      "points": [
+        {
+          "bone": "root",
+          "x": 290.0,
+          "y": 226.0
+        },
+        {
+          "bone": "root",
+          "x": 496.66666,
+          "y": 226.0
+        },
+        {
+          "bone": "root",
+          "x": 703.3333,
+          "y": 226.0
+        },
+        {
+          "bone": "root",
+          "x": 910.0,
+          "y": 226.0
+        },
+        {
+          "bone": "root",
+          "x": 989.529,
+          "y": 226.0
+        },
+        {
+          "bone": "root",
+          "x": 1054.0,
+          "y": 290.471
+        },
+        {
+          "bone": "root",
+          "x": 1054.0,
+          "y": 370.0
+        },
+        {
+          "bone": "root",
+          "x": 1054.0,
+          "y": 449.529
+        },
+        {
+          "bone": "root",
+          "x": 989.529,
+          "y": 514.0
+        },
+        {
+          "bone": "root",
+          "x": 910.0,
+          "y": 514.0
+        },
+        {
+          "bone": "root",
+          "x": 703.3333,
+          "y": 514.0
+        },
+        {
+          "bone": "root",
+          "x": 496.66666,
+          "y": 514.0
+        },
+        {
+          "bone": "root",
+          "x": 290.0,
+          "y": 514.0
+        },
+        {
+          "bone": "root",
+          "x": 210.471,
+          "y": 514.0
+        },
+        {
+          "bone": "root",
+          "x": 146.0,
+          "y": 449.529
+        },
+        {
+          "bone": "root",
+          "x": 146.0,
+          "y": 370.0
+        },
+        {
+          "bone": "root",
+          "x": 146.0,
+          "y": 290.471
+        },
+        {
+          "bone": "root",
+          "x": 210.471,
+          "y": 226.0
+        },
+        {
+          "bone": "root",
+          "x": 290.0,
+          "y": 226.0
+        }
+      ],
+      "followers": [
+        {
+          "bone": "carrier-00",
+          "position": 0.0,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "carrier-01",
+          "position": 0.083333336,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "carrier-02",
+          "position": 0.16666667,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "carrier-03",
+          "position": 0.25,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "carrier-04",
+          "position": 0.33333334,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "carrier-05",
+          "position": 0.41666666,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "carrier-06",
+          "position": 0.5,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "carrier-07",
+          "position": 0.5833333,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "carrier-08",
+          "position": 0.6666667,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "carrier-09",
+          "position": 0.75,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "carrier-10",
+          "position": 0.8333333,
+          "rotation_offset": 0.0
+        },
+        {
+          "bone": "carrier-11",
+          "position": 0.9166667,
+          "rotation_offset": 0.0
+        }
+      ],
+      "driver": "transport",
+      "position": 0.0,
+      "translate_mix": 1.0,
+      "rotate_mix": 1.0
+    }
+  ],
+  "clipping": [
+    {
+      "id": "inspection-clip",
+      "name": "Inspection aperture · signal only",
+      "bone": "inspection-window",
+      "polygon": [
+        [
+          -158.0,
+          -35.0
+        ],
+        [
+          158.0,
+          -35.0
+        ],
+        [
+          158.0,
+          35.0
+        ],
+        [
+          -158.0,
+          35.0
+        ]
+      ],
+      "start_slot": "scan-sheet",
+      "end_slot": "scan-sheet"
+    }
+  ]
+}

@@ -17,14 +17,15 @@ pub fn icon(ui:&mut Ui,i:Icon,on:bool,size:f32,name:&str,key:&str)->Response{
     ui.painter().rect_filled(r.shrink(if resp.is_pointer_button_down_on(){1.}else{0.}),size*0.24,bg);
     i.paint(ui.painter(),r.center(),size*0.56,on,fg);tip(resp,name,key)
 }
-pub fn button(ui:&mut Ui,name:&str,primary:bool)->Response{
+pub fn button(ui:&mut Ui,name:&str,primary:bool)->Response{button_with_key(ui,name,primary,"")}
+pub fn button_with_key(ui:&mut Ui,name:&str,primary:bool,key:&str)->Response{
     let t=theme();let g=ui.painter().layout_no_wrap(name.into(),bold(13.),Color32::PLACEHOLDER);
     let w=(g.size().x+26.).min(ui.available_width().max(30.));let(r,resp)=ui.allocate_exact_size(vec2(w,32.),Sense::click());
     let (bg,fg)=if primary{(t.on,t.on_text)}else{(if resp.hovered(){t.hover}else{t.raised},t.text)};
     let(bg,fg)=if ui.is_enabled(){(bg,fg)}else{(bg.gamma_multiply(0.45),fg.gamma_multiply(0.45))};
     ui.painter().rect_filled(r.shrink(if resp.is_pointer_button_down_on(){0.7}else{0.}),8.,bg);
     ui.painter().with_clip_rect(r).galley(r.center()-g.size()*0.5,g,fg);
-    tip(resp,name,"")
+    tip(resp,name,key)
 }
 pub fn title(ui:&mut Ui,s:&str){ui.label(egui::RichText::new(s).font(bold(13.)).color(theme().text));}
 pub fn note(ui:&mut Ui,s:&str){ui.add(egui::Label::new(egui::RichText::new(s).font(font(12.)).color(theme().dim)).wrap());}

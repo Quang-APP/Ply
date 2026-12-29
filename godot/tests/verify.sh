@@ -7,7 +7,7 @@ command -v "$godot_bin" >/dev/null || { echo "Install Godot 4 or set GODOT_BIN."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/project" "$work/home" "$work/cache"
-tar -C "$here" --exclude=.godot --exclude=__pycache__ --exclude='*.log' -cf - . | tar -C "$work/project" -xf -
+tar -C "$here" --exclude=.godot --exclude=__pycache__ --exclude=.qa-cache --exclude=.qa-config --exclude=.qa-data --exclude='*.log' -cf - . | tar -C "$work/project" -xf -
 export HOME="$work/home" XDG_CACHE_HOME="$work/cache"
 run() {
     local log="$1"; shift
@@ -23,5 +23,38 @@ run() {
 run import.log --editor --import --quit
 run runtime.log --script res://tests/runtime_smoke.gd
 run parity.log --script res://tests/core_parity.gd
+run advanced.log --script res://tests/advanced_smoke.gd
+run slots_v2.log --script res://tests/core_slots_v2.gd
+run deform_v2.log --script res://tests/core_deform_v2.gd
+run constraints_v3.log --script res://tests/core_constraints_v3.gd
+run paths_v3.log --script res://tests/core_paths_v3.gd
+run weighted_paths_v3.log --script res://tests/core_weighted_paths_v3.gd
+run ik_v3.log --script res://tests/core_ik_v3.gd
+run live_ik_v3.log --script res://tests/live_ik_v3.gd
+
+run mix_v3.log --script res://tests/mix_v3.gd
+run skin_components_v3.log --script res://tests/skin_components_v3.gd
+run cross_v3.log --script res://tests/cross_v3.gd
+run constraint_controls_v3.log --script res://tests/constraint_controls_v3.gd
 run scene.log --quit-after 30
-echo "PASS: clean Godot importer, runtime, Rust-export pose parity and actual sample scene."
+if [ "${PLY_PIXEL_QA:-0}" = 1 ]; then
+    # Pixel readback needs an actual display (native window or Xvfb), not dummy headless rendering.
+    if command -v timeout >/dev/null; then
+        timeout 120 "$godot_bin" --audio-driver Dummy --path "$work/project" --script res://tests/advanced_pixels.gd >"$work/pixels.log" 2>&1 || { cat "$work/pixels.log"; exit 1; }
+    else
+        "$godot_bin" --audio-driver Dummy --path "$work/project" --script res://tests/advanced_pixels.gd >"$work/pixels.log" 2>&1 || { cat "$work/pixels.log"; exit 1; }
+    fi
+    if grep -Eq 'SCRIPT ERROR:|^ERROR:' "$work/pixels.log"; then cat "$work/pixels.log";exit 1;fi
+    cat "$work/pixels.log"
+    if command -v timeout >/dev/null; then
+        timeout 120 "$godot_bin" --audio-driver Dummy --path "$work/project" --script res://tests/constraints_pixels.gd >"$work/constraints_pixels.log" 2>&1 || { cat "$work/constraints_pixels.log"; exit 1; }
+    else
+        "$godot_bin" --audio-driver Dummy --path "$work/project" --script res://tests/constraints_pixels.gd >"$work/constraints_pixels.log" 2>&1 || { cat "$work/constraints_pixels.log"; exit 1; }
+    fi
+    if grep -Eq 'SCRIPT ERROR:|^ERROR:' "$work/constraints_pixels.log"; then cat "$work/constraints_pixels.log"; exit 1;fi
+    cat "$work/constraints_pixels.log"
+    "$godot_bin" --audio-driver Dummy --path "$work/project" --script res://tests/cross_v3.gd >"$work/cross_pixels.log" 2>&1 || { cat "$work/cross_pixels.log"; exit 1; }
+    if grep -Eq 'SCRIPT ERROR:|^ERROR:' "$work/cross_pixels.log"; then cat "$work/cross_pixels.log"; exit 1;fi
+    cat "$work/cross_pixels.log"
+fi
+echo "PASS: clean Godot v1/v2/v3 importer, runtime, Rust-export pose/slot/deform/path/IK parity and actual sample scene."

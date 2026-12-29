@@ -1,0 +1,389 @@
+{
+  "schema": "ply.runtime",
+  "version": 2,
+  "canvas": {
+    "width": 96,
+    "height": 96
+  },
+  "bones": [
+    {
+      "id": "bone:1",
+      "name": "Root",
+      "parent": null,
+      "rest": {
+        "x": 20.0,
+        "y": 20.0,
+        "rotation": 0.2,
+        "scale_x": 1.5,
+        "scale_y": 0.8
+      },
+      "length": 0.0
+    },
+    {
+      "id": "bone:2",
+      "name": "Second",
+      "parent": "bone:1",
+      "rest": {
+        "x": 9.6859255,
+        "y": 7.797371,
+        "rotation": -0.36321792,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 6.9898043
+    }
+  ],
+  "slots": [
+    {
+      "id": "slot:3",
+      "name": "Mesh",
+      "bone": "bone:1",
+      "attachment": "attachment:4",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "attachments": [
+    {
+      "id": "attachment:4",
+      "name": "Mesh",
+      "slot": "slot:3",
+      "texture": "textures/attachment-4.png",
+      "width": 20,
+      "height": 20,
+      "transform": {
+        "x": 2.0,
+        "y": 1.0,
+        "rotation": 0.35,
+        "scale_x": 0.7,
+        "scale_y": 1.3
+      },
+      "mesh": {
+        "vertices": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "u": 0.0,
+            "v": 0.0,
+            "weights": [
+              {
+                "bone": "bone:1",
+                "weight": 0.4,
+                "x": 2.000001,
+                "y": 1.0000019
+              },
+              {
+                "bone": "bone:2",
+                "weight": 0.6,
+                "x": -4.7694855,
+                "y": -9.084583
+              }
+            ]
+          },
+          {
+            "x": 10.0,
+            "y": 0.0,
+            "u": 0.5,
+            "v": 0.0,
+            "weights": [
+              {
+                "bone": "bone:1",
+                "weight": 0.4,
+                "x": 8.57561,
+                "y": 3.4002857
+              },
+              {
+                "bone": "bone:2",
+                "weight": 0.6,
+                "x": 0.5243387,
+                "y": -4.5046883
+              }
+            ]
+          },
+          {
+            "x": 20.0,
+            "y": 0.0,
+            "u": 1.0,
+            "v": 0.0,
+            "weights": []
+          },
+          {
+            "x": 0.0,
+            "y": 10.0,
+            "u": 0.0,
+            "v": 0.5,
+            "weights": []
+          },
+          {
+            "x": 10.0,
+            "y": 10.0,
+            "u": 0.5,
+            "v": 0.5,
+            "weights": [
+              {
+                "bone": "bone:1",
+                "weight": 0.4,
+                "x": 4.117938,
+                "y": 15.612129
+              },
+              {
+                "bone": "bone:2",
+                "weight": 0.6,
+                "x": -7.981181,
+                "y": 5.3266945
+              }
+            ]
+          },
+          {
+            "x": 20.0,
+            "y": 10.0,
+            "u": 1.0,
+            "v": 0.5,
+            "weights": [
+              {
+                "bone": "bone:1",
+                "weight": 0.4,
+                "x": 10.693547,
+                "y": 18.012413
+              },
+              {
+                "bone": "bone:2",
+                "weight": 0.6,
+                "x": -2.6873589,
+                "y": 9.9065895
+              }
+            ]
+          },
+          {
+            "x": 0.0,
+            "y": 20.0,
+            "u": 0.0,
+            "v": 1.0,
+            "weights": []
+          },
+          {
+            "x": 10.0,
+            "y": 20.0,
+            "u": 0.5,
+            "v": 1.0,
+            "weights": []
+          },
+          {
+            "x": 20.0,
+            "y": 20.0,
+            "u": 1.0,
+            "v": 1.0,
+            "weights": [
+              {
+                "bone": "bone:1",
+                "weight": 0.4,
+                "x": 6.235875,
+                "y": 30.224262
+              },
+              {
+                "bone": "bone:2",
+                "weight": 0.6,
+                "x": -11.19288,
+                "y": 19.737976
+              }
+            ]
+          }
+        ],
+        "triangles": [
+          0,
+          1,
+          4,
+          0,
+          4,
+          3,
+          1,
+          2,
+          5,
+          1,
+          5,
+          4,
+          3,
+          4,
+          7,
+          3,
+          7,
+          6,
+          4,
+          5,
+          8,
+          4,
+          8,
+          7
+        ]
+      }
+    }
+  ],
+  "skins": [],
+  "default_skin": null,
+  "animations": [
+    {
+      "id": "animation:5",
+      "name": "Deform",
+      "duration": 2.0,
+      "loop": true,
+      "tracks": [
+        {
+          "bone": "bone:2",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": -0.36321792,
+              "interpolation": "linear"
+            },
+            {
+              "time": 2.0,
+              "value": 1.2,
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ],
+      "events": [],
+      "deform_tracks": [
+        {
+          "attachment": "attachment:4",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ]
+              ],
+              "interpolation": "bezier"
+            },
+            {
+              "time": 1.0,
+              "value": [
+                [
+                  3.0,
+                  -2.0
+                ],
+                [
+                  1.0,
+                  2.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  -2.0,
+                  1.0
+                ],
+                [
+                  1.0,
+                  4.0
+                ],
+                [
+                  2.0,
+                  0.0
+                ],
+                [
+                  2.0,
+                  1.0
+                ],
+                [
+                  -1.0,
+                  5.0
+                ],
+                [
+                  4.0,
+                  -1.0
+                ]
+              ],
+              "interpolation": "step"
+            },
+            {
+              "time": 2.0,
+              "value": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0
+                ]
+              ],
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "constraints": []
+}

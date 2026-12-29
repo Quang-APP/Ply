@@ -1,5 +1,5 @@
 use ply::model::*;
-use super::{editor::{Editor,Mode,Selection,KeySelect,TimelineDrag,Dialog},icons,i18n::tr,theme::*,widgets::*};
+use super::{editor::{Editor,Mode,Selection,TimelineDrag,Dialog},icons,i18n::tr,theme::*,widgets::*};
 use egui::{Align2,Color32,Context,Rect,Stroke,Ui,pos2,vec2};
 
 fn property_title(p:Property)->&'static str{match p{Property::X=>"X",Property::Y=>"Y",Property::Rotation=>tr("Rotation"),Property::ScaleX=>tr("Scale X"),Property::ScaleY=>tr("Scale Y")}}
@@ -14,47 +14,72 @@ fn jump(e:&mut Editor,dir:i8){
     if selected.is_some_and(|s|s!=i)||selected.is_none()&&e.only_selected&&selected_bone.as_ref()!=Some(&track.bone){continue}
     for k in &track.keys{if dir<0&&k.time<t-0.0001{target=target.max(k.time);}else if dir>0&&k.time>t+0.0001{target=target.min(k.time);}}
    }
+   for tr in a.advanced_tracks(){for i in 0..a.advanced_key_count(tr){if let Some(time)=a.advanced_key_time(AdvancedKeyRef{track:tr,key:i}){if dir<0&&time<t-0.0001{target=target.max(time)}else if dir>0&&time>t+0.0001{target=target.min(time)}}}}
   }target},_=>t};e.playing=false;e.set_time(time);
 }
 fn divider(ui:&mut Ui){let(r,_)=ui.allocate_exact_size(vec2(7.,25.),egui::Sense::hover());ui.painter().vline(r.center().x,r.y_range(),Stroke::new(1.,theme().line));}
+fn remove_animation(e:&mut Editor){if let Some(id)=e.anim.clone(){e.edit(true,|p|{if p.scene.mixes.iter().any(|m|m.layers.iter().any(|l|l.references(&id))){return Err("Remove animation from its mixes first.".into());}p.scene.animations.retain(|a|a.id!=id);Ok(())});e.anim=e.project.scene.animations.first().map(|a|a.id.clone());e.time=0.;e.pose_dirty=true;e.clear_timeline_selection();}}
 fn header(e:&mut Editor,ui:&mut Ui,ctx:&Context,r:Rect){
- let width=r.width();ui.horizontal(|ui|{
+ let width=r.width();let compact=width<1110.;let narrow=width<720.;ui.horizontal(|ui|{
   ui.spacing_mut().item_spacing.x=3.;
   let can=e.mode==Mode::Animate&&e.anim.is_some();
   ui.add_enabled_ui(can,|ui|{
-   if icon(ui,icons::START,false,27.,tr("First frame"),"").clicked(){jump(e,-2)}
+   if !narrow&&icon(ui,icons::START,false,27.,tr("First frame"),"").clicked(){jump(e,-2)}
    if icon(ui,icons::PREV_KEY,false,27.,tr("Previous key"),"").clicked(){jump(e,-1)}
    if icon(ui,if e.playing{icons::PAUSE}else{icons::PLAY},e.playing,33.,tr("Play / pause"),"Space").clicked(){e.playing=!e.playing;e.frame_time=std::time::Instant::now()}
    if icon(ui,icons::NEXT_KEY,false,27.,tr("Next key"),"").clicked(){jump(e,1)}
-   if icon(ui,icons::END,false,27.,tr("Last frame"),"").clicked(){jump(e,2)}
+   if !narrow&&icon(ui,icons::END,false,27.,tr("Last frame"),"").clicked(){jump(e,2)}
   });divider(ui);
   let mut anim=e.anim.clone();let mut opts=vec![(None,tr("No animation").into())];opts.extend(e.project.scene.animations.iter().map(|a|(Some(a.id.clone()),a.name.clone())));
-  if combo(ui,"animation-clip",&mut anim,&opts,112.){e.anim=anim;e.time=0.;e.playing=false;e.pose_dirty=true;e.key=None;e.timeline_offset=0.;}
+  if combo(ui,"animation-clip",&mut anim,&opts,if compact{96.}else{112.}){e.anim=anim;e.time=0.;e.playing=false;e.pose_dirty=true;e.clear_timeline_selection();e.timeline_offset=0.;}
   if icon(ui,icons::PLUS,false,26.,tr("New animation"),"").clicked(){e.draft_name=format!("Animation {}",e.project.scene.animations.len()+1);e.draft_duration=2.;e.dialog=Some(Dialog::Animation);}
-  if let Some(id)=e.anim.clone(){
+  if !narrow{if let Some(id)=e.anim.clone(){
    if let Some(a)=e.current_animation(){let looped=a.looping;let mut d=a.duration;
-    if width>980.{ui.label(egui::RichText::new(tr("Duration")).size(12.).color(theme().dim));}
+    if width>1240.{ui.label(egui::RichText::new(tr("Duration")).size(12.).color(theme().dim));}
     if ui.add_sized([63.,24.],egui::DragValue::new(&mut d).range(0.01..=3600.).speed(0.05).suffix(" s").max_decimals(2)).on_hover_text(tr("Duration")).changed(){e.edit(false,|p|p.scene.animation_mut(&id).unwrap().duration_set(d));e.set_time(e.time);}
     if icon(ui,icons::LOOP,looped,28.,tr("Loop"),"").clicked(){e.edit(false,|p|{p.scene.animation_mut(&id).unwrap().looping=!looped;Ok(())});}
    }
-  }
+  }}
   divider(ui);
   ui.add_enabled_ui(can,|ui|{
-   if icon(ui,icons::KEY_ADD,false,28.,tr("Key pose"),"K").clicked(){e.key_pose()}
-   if icon(ui,icons::EVENT,false,28.,tr("Add event"),"").clicked(){e.draft_name="event".into();e.draft_value.clear();e.dialog=Some(Dialog::Event)}
-   if icon(ui,icons::ONION,e.onion,28.,tr("Onion skin"),"").clicked(){e.onion=!e.onion}
+   if !narrow&&icon(ui,icons::KEY_ADD,false,28.,tr("Key pose"),"K").clicked(){e.key_pose()}
+   if !compact{
+    if icon(ui,icons::EVENT,false,28.,tr("Add event"),"").clicked(){e.draft_name="event".into();e.draft_value.clear();e.dialog=Some(Dialog::Event)}
+    if icon(ui,icons::ONION,e.onion,28.,tr("Onion skin"),"").clicked(){e.onion=!e.onion;e.texture_dirty=true;}
+   }
   });
-  if icon(ui,icons::MAGNET,e.snap,28.,tr("Snap frames"),"").clicked(){e.snap=!e.snap;}
-  if width>840.{let mut fps=e.fps;let opts=[12,24,30,60].map(|f|(f,format!("{f} fps")));if combo(ui,"fps",&mut fps,&opts,62.){e.fps=fps;}}
-  if width>1000.{if icon(ui,icons::CROSSHAIR,e.only_selected,28.,tr("Selected bone tracks"),"").clicked(){e.only_selected=!e.only_selected;}}
-  if icon(ui,icons::GRAPH,e.graph,28.,tr("Curve graph"),"").clicked(){e.graph=!e.graph;}
-  if width>1120.&&e.anim.is_some(){if icon(ui,icons::TRASH,false,28.,tr("Remove animation"),"").clicked(){if let Some(id)=e.anim.clone(){e.edit(true,|p|{p.scene.animations.retain(|a|a.id!=id);Ok(())});e.anim=e.project.scene.animations.first().map(|a|a.id.clone());e.time=0.;e.pose_dirty=true;e.key=None;}}}
+  if !narrow&&icon(ui,icons::MAGNET,e.snap,28.,tr("Snap frames"),"").clicked(){e.snap=!e.snap;}
+  if !compact{let mut fps=e.fps;let opts=[12,24,30,60].map(|f|(f,format!("{f} fps")));if combo(ui,"fps",&mut fps,&opts,62.){e.fps=fps;}if icon(ui,icons::CROSSHAIR,e.only_selected,28.,tr("Selected bone tracks"),"").clicked(){e.only_selected=!e.only_selected;}}
+  if icon(ui,icons::GRAPH,e.graph,28.,tr("Curve graph"),"").clicked(){e.graph=!e.graph;e.timeline_collapsed=false;}
+  if !compact&&icon(ui,icons::BLEND,false,28.,tr("Animation mixer"),"F3").clicked(){e.toggle_mixer();}
+  let opts=icon(ui,icons::DOTS,false,28.,tr("Timeline options"),"");
+  popup(&opts,248.,|ui|{
+   if narrow{
+    ui.add_enabled_ui(can,|ui|{
+     if menu_row(ui,tr("First frame"),"",Some(icons::START)).clicked(){ui.close();jump(e,-2)}
+     if menu_row(ui,tr("Last frame"),"",Some(icons::END)).clicked(){ui.close();jump(e,2)}
+     if menu_row(ui,tr("Key pose"),"K",Some(icons::KEY_ADD)).clicked(){ui.close();e.key_pose()}
+    });
+    if let Some(id)=e.anim.clone(){if let Some(a)=e.current_animation(){let mut d=a.duration;let mut looping=a.looping;
+     ui.horizontal(|ui|{ui.label(tr("Duration"));if ui.add(egui::DragValue::new(&mut d).range(0.01..=3600.).speed(0.05).suffix(" s").max_decimals(2)).changed(){e.edit(false,|p|p.scene.animation_mut(&id).unwrap().duration_set(d));e.set_time(e.time);}});
+     if ui.checkbox(&mut looping,tr("Loop")).changed(){e.edit(false,|p|{p.scene.animation_mut(&id).unwrap().looping=looping;Ok(())});}
+    }}rule(ui);
+   }
+   ui.add_enabled_ui(can,|ui|{
+    if menu_row(ui,tr("Add event"),"",Some(icons::EVENT)).clicked(){ui.close();e.draft_name="event".into();e.draft_value.clear();e.dialog=Some(Dialog::Event)}
+    if ui.checkbox(&mut e.onion,tr("Onion skin")).changed(){e.texture_dirty=true;}
+   });
+   ui.checkbox(&mut e.snap,tr("Snap frames"));ui.checkbox(&mut e.only_selected,tr("Selected bone tracks"));
+   ui.horizontal(|ui|{ui.label("FPS");let values=[12,24,30,60].map(|f|(f,format!("{f} fps")));combo(ui,"overflow-fps",&mut e.fps,&values,94.);});
+   rule(ui);if menu_row(ui,tr("Animation mixer"),"F3",Some(icons::BLEND)).clicked(){ui.close();e.toggle_mixer();}
+   ui.add_enabled_ui(e.anim.is_some(),|ui|{if menu_row(ui,tr("Remove animation"),"",Some(icons::TRASH)).clicked(){ui.close();remove_animation(e);}});
+  });
   ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-   let mut time=e.time;if ui.add_sized([76.,27.],egui::DragValue::new(&mut time).range(0.0..=e.duration()).speed(1./e.fps as f32).suffix(" s").max_decimals(3)).changed(){e.playing=false;e.set_time(time)}
-   if width>940.{ui.label(egui::RichText::new(format!("F {:04}",(e.time*e.fps as f32).round()as u32)).font(bold(12.)).color(theme().dim));}
+   if icon(ui,if e.timeline_collapsed{icons::PLUS}else{icons::MINUS},false,28.,if e.timeline_collapsed{tr("Expand timeline")}else{tr("Collapse timeline")},"").clicked(){e.timeline_collapsed=!e.timeline_collapsed;ctx.request_repaint();}
+   let mut time=e.time;if ui.add_sized([76.,27.],egui::DragValue::new(&mut time).range(0.0..=e.duration()).speed(1./e.fps as f32).suffix(" s").max_decimals(3)).on_hover_text(format!("{} · F {:04} · {} fps",tr("Playhead time"),(e.time*e.fps as f32).round()as u32,e.fps)).changed(){e.playing=false;e.set_time(time)}
+   if !narrow{ui.label(egui::RichText::new(format!("F {:04}",(e.time*e.fps as f32).round()as u32)).font(bold(12.)).color(theme().dim)).on_hover_text(format!("{} fps",e.fps));}
   });
  });
- let _=ctx;
 }
 fn grid_ticks(axis:&Axis)->f32{let px=(axis.right-axis.left)/axis.span.max(0.001);let mut step=0.05;for s in [0.1,0.2,0.5,1.,2.,5.,10.,20.,60.,120.,300.,600.]{if step*px>=55.{break}step=s;}step}
 fn ruler(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis){
@@ -78,7 +103,9 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32){
  let Some(anim_id)=e.anim.clone()else{note(ui,tr("Create an animation to key a pose."));return};
  let Some(a)=e.current_animation()else{return};
  let selected=e.selected_bone();let tracks:Vec<_>=a.tracks.iter().enumerate().filter(|(_,t)|!e.only_selected||selected.as_ref()==Some(&t.bone)).map(|(i,_)|i).collect();
- let rows=tracks.len()+1;let row_h=26.;let t=theme();
+ let selected_slot=e.selected_slot();
+ let selected_attachment=e.selected_attachment();let advanced:Vec<_>=a.advanced_tracks().filter(|t|!e.only_selected||t.property==AdvancedProperty::DrawOrder||a.advanced_slot(*t).is_some_and(|s|Some(s)==selected_slot.as_deref())||a.advanced_attachment(*t).is_some_and(|s|Some(s)==selected_attachment.as_deref())).collect();
+ let rows=tracks.len()+advanced.len()+1;let row_h=26.;let t=theme();
  egui::ScrollArea::vertical().id_salt("timeline-track-scroll").auto_shrink([false,false]).show_rows(ui,row_h,rows,|ui,range|{
   ui.spacing_mut().item_spacing.y=0.;
   for row_idx in range{
@@ -89,9 +116,13 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32){
     let events:Vec<_>=e.current_animation().map(|a|a.events.iter().enumerate().filter(|(_,ev)|ev.time>=axis.start-0.001&&ev.time<=axis.start+axis.span+0.001).take(4096).map(|(i,ev)|(i,ev.clone())).collect()).unwrap_or_default();
     for(i,ev)in events{
      let x=axis.x(ev.time);let pos=pos2(x,rr.center().y);let q=Rect::from_center_size(pos,vec2(12.,20.));let color=if matches!(e.selection,Selection::Event(j)if j==i){t.on}else{Color32::from_rgb(224,174,105)};painter.rect_filled(Rect::from_center_size(pos,vec2(5.,14.)),2.,color);
-     if ui.interact(q,egui::Id::unique(("event",i,&anim_id)),egui::Sense::click()).on_hover_text(&ev.name).clicked(){e.selection=Selection::Event(i);e.key=None;e.playing=false;e.set_time(ev.time);}
+     if ui.interact(q,egui::Id::unique(("event",i,&anim_id)),egui::Sense::click()).on_hover_text(&ev.name).clicked(){e.selection=Selection::Event(i);e.clear_timeline_selection();e.playing=false;e.set_time(ev.time);}
     }
     continue;
+   }
+   if row_idx-1>=tracks.len(){
+    let tr=advanced[row_idx-1-tracks.len()];
+    advanced_row(e,ui,rr,lp,track_rect,axis,tr,&anim_id);continue
    }
    let i=tracks[row_idx-1];
    let Some((bone,property,keys))=e.current_animation().and_then(|a|a.tracks.get(i)).map(|tr|{
@@ -108,25 +139,59 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32){
    painter.with_clip_rect(Rect::from_min_max(pos2(lp.left()+25.,lp.top()),pos2(value_left-6.,lp.bottom()))).text(lp.left_center()+vec2(26.,0.),Align2::LEFT_CENTER,&text,font(12.),if selected{t.text}else{t.dim});
    painter.galley(pos2(value_left,lp.center().y-value_galley.size().y/2.),value_galley,t.dim);
    if ui.interact(lp,egui::Id::unique(("track",i,&anim_id)),egui::Sense::click()).on_hover_text(&text).clicked(){
-    e.selection=Selection::Bone(bone.clone());e.key=e.current_animation().and_then(|a|a.tracks.get(i)).and_then(|t|(!t.keys.is_empty()).then_some(KeySelect{track:i,key:0}));
+    if e.current_animation().and_then(|a|a.tracks.get(i)).is_some_and(|t|!t.keys.is_empty()){e.timeline_select(TimelineKey{track:TimelineTrack::Bone(i),key:0},Selection::Bone(bone.clone()),false);}
    }
    for(k,key)in keys{
-    let at=pos2(axis.x(key.time),rr.center().y);let resp=ui.interact(Rect::from_center_size(at,vec2(14.,20.)),egui::Id::unique(("key",i,k,&anim_id)),egui::Sense::click_and_drag()).on_hover_text(format!("{:.3} s · {:.3}",key.time,key.value));
-    key_diamond(&painter.with_clip_rect(track_rect),at,e.key.is_some_and(|s|s.track==i&&s.key==k),key.interpolation);
-    if resp.clicked(){e.selection=Selection::Bone(bone.clone());e.key=Some(KeySelect{track:i,key:k});e.playing=false;e.set_time(key.time);}
-    if resp.drag_started()&&e.mode==Mode::Animate{e.begin_gesture();e.playing=false;e.selection=Selection::Bone(bone.clone());e.key=Some(KeySelect{track:i,key:k});let x=ui.ctx().input(|i|i.pointer.press_origin()).map(|p|p.x).unwrap_or(at.x);e.timeline_drag=Some(TimelineDrag::Key{track:i,key:k,start_x:x,start_time:key.time});}
+    let at=pos2(axis.x(key.time),rr.center().y);let kref=TimelineKey{track:TimelineTrack::Bone(i),key:k};
+    let resp=ui.interact(Rect::from_center_size(at,vec2(14.,20.)),egui::Id::unique(("key",i,k,&anim_id)),egui::Sense::click_and_drag()).on_hover_text(format!("{:.3} s · {:.3}  |  {}",key.time,key.value,tr("Shift-click to select multiple")));
+    key_diamond(&painter.with_clip_rect(track_rect),at,e.selected_keys.contains(&kref)||e.key.is_some_and(|s|s.track==i&&s.key==k),key.interpolation);
+    if resp.clicked(){e.timeline_select(kref,Selection::Bone(bone.clone()),ui.ctx().input(|i|i.modifiers.shift));}
+    if resp.drag_started()&&e.mode==Mode::Animate{let x=ui.ctx().input(|i|i.pointer.press_origin()).map(|p|p.x).unwrap_or(at.x);e.timeline_begin_drag(kref,Selection::Bone(bone.clone()),x);}
    }
   }
  });
- if let Some(TimelineDrag::Key{track,key,start_x,start_time})=e.timeline_drag.clone(){
-  if let Some(p)=ui.ctx().input(|i|i.pointer.interact_pos()){
-   let time=e.snap_time(start_time+(p.x-start_x)/(axis.right-axis.left).max(1.)*axis.span);
-   let overlap=e.current_animation().and_then(|a|a.tracks.get(track)).is_some_and(|tr|tr.keys.iter().enumerate().any(|(i,k)|i!=key&&(k.time-time).abs()<0.0001));
-   if !overlap{if let Some(a)=e.project.scene.animation_mut(&anim_id){if let Ok(new)=a.move_key(track,key,time){e.key=Some(KeySelect{track,key:new});e.timeline_drag=Some(TimelineDrag::Key{track,key:new,start_x,start_time});e.set_time(time);}}}
+ if let Some(TimelineDrag::Batch{keys,start_x,anchor,min,max,applied})=e.timeline_drag.clone(){
+  if let Some(pointer)=ui.ctx().input(|i|i.pointer.interact_pos()){
+   let desired=(e.snap_time(anchor+(pointer.x-start_x)/(axis.right-axis.left).max(1.)*axis.span)-anchor).clamp(-min,e.duration()-max);
+   let delta=desired-applied;
+   if delta.abs()>0.00001{if let Some(a)=e.project.scene.animation_mut(&anim_id){if let Ok(next)=a.move_keys(&keys,delta){
+    e.selected_keys=next.clone();e.timeline_primary(e.selected_keys.last().copied());e.timeline_drag=Some(TimelineDrag::Batch{keys:next,start_x,anchor,min,max,applied:desired});e.set_time(anchor+desired);
+   }}}
   }
  }
+
 }
+fn advanced_row(e:&mut Editor,ui:&mut Ui,rr:Rect,lp:Rect,track_rect:Rect,axis:&Axis,track:AdvancedTrackRef,aid:&Id){
+ let Some(a)=e.current_animation()else{return};let slot=a.advanced_slot(track).map(str::to_owned);let attachment=a.advanced_attachment(track).map(str::to_owned);
+ let label=if let Some(id)=&slot{format!("{} · {}",e.project.scene.slot(id).map(|s|s.name.as_str()).unwrap_or(id),tr_name(track.property))}else if let Some(id)=&attachment{format!("{} · {}",e.project.scene.attachment(id).map(|a|a.name.as_str()).unwrap_or(id),tr_name(track.property))}else{tr_name(track.property).to_owned()};
+ let n=a.advanced_key_count(track);let lower=|time:f32|{let mut lo=0usize;let mut hi=n;while lo<hi{let mid=(lo+hi)/2;if a.advanced_key_time(AdvancedKeyRef{track,key:mid}).unwrap_or(f32::INFINITY)<time{lo=mid+1}else{hi=mid}}lo};
+ let keys=(lower(axis.start-0.001)..lower(axis.start+axis.span+0.001)).take(4096).filter_map(|key|{let k=AdvancedKeyRef{track,key};let time=a.advanced_key_time(k)?;let interp=match track.property{AdvancedProperty::Color=>a.color_tracks[track.track].keys[key].interpolation,AdvancedProperty::Deform=>a.deform_tracks[track.track].keys[key].interpolation,_=>Interpolation::Step};Some((k,time,interp))}).collect::<Vec<_>>();
+ let t=theme();let p=ui.painter().clone();let selected=e.advanced_key.is_some_and(|k|k.track==track);
+ if selected{p.rect_filled(lp,0.,t.hover);}
+ let ico=match track.property{AdvancedProperty::Visibility=>icons::EYE,AdvancedProperty::Color=>icons::PALETTE,AdvancedProperty::Attachment=>icons::IMAGE,AdvancedProperty::DrawOrder=>icons::LAYERS,AdvancedProperty::Deform=>icons::MESH};ico.paint(&p,lp.left_center()+vec2(14.,0.),14.,selected,t.dim);
+ let value=match (track.property,slot.as_deref()){
+  (AdvancedProperty::Visibility,Some(id))=>e.slot_state(id).map(|s|if s.visible{tr("Visible")}else{tr("Hidden")}).unwrap_or("—").to_owned(),
+  (AdvancedProperty::Color,Some(id))=>e.slot_state(id).map(|s|format!("{:.0}%",s.color[3]*100.)).unwrap_or_default(),
+  (AdvancedProperty::Attachment,Some(id))=>e.slot_attachment(id).and_then(|a|e.project.scene.attachment(&a).map(|a|a.name.clone())).unwrap_or_else(||"—".into()),
+  _=>String::new(),
+ };
+ let value_galley=p.layout_no_wrap(value.chars().take(14).collect::<String>(),font(11.),t.dim);let value_left=lp.right()-7.-value_galley.size().x;
+ p.with_clip_rect(Rect::from_min_max(pos2(lp.left()+25.,lp.top()),pos2(value_left.max(lp.left()+25.)-5.,lp.bottom()))).text(lp.left_center()+vec2(26.,0.),Align2::LEFT_CENTER,&label,font(12.),if selected{t.text}else{t.dim});
+ p.galley(pos2(value_left,lp.center().y-value_galley.size().y/2.),value_galley,t.dim);
+ let target=if let Some(id)=&slot{Selection::Slot(id.clone())}else if let Some(id)=&attachment{Selection::Attachment(id.clone())}else{Selection::None};
+ if ui.interact(lp,egui::Id::unique(("advanced-track",track,aid)),egui::Sense::click()).on_hover_text(&label).clicked(){if n>0{e.timeline_select(TimelineKey{track:TimelineTrack::Advanced(track),key:0},target.clone(),false);}}
+ for(k,time,interp)in keys{
+  let at=pos2(axis.x(time),rr.center().y);let kr=TimelineKey{track:TimelineTrack::Advanced(track),key:k.key};
+  let resp=ui.interact(Rect::from_center_size(at,vec2(14.,20.)),egui::Id::unique(("advanced-key",k,aid)),egui::Sense::click_and_drag()).on_hover_text(format!("{} · {:.3} s  |  {}",label,time,tr("Shift-click to select multiple")));
+  key_diamond(&p.with_clip_rect(track_rect),at,e.selected_keys.contains(&kr)||e.advanced_key==Some(k),interp);
+  if resp.clicked(){e.timeline_select(kr,target.clone(),ui.ctx().input(|i|i.modifiers.shift));}
+  if resp.drag_started()&&e.mode==Mode::Animate{let x=ui.ctx().input(|i|i.pointer.press_origin()).map(|p|p.x).unwrap_or(at.x);e.timeline_begin_drag(kr,target.clone(),x);}
+ }
+
+}
+fn tr_name(p:AdvancedProperty)->&'static str{tr(p.label())}
 fn graph(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,labels:f32){
+ if e.advanced_key.is_some()||e.selected_keys.len()>1{note(ui,tr("Advanced and multiple keys are edited in the dope sheet."));if button(ui,tr("Dope sheet"),false).clicked(){e.graph=false}return}
  let t=theme();let Some(aid)=e.anim.clone()else{return};let Some(a)=e.current_animation()else{return};
  let i=e.key.map(|k|k.track).unwrap_or(0);let Some(track)=a.tracks.get(i)else{note(ui,tr("Select a keyed track to show its curve."));return};
  if track.keys.is_empty(){note(ui,tr("Select a keyed track to show its curve."));return}
@@ -147,7 +212,7 @@ fn graph(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,labels:f32){
  p.add(egui::Shape::line(line,Stroke::new(1.6,Color32::from_rgb(111,185,176))));
  for(k,key)in &keys{let k=*k;
   let at=pos2(axis.x(key.time),y(key.value));key_diamond(&p,at,selected==Some(k),key.interpolation);
-  let resp=ui.interact(Rect::from_center_size(at,vec2(14.,14.)),egui::Id::unique(("graph-key",i,k,&aid)),egui::Sense::click());if resp.clicked(){e.selection=Selection::Bone(bone.clone());e.key=Some(KeySelect{track:i,key:k});e.set_time(key.time);}
+  let resp=ui.interact(Rect::from_center_size(at,vec2(14.,14.)),egui::Id::unique(("graph-key",i,k,&aid)),egui::Sense::click());if resp.clicked(){e.timeline_select(TimelineKey{track:TimelineTrack::Bone(i),key:k},Selection::Bone(bone.clone()),false);}
  }
  if let Some(k)=selected{if let Some((a,b))=pair{
   if a.interpolation==Interpolation::Bezier&&(b.value-a.value).abs()>0.00001{
@@ -166,6 +231,7 @@ fn graph(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,labels:f32){
 }
 pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect,ctx:&Context){
  let t=theme();let h=34.;let head=Rect::from_min_max(r.min,pos2(r.right(),r.top()+h));{let mut c=child(ui,"timeline-header",head);header(e,&mut c,ctx,r);}
+ if e.timeline_collapsed{return}
  let label_width=197f32.min(r.width()*0.25);
  let body=Rect::from_min_max(pos2(r.left(),head.bottom()+3.),pos2(r.right(),r.bottom()-18.));
  let ruler_r=Rect::from_min_max(pos2(r.left()+label_width,body.top()),pos2(body.right(),body.top()+23.));

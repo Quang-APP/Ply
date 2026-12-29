@@ -1,13 +1,13 @@
 use ply::{model::*,document::Project};
-use super::{editor::{Editor,Mode,Selection,Tree,Tool,Dialog,KeySelect},icons,i18n::tr,theme::*,widgets::*};
+use super::{editor::{Editor,Mode,Selection,Tree,Tool,Dialog,KeySelect,MeshOp},icons,i18n::tr,theme::*,widgets::*};
 use egui::{Context,Rect,Stroke,Ui,pos2,vec2};
 use glam::Vec2 as GVec;
 
 pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect,ctx:&Context){
- let h=r.height();let mid=r.top()+(h*e.inspector_split).clamp(90.,(h-90.).max(90.));
+ let h=r.height();let compact_mesh=e.tool==Tool::Mesh&&e.mode==Mode::Setup&&h<600.;let min_props=if compact_mesh{(h-110.).min(355.).max(90.)}else{90.};let split=if h<410.&&e.inspector_split==0.55{0.62}else{e.inspector_split};let mid=r.top()+(h*split).clamp(min_props,(h-90.).max(min_props));
  let a=Rect::from_min_max(r.min,pos2(r.right(),mid-4.));let b=Rect::from_min_max(pos2(r.left(),mid+4.),r.max);
- {let mut p=child(ui,"props",a);title(&mut p,tr("Properties"));rule(&mut p);egui::ScrollArea::vertical().id_salt("ply-properties-scroll").auto_shrink([false,false]).show(&mut p,|ui|properties(e,ui,ctx));}
- let grip=Rect::from_min_max(pos2(r.left(),mid-3.),pos2(r.right(),mid+3.));let response=ui.interact(grip,egui::Id::unique("ply-inspector-split"),egui::Sense::drag());ui.painter().hline(grip.x_range(),grip.center().y,Stroke::new(if response.hovered(){2.}else{1.},theme().line));if response.dragged(){e.inspector_split=(e.inspector_split+response.drag_delta().y/h.max(1.)).clamp(0.30,0.70)}if response.double_clicked(){e.inspector_split=0.55}
+ {let mut p=child(ui,"props",a);title(&mut p,tr("Properties"));rule(&mut p);egui::ScrollArea::vertical().id_salt(("ply-properties-scroll",e.tool==Tool::Mesh&&e.mode==Mode::Setup,e.mesh_op==MeshOp::Weights,e.mode==Mode::Animate,match &e.selection{Selection::Ik(id)=>Some(id.clone()),_=>None})).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).auto_shrink([false,false]).show(&mut p,|ui|properties(e,ui,ctx));}
+ let grip=Rect::from_min_max(pos2(r.left(),mid-3.),pos2(r.right(),mid+3.));let response=ui.interact(grip,egui::Id::unique("ply-inspector-split"),egui::Sense::drag());ui.painter().hline(grip.x_range(),grip.center().y,Stroke::new(if response.hovered(){2.}else{1.},theme().line));if response.dragged(){e.inspector_split=(split+response.drag_delta().y/h.max(1.)).clamp(0.25,0.75)}if response.double_clicked(){e.inspector_split=0.55}if response.hovered(){ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);}response.on_hover_text(tr("Drag to resize panels"));
  {let mut p=child(ui,"hierarchy",b);hierarchy(e,&mut p,ctx);}
 }
 fn number(ui:&mut Ui,label:&str,value:&mut f32,min:f32,max:f32,speed:f32)->egui::Response{
@@ -50,11 +50,22 @@ fn bone(e:&mut Editor,ui:&mut Ui,id:Id){
  }
 }
 fn slot(e:&mut Editor,ui:&mut Ui,ctx:&Context,id:Id){
- let Some(s)=e.project.scene.slot(&id).cloned()else{return};
- ui.horizontal(|ui|{glyph(ui,icons::SLOT,tr("Slot"));title(ui,&s.name);ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{if e.mode==Mode::Setup&&icon(ui,icons::TRASH,false,24.,tr("Delete slot"),"Delete").clicked(){e.delete();}
- if icon(ui,if s.visible{icons::EYE}else{icons::EYE_OFF},false,24.,tr("Toggle visibility"),"").clicked(){let visible=!s.visible;e.edit(false,|p|{p.scene.slots.iter_mut().find(|s|s.id==id).unwrap().visible=visible;Ok(())});}});});
- let mut color=s.color;ui.horizontal(|ui|{glyph(ui,icons::PALETTE,tr("Tint"));if ui.color_edit_button_rgba_unmultiplied(&mut color).changed(){e.edit(false,|p|{p.scene.slots.iter_mut().find(|s|s.id==id).unwrap().color=color;Ok(())});}});
- if e.mode==Mode::Animate{note(ui,tr("Slot bindings are edited in Setup."));return}
+ let Some(s)=e.project.scene.slot(&id).cloned()else{return};let state=e.slot_state(&id).unwrap_or(SlotPose{visible:s.visible,color:s.color,attachment:None});
+ ui.horizontal(|ui|{glyph(ui,icons::SLOT,tr("Slot"));title(ui,&s.name);ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
+ if e.mode==Mode::Setup&&icon(ui,icons::TRASH,false,24.,tr("Delete slot"),"Delete").clicked(){e.delete();}
+ if e.mode==Mode::Animate&&icon(ui,icons::KEY_ADD,false,24.,tr("Key slot"),"K").clicked(){e.key_slot(&id);}
+ if icon(ui,if state.visible{icons::EYE}else{icons::EYE_OFF},false,24.,tr("Toggle visibility"),"").clicked(){e.change_slot(&id,AdvancedValue::Visibility(!state.visible));}
+ });});
+ if e.mode==Mode::Setup&&e.selected_attachment().is_some(){if button_with_key(ui,tr("Edit mesh"),false,"M").clicked(){e.enter_mesh();}}
+ let mut color=state.color;ui.horizontal(|ui|{glyph(ui,icons::PALETTE,tr("Tint"));if ui.color_edit_button_rgba_unmultiplied(&mut color).changed(){e.change_slot(&id,AdvancedValue::Color(ColorKey{time:e.time,value:color,interpolation:Interpolation::Linear,curve:[0.25,0.1,0.25,1.]}));}});
+ if e.mode==Mode::Animate{
+  let mut attachment=e.slot_attachment(&id);let mut opts=vec![(None,tr("No attachment").into())];opts.extend(e.project.scene.attachments.iter().filter(|a|a.slot==id).map(|a|(Some(a.id.clone()),a.name.clone())));
+  ui.horizontal(|ui|{glyph(ui,icons::IMAGE,tr("Attachment"));if combo(ui,"animated-attachment",&mut attachment,&opts,ui.available_width()){e.change_slot(&id,AdvancedValue::Attachment(attachment));}});
+  rule(ui);title(ui,tr("Draw order"));
+  let i=e.pose.draw_order.iter().position(|&i|e.project.scene.slots[i].id==id).unwrap_or(0);let n=e.pose.draw_order.len();
+  ui.horizontal(|ui|{ui.add_enabled_ui(i+1<n,|ui|if icon(ui,icons::UP,false,30.,tr("Forward"),"").clicked(){e.move_slot_order(&id,1)});ui.add_enabled_ui(i>0,|ui|if icon(ui,icons::DOWN,false,30.,tr("Backward"),"").clicked(){e.move_slot_order(&id,-1)});if icon(ui,icons::KEY_ADD,false,30.,tr("Key draw order"),"").clicked(){e.key_draw_order();}});
+  return
+ }
  let mut name=s.name.clone();let r=text_field(ui,tr("Name"),&mut name);if r.changed(){e.edit(false,|p|{p.scene.slots.iter_mut().find(|s|s.id==id).unwrap().name=name;Ok(())});}
  let mut bone=s.bone.clone();let opts:Vec<_>=e.project.scene.bones.iter().map(|b|(b.id.clone(),b.name.clone())).collect();ui.horizontal(|ui|{glyph(ui,icons::BONE,tr("Bind to bone"));if combo(ui,"slot-bone",&mut bone,&opts,ui.available_width()){e.edit(true,|p|p.rebind_slot(&id,&bone));}});
  let mut selected=s.attachment.clone();let mut opts=vec![(None,tr("No attachment").into())];opts.extend(e.project.scene.attachments.iter().filter(|a|a.slot==id).map(|a|(Some(a.id.clone()),a.name.clone())));
@@ -75,6 +86,11 @@ fn weights_for_vertex(project:&mut Project,aid:&str,vertex:usize,bone:&str,value
  let a=&project.scene.attachments[ai];let slot=project.scene.slot(&a.slot).ok_or("Missing slot")?;let world=pose.slot_transform(&rig,slot,a).ok_or("Missing bone")?;
  let vert=a.mesh.as_ref().and_then(|m|m.vertices.get(vertex)).ok_or("Missing vertex")?;
  let mut weights:Vec<_>=vert.weights.iter().filter(|w|w.bone!=bone).map(|w|(w.bone.clone(),w.weight)).collect();
+ // An unweighted vertex already follows its slot bone at 100%. Preserve that
+ // influence when assigning a fractional weight to another bone, exactly as
+ // the brush does. A sole non-slot influence can similarly transfer back to
+ // its slot bone, instead of snapping the requested fraction to 100%.
+ if weights.is_empty()&&bone!=slot.bone{weights.push((slot.bone.clone(),1.));}
  let sum:f32=weights.iter().map(|(_,w)|*w).sum();let value=value.clamp(0.,1.);
  if value>0.&&weights.is_empty(){weights.push((bone.into(),1.));}else{
   if sum>0.{for (_,w)in &mut weights{*w=*w/sum*(1.-value);}}if value>0.{weights.push((bone.into(),value));}weights.retain(|(_,w)|*w>0.);
@@ -86,43 +102,85 @@ fn auto_weights(p:&mut Project,aid:&str,only_slot:bool)->Result<()>{
  let a=&p.scene.attachments[ai];let s=p.scene.slot(&a.slot).unwrap();let world=pose.slot_transform(&rig,s,a).unwrap();let slot_bone=s.bone.clone();
  let mut mesh=a.mesh.clone().ok_or("Create a mesh first")?;
  let exclude:std::collections::HashSet<_>=p.scene.constraints.iter().map(|c|c.target.clone()).collect();
+ let candidates=p.scene.bones.iter().enumerate().filter(|(_,b)|b.length>0.&&!exclude.contains(&b.id)).map(|(i,b)|{let a=pose.world[i].translation;let d=pose.world[i].transform_point2(GVec::new(b.length,0.))-a;(b.id.clone(),a,d,d.length_squared().max(0.0001))}).collect::<Vec<_>>();
+ if !only_slot&&mesh.vertices.len().saturating_mul(candidates.len())>10_000_000{return Err("Dense mesh: use slot binding or paint weights, or reduce the mesh density before automatic binding.".into())}
  for v in &mut mesh.vertices{
   let pt=mesh_pos(v,world,&rig,&pose);
-  let mut nearest=vec![];for (i,b)in p.scene.bones.iter().enumerate(){if b.length<=0.||exclude.contains(&b.id){continue}let a=pose.world[i].translation;let z=pose.world[i].transform_point2(GVec::new(b.length,0.));let delta=z-a;let u=((pt-a).dot(delta)/delta.length_squared().max(0.0001)).clamp(0.,1.);nearest.push((pt.distance(a+delta*u),b.id.clone()));}
-  nearest.sort_by(|a,b|a.0.total_cmp(&b.0));
-  let weights=if only_slot||nearest.is_empty(){vec![(slot_bone.clone(),1.)]}else{nearest.into_iter().take(2).map(|(d,id)|(id,1./(d*d+12.))).collect()};
+  let mut best=[(f32::INFINITY,usize::MAX);2];
+  if !only_slot{for(i,(_,a,delta,len))in candidates.iter().enumerate(){let u=((pt-*a).dot(*delta)/ *len).clamp(0.,1.);let d=pt.distance(*a+*delta*u);if d<best[0].0{best[1]=best[0];best[0]=(d,i);}else if d<best[1].0{best[1]=(d,i);}}}
+  let weights=if only_slot||best[0].1==usize::MAX{vec![(slot_bone.clone(),1.)]}else{best.into_iter().filter(|(_,i)|*i!=usize::MAX).map(|(d,i)|(candidates[i].0.clone(),1./(d*d+12.))).collect()};
   bind_vertex(v,world,&rig,&pose,&weights)?;
  }
  p.scene.attachments[ai].mesh=Some(mesh);Ok(())
 }
 fn attachment(e:&mut Editor,ui:&mut Ui,id:Id){
- let Some(a)=e.project.scene.attachment(&id).cloned()else{return};title(ui,&a.name);note(ui,&format!("{} × {}",a.width,a.height));
- if e.mode==Mode::Animate{note(ui,tr("Attachment geometry is edited in Setup."));return}
- let mut name=a.name.clone();let r=text_field(ui,tr("Name"),&mut name);if r.changed(){e.edit(false,|p|{p.scene.attachments.iter_mut().find(|a|a.id==id).unwrap().name=name;Ok(())});}
- let mut t=a.transform;for(prop,v,r)in compact_transform(ui,t){if r.changed(){t.set(prop,v);edit_result(e,&r,false,|p|{p.scene.attachments.iter_mut().find(|a|a.id==id).unwrap().transform=t;Ok(())});}}
- rule(ui);title(ui,tr("Mesh"));
- if let Some(m)=&a.mesh{note(ui,&format!("{} {} · {} {}",m.vertices.len(),tr("vertices"),m.triangles.len()/3,tr("triangles")));
-  ui.horizontal(|ui|{if icon(ui,icons::WEIGHT,false,30.,tr("Auto weight"),"").on_hover_text(tr("Bind vertices to the nearest two bones")).clicked(){e.edit(true,|p|auto_weights(p,&id,false));}if icon(ui,icons::LINK,false,30.,tr("Bind to slot"),"").clicked(){e.edit(true,|p|auto_weights(p,&id,true));}if icon(ui,icons::MESH,e.tool==Tool::Mesh,30.,tr("Edit vertices"),"M").clicked(){e.tool=Tool::Mesh}
- if icon(ui,icons::TRASH,false,30.,tr("Remove mesh"),"").clicked(){e.edit(true,|p|{p.scene.attachments.iter_mut().find(|a|a.id==id).unwrap().mesh=None;Ok(())});e.selected_vertex=None;}});
-  if let Some(i)=e.selected_vertex.filter(|i|*i<m.vertices.len()){
-   let v=&m.vertices[i];rule(ui);title(ui,&format!("{} {}",tr("Vertex"),i));note(ui,&format!("UV {:.3}, {:.3}",v.u,v.v));
-   if v.weights.is_empty(){note(ui,tr("Unweighted · follows attachment"))}else{for w in &v.weights{let n=e.project.scene.bone(&w.bone).map(|b|b.name.as_str()).unwrap_or(&w.bone);ui.label(format!("{n}: {:.1}%",w.weight*100.));}}
-   let opts:Vec<_>=e.project.scene.bones.iter().map(|b|(Some(b.id.clone()),b.name.clone())).collect();if e.weight_bone.is_none(){e.weight_bone=opts.first().map(|x|x.0.clone()).flatten();}
-   note(ui,tr("Weight bone"));combo(ui,"vertex-weight-bone",&mut e.weight_bone,&opts,ui.available_width());
-   ui.add(egui::Slider::new(&mut e.weight_value,0.0..=1.).text(tr("Weight")).show_value(true));
-   if button(ui,tr("Set normalized weight"),true).clicked(){if let Some(b)=e.weight_bone.clone(){let w=e.weight_value;e.edit(true,|p|weights_for_vertex(p,&id,i,&b,w));}}
-  }
- }else{
-  ui.horizontal(|ui|{ui.label(tr("Columns"));ui.add(egui::DragValue::new(&mut e.mesh_cols).range(1..=32));ui.label(tr("Rows"));ui.add(egui::DragValue::new(&mut e.mesh_rows).range(1..=32));});
-  if button(ui,tr("Create grid mesh"),true).clicked(){let (c,r)=(e.mesh_cols,e.mesh_rows);e.edit(true,|p|{let a=p.scene.attachments.iter_mut().find(|a|a.id==id).unwrap();a.mesh=Some(grid_mesh(a.width,a.height,c,r)?);Ok(())});e.tool=Tool::Mesh;}
+ let Some(a)=e.project.scene.attachment(&id)else{return};let(name,w,h,slot,transform,vertices)=(a.name.clone(),a.width,a.height,a.slot.clone(),a.transform,a.mesh.as_ref().map(|m|m.vertices.len()));
+ title(ui,&name);note(ui,&format!("{w} × {h}"));
+ // A shared source is meaningful, ordinary asset information, not a lesson overlay.
+ let sharing=e.project.scene.attachments.iter().filter(|other|other.texture==a.texture).count();
+ if sharing>1{let source=std::path::Path::new(&a.texture).file_name().and_then(|s|s.to_str()).unwrap_or(&a.texture);let label=format!("{} · {}",tr("Shared texture"),source);
+  ui.add(egui::Label::new(egui::RichText::new(format!("{label} · {sharing}")).font(font(12.)).color(theme().dim)).truncate()).on_hover_text(format!("{label} · {sharing} {}",tr("attachments"))); }
+ if e.mode==Mode::Animate{
+  if let Some(n)=vertices{title(ui,tr("Mesh deform"));note(ui,&format!("{} · {}",n,tr("Vertices")));
+   ui.horizontal(|ui|{if icon(ui,icons::MESH,e.tool==Tool::Mesh,30.,tr("Mesh deform"),"M").clicked(){e.enter_mesh();}if icon(ui,icons::KEY_ADD,false,30.,tr("Key deform"),"K").clicked(){e.key_deform(&id,false);}if icon(ui,icons::SYNC,false,30.,tr("Reset deform"),"").clicked(){e.key_deform(&id,true);}});
+   if let Some(vertex)=e.selected_vertex.filter(|&i|i<n){let ai=e.rig.attachment_by_id[&id];let x=e.pose.deforms[ai].get(vertex).copied().unwrap_or_default();note(ui,&format!("{} {} · X {:.2}  Y {:.2}",tr("Vertex"),vertex+1,x.x,x.y));}
+  }else{note(ui,tr("Create a mesh in Setup first."));}
+  return
  }
- if icon(ui,icons::SLOT,false,30.,tr("Select slot"),"").clicked(){e.set_selection(Selection::Slot(a.slot));}
+ if button_with_key(ui,tr("Edit mesh"),true,"M").clicked(){e.enter_mesh();}
+ if let Some(n)=vertices{note(ui,&format!("{n} {}",tr("vertices")));}
+ let mut name=name;let r=text_field(ui,tr("Name"),&mut name);if r.changed(){e.edit(false,|p|{p.scene.attachments.iter_mut().find(|a|a.id==id).unwrap().name=name;Ok(())});}
+ let mut t=transform;for(prop,v,r)in compact_transform(ui,t){if r.changed(){t.set(prop,v);edit_result(e,&r,false,|p|{p.scene.attachments.iter_mut().find(|a|a.id==id).unwrap().transform=t;Ok(())});}}
+ if icon(ui,icons::SLOT,false,30.,tr("Select slot"),"").clicked(){e.set_selection(Selection::Slot(slot));}
+}
+fn mesh_workspace(e:&mut Editor,ui:&mut Ui,ctx:&Context,id:Id){
+ let Some(a)=e.project.scene.attachment(&id)else{return};let(name,w,h,mesh,slot)=(a.name.clone(),a.width,a.height,a.mesh.as_ref().map(|m|(m.vertices.len(),m.triangles.len()/3)),a.slot.clone());
+ ui.horizontal(|ui|{glyph(ui,icons::MESH,tr("Mesh"));title(ui,tr("Edit mesh"));ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{if icon(ui,icons::X,false,26.,tr("Exit mesh"),"Esc").clicked(){e.set_tool(Tool::Select);}});});
+ ui.add(egui::Label::new(egui::RichText::new(&name).font(bold(13.))).truncate()).on_hover_text(&name);
+ note(ui,&format!("{w} × {h}"));if let Some((n,t))=mesh{note(ui,&format!("{n} {}  ·  {t} {}",tr("vertices"),tr("triangles")));}
+ if let Some(weights)=segment(ui,tr("Edit"),tr("Weights"),e.mesh_op==MeshOp::Weights){if weights{
+   // Default to the selected vertex's strongest influence; otherwise slot bone.
+   if let Some(i)=e.selected_vertex{e.inspect_mesh_weight(&id,i)}else{e.weight_bone=e.project.scene.slot(&slot).map(|s|s.bone.clone());}
+   e.set_mesh_op(MeshOp::Weights);
+  }else{e.set_mesh_op(MeshOp::Move);}}
+ rule(ui);
+ if e.mesh_op==MeshOp::Weights{
+  if mesh.is_none(){note(ui,tr("Create a mesh first"));return}
+  let opts:Vec<_>=e.project.scene.bones.iter().map(|b|(Some(b.id.clone()),b.name.clone())).collect();
+  if e.weight_bone.is_none(){e.weight_bone=e.project.scene.slot(&slot).map(|s|s.bone.clone());}
+  ui.horizontal(|ui|{glyph(ui,icons::BONE,tr("Weight bone"));if combo(ui,"paint-bone",&mut e.weight_bone,&opts,ui.available_width()){e.refresh_mesh_weight(&id);}});
+  ui.horizontal(|ui|{let size=if ui.available_width()<220.{ui.spacing_mut().item_spacing.x=2.;((ui.available_width()-10.)/6.).clamp(23.,29.)}else{29.};if icon(ui,icons::POINTER,e.weight_select_only,size,tr("Inspect weights"),"").clicked(){e.weight_select_only=true;}if icon(ui,icons::BRUSH,!e.brush_erase&&!e.weight_select_only,size,tr("Paint weight"),"").clicked(){e.brush_erase=false;e.weight_select_only=false;}if icon(ui,icons::ERASER,e.brush_erase&&!e.weight_select_only,size,tr("Erase weight"),"").clicked(){e.brush_erase=true;e.weight_select_only=false;}
+   if icon(ui,icons::WEIGHT,false,size,tr("Auto weight"),"").on_hover_text(tr("Bind vertices to the nearest two bones")).clicked(){e.edit(true,|p|auto_weights(p,&id,false));}if icon(ui,icons::LINK,false,size,tr("Bind to slot"),"").clicked(){e.edit(true,|p|auto_weights(p,&id,true));}if icon(ui,icons::BONE,e.show_bones,size,tr("Show bones"),"").clicked(){e.show_bones=!e.show_bones;}});
+  ui.horizontal(|ui|{ui.label(egui::RichText::new("0%").font(font(11.)));let available=(ui.available_width()-32.).max(50.);let (r,_)=ui.allocate_exact_size(vec2(available,10.),egui::Sense::hover());let mut colors=egui::Mesh::default();for i in 0..=16{let u=i as f32/16.;let c=egui::Color32::from_rgb((52.+203.*u)as u8,(123.+58.*u)as u8,(198.-124.*u)as u8);let x=r.left()+r.width()*u;colors.colored_vertex(pos2(x,r.top()),c);colors.colored_vertex(pos2(x,r.bottom()),c);if i>0{let n=i as u32*2;colors.add_triangle(n-2,n-1,n);colors.add_triangle(n,n-1,n+1);}}ui.painter().add(egui::Shape::mesh(colors));ui.label(egui::RichText::new("100%").font(font(11.)));});
+  ui.add_enabled_ui(!e.weight_select_only,|ui|{if ui.available_width()<220.{
+   note(ui,tr("Radius"));ui.add(egui::Slider::new(&mut e.brush_radius,8.0..=100.));
+   note(ui,tr("Strength"));ui.add(egui::Slider::new(&mut e.brush_strength,0.01..=1.));
+  }else{ui.add(egui::Slider::new(&mut e.brush_radius,8.0..=100.).text(tr("Radius")));ui.add(egui::Slider::new(&mut e.brush_strength,0.01..=1.).text(tr("Strength")));}});
+  if let Some(i)=e.selected_vertex{if let Some(v)=e.project.scene.attachment(&id).and_then(|a|a.mesh.as_ref()).and_then(|m|m.vertices.get(i)).cloned(){
+   rule(ui);title(ui,&format!("{} {}",tr("Vertex"),i+1));
+   if v.weights.is_empty(){note(ui,tr("Unweighted · follows attachment"))}else{for w in &v.weights{let n=e.project.scene.bone(&w.bone).map(|b|b.name.as_str()).unwrap_or(&w.bone);ui.horizontal(|ui|{ui.add(egui::Label::new(n).truncate());ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{ui.label(format!("{:.0}%",w.weight*100.));});});}}
+   ui.add(egui::Slider::new(&mut e.weight_value,0.0..=1.).text(tr("Weight")));if button(ui,tr("Set normalized weight"),false).clicked(){if let Some(b)=e.weight_bone.clone(){let w=e.weight_value;if e.edit(true,|p|weights_for_vertex(p,&id,i,&b,w)){e.refresh_mesh_weight(&id);}}}
+  }}
+  return
+ }
+ if e.mesh_op==MeshOp::Outline{
+  title(ui,tr("Draw outline"));note(ui,tr("Click around the artwork. Enter or click the first point to close."));
+  note(ui,&format!("{} {}",e.mesh_outline.len(),tr("vertices")));
+  ui.horizontal(|ui|{ui.add_enabled_ui(e.mesh_outline.len()>=3,|ui|if button_with_key(ui,tr("Finish outline"),true,"Enter").clicked(){e.finish_outline()});if button_with_key(ui,tr("Cancel"),false,"Esc").clicked(){e.mesh_outline.clear();e.set_mesh_op(MeshOp::Move);}});
+  return
+ }
+ if mesh.is_some(){let name=match e.mesh_op{MeshOp::Move=>tr("Move vertex"),MeshOp::Insert=>tr("Insert vertex"),MeshOp::Remove=>tr("Remove vertex"),_=>tr("Mesh")};note(ui,name);}
+ if let Some(i)=e.selected_vertex{if let Some(v)=e.project.scene.attachment(&id).and_then(|a|a.mesh.as_ref()).and_then(|m|m.vertices.get(i)){note(ui,&format!("{} {} · UV {:.3}, {:.3}",tr("Vertex"),i+1,v.u,v.v));}}
+ ui.horizontal(|ui|{if button(ui,tr("Auto-fit mesh"),mesh.is_none()).clicked(){e.auto_fit_mesh(ctx,id.clone());}if button_with_key(ui,tr("Outline"),false,"O").clicked(){e.set_mesh_op(MeshOp::Outline);}});
+ ui.horizontal(|ui|{ui.label(tr("Columns"));ui.add(egui::DragValue::new(&mut e.mesh_cols).range(1..=32));ui.label(tr("Rows"));ui.add(egui::DragValue::new(&mut e.mesh_rows).range(1..=32));});
+ ui.horizontal(|ui|{if button(ui,tr("Create grid mesh"),false).clicked(){match grid_mesh(w,h,e.mesh_cols,e.mesh_rows){Ok(m)=>e.request_mesh(id.clone(),Some(m)),Err(err)=>e.say(err,true)}}if mesh.is_some()&&icon(ui,icons::TRASH,false,30.,tr("Remove mesh"),"").clicked(){e.request_mesh(id.clone(),None);}});
 }
 fn skin(e:&mut Editor,ui:&mut Ui,id:Id){
+ if e.project.scene.skin_sets.iter().any(|s|s.id==id){skin_set(e,ui,id);return}
  let Some(s)=e.project.scene.skins.iter().find(|s|s.id==id).cloned()else{return};title(ui,&s.name);
  let mut name=s.name.clone();if text_field(ui,tr("Name"),&mut name).changed(){e.edit(false,|p|{p.scene.skins.iter_mut().find(|s|s.id==id).unwrap().name=name;Ok(())});}
  if button(ui,tr("Activate skin"),e.skin.as_deref()==Some(&id)).clicked(){e.set_skin(Some(id.clone()));}
- if button(ui,tr("Set default skin"),e.project.scene.default_skin.as_deref()==Some(&id)).clicked(){e.edit(true,|p|{p.scene.default_skin=Some(id.clone());Ok(())});}
+ if button(ui,tr("Set default skin"),e.project.scene.default_skin.as_deref()==Some(&id)).clicked(){e.edit(true,|p|{p.scene.default_skin=Some(id.clone());p.scene.default_skin_set=None;Ok(())});}
  rule(ui);title(ui,tr("Attachment overrides"));let slots=e.project.scene.slots.clone();
  for slot in slots{
   let mut selected=s.slots.get(&slot.id).cloned();
@@ -131,7 +189,37 @@ fn skin(e:&mut Editor,ui:&mut Ui,id:Id){
  }
  if button(ui,tr("Delete skin"),false).clicked(){e.delete()}
 }
+fn skin_set(e:&mut Editor,ui:&mut Ui,id:Id){
+ let Some(mut set)=e.project.scene.skin_sets.iter().find(|s|s.id==id).cloned()else{return};
+ title(ui,tr("Skin set"));
+ let mut changed=text_field(ui,tr("Name"),&mut set.name).changed();
+ if button(ui,tr("Activate skin set"),e.skin.as_deref()==Some(&id)).clicked(){e.set_skin(Some(id.clone()));}
+ if button(ui,tr("Set default skin set"),e.project.scene.default_skin_set.as_deref()==Some(&id)).clicked(){e.edit(true,|p|{p.scene.default_skin_set=if p.scene.default_skin_set.as_deref()==Some(&id){None}else{Some(id.clone())};Ok(())});}
+ rule(ui);title(ui,tr("Components"));
+ let skins=e.project.scene.skins.iter().map(|s|(s.id.clone(),s.name.clone())).collect::<Vec<_>>();
+ let mut remove=None;let mut order=None;let count=set.skins.len();
+ for (i,s) in set.skins.iter().enumerate(){ui.push_id(i,|ui|{
+  ui.horizontal(|ui|{
+   glyph(ui,icons::LAYERS,tr("Skin component"));
+   let name=skins.iter().find(|(id,_)|id==s).map(|(_,n)|n.as_str()).unwrap_or(s);
+   ui.add_sized([(ui.available_width()-82.).max(50.),25.],egui::Label::new(name).truncate());
+   if i>0&&icon(ui,icons::LEFT,false,24.,tr("Move skin earlier"),"").clicked(){order=Some((i,i-1))}
+   if i+1<count&&icon(ui,icons::RIGHT,false,24.,tr("Move skin later"),"").clicked(){order=Some((i,i+1))}
+   if icon(ui,icons::X,false,24.,tr("Remove skin component"),"").clicked(){remove=Some(i);}
+  });
+ });}
+ if let Some((a,b))=order{set.skins.swap(a,b);changed=true;}
+ if let Some(i)=remove{set.skins.remove(i);changed=true;}
+ let add=button(ui,tr("Add skin component"),false);
+ popup(&add,210.,|ui|{
+  for (id,name) in &skins{if !set.skins.contains(id)&&menu_row(ui,name,"",Some(icons::LAYERS)).clicked(){if set.skins.len()<ply::mixing::MAX_LAYERS{set.skins.push(id.clone());changed=true;}ui.close();}}
+ });
+ note(ui,tr("Later skins override earlier ones."));
+ if changed{let id=id.clone();e.edit(true,|p|{*p.scene.skin_sets.iter_mut().find(|s|s.id==id).ok_or("Unknown skin set")?=set;Ok(())});}
+ if icon(ui,icons::TRASH,false,28.,tr("Delete skin set"),"").clicked(){e.delete()}
+}
 fn ik(e:&mut Editor,ui:&mut Ui,id:Id){
+ if live_constraint(e,ui,&id){return}
  let Some(c)=e.project.scene.constraints.iter().find(|c|c.id==id).cloned()else{return};title(ui,&c.name);
  for (label,id)in [(tr("Upper"),&c.upper),(tr("Lower"),&c.lower),(tr("Target"),&c.target)]{note(ui,&format!("{label}: {}",e.project.scene.bone(id).map(|b|b.name.as_str()).unwrap_or(id)))}
  let mut mix=c.mix;let r=ui.add(egui::Slider::new(&mut mix,0.0..=1.0).text(tr("Mix")));edit_result(e,&r,false,|p|{p.scene.constraints.iter_mut().find(|c|c.id==id).unwrap().mix=mix;Ok(())});
@@ -141,7 +229,7 @@ fn ik(e:&mut Editor,ui:&mut Ui,id:Id){
 fn key(e:&mut Editor,ui:&mut Ui,k:KeySelect){
  let Some(aid)=e.anim.clone()else{return};let Some(a)=e.current_animation()else{return};let Some(track)=a.tracks.get(k.track).cloned()else{return};let Some(mut value)=track.keys.get(k.key).cloned()else{return};let dur=a.duration;
  title(ui,&format!("{} · {}",tr("Keyframe"),match track.property {Property::X=>"X",Property::Y=>"Y",Property::Rotation=>tr("Rotation"),Property::ScaleX=>tr("Scale X"),Property::ScaleY=>tr("Scale Y")}));note(ui,e.project.scene.bone(&track.bone).map(|b|b.name.as_str()).unwrap_or(&track.bone));
- let mut t=value.time;let r=number(ui,tr("Time (s)"),&mut t,0.,dur,0.01);if r.changed(){let mut new=None;if e.edit(false,|p|{new=Some(p.scene.animation_mut(&aid).unwrap().move_key(k.track,k.key,t)?);Ok(())}){e.key=new.map(|key|KeySelect{track:k.track,key});e.set_time(t);}return}
+ let mut t=value.time;let r=number(ui,tr("Time (s)"),&mut t,0.,dur,0.01);if r.changed(){let mut new=None;if e.edit(false,|p|{new=Some(p.scene.animation_mut(&aid).unwrap().move_key(k.track,k.key,t)?);Ok(())}){e.key=new.map(|key|KeySelect{track:k.track,key});e.selected_keys=new.map(|key|vec![TimelineKey{track:TimelineTrack::Bone(k.track),key}]).unwrap_or_default();e.set_time(t);}return}
  let rotation=track.property==Property::Rotation;let mut v=if rotation{value.value.to_degrees()}else{value.value};
  let r=number(ui,tr("Value"),&mut v,-100000.,100000.,0.1);if r.changed(){value.value=if rotation{v.to_radians()}else{v};let val=value.clone();edit_result(e,&r,false,|p|{p.scene.animation_mut(&aid).unwrap().tracks[k.track].keys[k.key]=val;Ok(())});}
  let opts=vec![(Interpolation::Linear,tr("Linear").into()),(Interpolation::Step,tr("Step").into()),(Interpolation::Bezier,tr("Bezier").into())];let mut interp=value.interpolation;
@@ -156,20 +244,68 @@ fn event(e:&mut Editor,ui:&mut Ui,i:usize){
  let mut time=ev.time;let r=number(ui,tr("Time (s)"),&mut time,0.,dur,0.01);edit_result(e,&r,false,|p|{p.scene.animation_mut(&id).unwrap().events[i].time=time;Ok(())});
  if button(ui,tr("Delete event"),false).clicked(){e.delete()}
 }
+fn advanced_key(e:&mut Editor,ui:&mut Ui,k:AdvancedKeyRef){
+ let Some(aid)=e.anim.clone()else{return};let Some(a)=e.current_animation()else{return};let Some(mut value)=a.advanced_key_value(k)else{return};let Some(mut time)=a.advanced_key_time(k)else{return};
+ let slot=a.advanced_slot(k.track).map(str::to_owned);let attachment=a.advanced_attachment(k.track).map(str::to_owned);let duration=a.duration;
+ title(ui,&format!("{} · {}",tr("Keyframe"),tr(k.track.property.label())));
+ if let Some(slot)=&slot{note(ui,e.project.scene.slot(slot).map(|s|s.name.as_str()).unwrap_or(slot));}if let Some(id)=&attachment{note(ui,e.project.scene.attachment(id).map(|a|a.name.as_str()).unwrap_or(id));}
+ if number(ui,tr("Time (s)"),&mut time,0.,duration,0.01).changed(){let mut next=None;if e.edit(false,|p|{next=Some(p.scene.animation_mut(&aid).unwrap().move_advanced_key(k,time)?);Ok(())}){e.advanced_key=next.map(|key|AdvancedKeyRef{track:k.track,key});e.selected_keys=next.map(|key|vec![TimelineKey{track:TimelineTrack::Advanced(k.track),key}]).unwrap_or_default();e.set_time(time);}return}
+ match &mut value{
+  AdvancedValue::Visibility(v)=>{if ui.checkbox(v,tr("Visible")).changed(){let v=*v;let id=slot.as_ref().unwrap();e.edit(false,|p|p.scene.animation_mut(&aid).unwrap().set_visibility(id,time,v));}},
+  AdvancedValue::Attachment(v)=>{let id=slot.as_ref().unwrap();let mut opts=vec![(None,tr("No attachment").into())];opts.extend(e.project.scene.attachments.iter().filter(|a|a.slot==*id).map(|a|(Some(a.id.clone()),a.name.clone())));if combo(ui,"advanced-key-attachment",v,&opts,ui.available_width()){let v=v.clone();e.edit(false,|p|p.scene.animation_mut(&aid).unwrap().set_attachment(id,time,v));}},
+  AdvancedValue::Color(v)=>{
+   let mut changed=ui.color_edit_button_rgba_unmultiplied(&mut v.value).changed();
+   let opts=vec![(Interpolation::Linear,tr("Linear").into()),(Interpolation::Step,tr("Step").into()),(Interpolation::Bezier,tr("Bezier").into())];
+   note(ui,tr("Interpolation"));changed|=combo(ui,"advanced-color-interp",&mut v.interpolation,&opts,ui.available_width());
+   if v.interpolation==Interpolation::Bezier{for(i,label)in ["X1","Y1","X2","Y2"].into_iter().enumerate(){changed|=number(ui,label,&mut v.curve[i],0.,1.,0.005).changed();}}
+   if changed{let v=v.clone();e.edit(false,|p|{p.scene.animation_mut(&aid).unwrap().color_tracks[k.track.track].keys[k.key]=v;Ok(())});}
+  },
+  AdvancedValue::Deform(v)=>{
+   note(ui,&format!("{} · {}",v.value.len(),tr("Vertices")));let opts=vec![(Interpolation::Linear,tr("Linear").into()),(Interpolation::Step,tr("Step").into()),(Interpolation::Bezier,tr("Bezier").into())];let mut changed=combo(ui,"deform-key-interp",&mut v.interpolation,&opts,ui.available_width());
+   if v.interpolation==Interpolation::Bezier{for(i,label)in ["X1","Y1","X2","Y2"].into_iter().enumerate(){changed|=number(ui,label,&mut v.curve[i],0.,1.,0.005).changed();}}
+   if changed{let v=v.clone();e.edit(false,|p|{p.scene.animation_mut(&aid).unwrap().deform_tracks[k.track.track].keys[k.key]=v;Ok(())});}
+   if let Some(id)=attachment.clone(){if button(ui,tr("Edit mesh pose"),false).clicked(){e.set_selection(Selection::Attachment(id));e.enter_mesh();}}
+  },
+  AdvancedValue::DrawOrder(v)=>{note(ui,tr("Back to front"));egui::ScrollArea::vertical().max_height(110.).show(ui,|ui|{for id in v{ui.label(e.project.scene.slot(id).map(|s|s.name.as_str()).unwrap_or(id));}});}
+ }
+ if button(ui,tr("Delete key"),false).clicked(){e.delete()}
+}
 fn properties(e:&mut Editor,ui:&mut Ui,ctx:&Context){
- if e.mode==Mode::Animate{if let Some(k)=e.key{key(e,ui,k);return}}
+ if e.mix_open{
+  let compact=ui.clip_rect().height()<150.;if compact{ui.spacing_mut().item_spacing.y=2.;}
+  if !compact{title(ui,tr("Mixed pose"));}
+  if let Some(id)=e.selected_bone(){if let Some(b)=e.project.scene.bone(&id){
+   if compact{ui.add(egui::Label::new(egui::RichText::new(&b.name).font(bold(12.))).truncate()).on_hover_text(tr("Edit source clips to change keys."));}
+   else{ui.horizontal(|ui|{glyph(ui,icons::BONE,tr("Bone"));ui.add(egui::Label::new(&b.name).truncate());});}
+  }if let Some(t)=e.bone_transform(&id){
+   if compact{egui::Grid::new("mixed-pose-values").num_columns(2).spacing([6.,2.]).show(ui,|ui|{for (name,value) in [(tr("Position"),format!("{:.2}, {:.2}",t.x,t.y)),(tr("Rotation"),format!("{:.2}°",t.rotation.to_degrees())),(tr("Scale"),format!("{:.2}, {:.2}",t.scale_x,t.scale_y))]{ui.label(egui::RichText::new(name).font(font(11.)).color(theme().dim));ui.label(egui::RichText::new(value).font(font(11.)));ui.end_row();}});}
+   else{for (ico,name,value) in [(icons::MOVE,tr("Position"),format!("X {:.2}  Y {:.2}",t.x,t.y)),(icons::ROTATE,tr("Rotation"),format!("{:.2}°",t.rotation.to_degrees())),(icons::SCALE,tr("Scale"),format!("X {:.2}  Y {:.2}",t.scale_x,t.scale_y))]{ui.horizontal(|ui|{glyph(ui,ico,name);ui.add(egui::Label::new(value).truncate());});}}
+  }}
+  if !compact{note(ui,tr("Edit source clips to change keys."));}return
+ }
+ if e.tool==Tool::Mesh&&e.mode==Mode::Setup{if let Some(id)=e.selected_attachment(){mesh_workspace(e,ui,ctx,id);}else{title(ui,tr("Edit mesh"));note(ui,tr("Select an attachment to edit its mesh"));if button(ui,tr("Assets"),false).clicked(){e.tree=Tree::Assets;}}return}
+ if e.mode==Mode::Animate{if e.selected_keys.len()>1{title(ui,&format!("{} · {}",tr("Keyframes"),e.selected_keys.len()));note(ui,tr("Drag selected keys together."));if button(ui,tr("Delete keys"),false).clicked(){e.delete()}return}if let Some(k)=e.advanced_key{advanced_key(e,ui,k);return}if let Some(k)=e.key{key(e,ui,k);return}}
  match e.selection.clone(){Selection::Bone(id)=>bone(e,ui,id),Selection::Slot(id)=>slot(e,ui,ctx,id),Selection::Attachment(id)=>attachment(e,ui,id),Selection::Skin(id)=>skin(e,ui,id),Selection::Ik(id)=>ik(e,ui,id),Selection::Event(i)=>event(e,ui,i),Selection::None=>{title(ui,tr("No selection"));note(ui,tr("Select a bone, slot or attachment."));if button(ui,tr("Import image"),false).clicked(){e.import_image(ctx,false)}}}
 }
 fn hierarchy(e:&mut Editor,ui:&mut Ui,ctx:&Context){
  ui.horizontal(|ui|{
-  for (tree,ico,name)in [(Tree::Bones,icons::BONE,tr("Bones")),(Tree::Slots,icons::SLOT,tr("Slots")),(Tree::Skins,icons::LAYERS,tr("Skins")),(Tree::Ik,icons::IK,"IK"),(Tree::Assets,icons::IMAGE,tr("Assets"))]{
-   if icon(ui,ico,e.tree==tree,29.,name,"").clicked(){e.tree=tree;}
+  let size=if ui.available_width()<220.{ui.spacing_mut().item_spacing.x=2.;((ui.available_width()-10.)/6.).clamp(23.,29.)}else{29.};
+  for (tree,ico,name)in [(Tree::Bones,icons::BONE,tr("Bones")),(Tree::Slots,icons::SLOT,tr("Slots")),(Tree::Skins,icons::LAYERS,tr("Skins")),(Tree::Ik,icons::IK,tr("Constraints")),(Tree::Assets,icons::IMAGE,tr("Assets"))]{
+   if icon(ui,ico,e.tree==tree,size,name,"").clicked(){e.tree=tree;if tree==Tree::Ik{e.constraint_reveal=true;}}
   }
   ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-   if icon(ui,icons::PLUS,false,26.,tr("Add"),"").clicked(){match e.tree{
-    Tree::Bones=>{e.set_mode(Mode::Setup);e.tool=Tool::Bone;e.say(tr("Draw a bone on the canvas"),false);},
+   let add=ui.add_enabled_ui(!e.mix_open,|ui|icon(ui,icons::PLUS,false,size.min(26.),tr("Add"),"")).inner;
+   if e.tree==Tree::Skins{popup(&add,190.,|ui|{
+    if menu_row(ui,tr("New skin"),"",Some(icons::LAYERS)).clicked(){ui.close();let mut id=None;let n=format!("{} {}",tr("Skin"),e.project.scene.skins.len()+1);if e.edit(true,|p|{id=Some(p.add_skin(&n));Ok(())}){let id=id.unwrap();e.set_skin(Some(id.clone()));e.set_selection(Selection::Skin(id));}}
+    if menu_row(ui,tr("New skin set"),"",Some(icons::MERGE)).clicked(){ui.close();let mut id=None;let n=format!("{} {}",tr("Skin set"),e.project.scene.skin_sets.len()+1);if e.edit(true,|p|{let key=p.id("skin-set");p.scene.skin_sets.push(ply::mixing::SkinSet{id:key.clone(),name:n,skins:vec![]});id=Some(key);Ok(())}){let id=id.unwrap();e.set_skin(Some(id.clone()));e.set_selection(Selection::Skin(id));}}
+   });}
+   else if e.tree==Tree::Ik{popup(&add,210.,|ui|{
+    for (kind,name,ico) in [(0,tr("Two-bone IK"),icons::IK),(1,tr("Transform constraint"),icons::LINK),(2,tr("Path constraint"),icons::PATH),(3,tr("Clipping window"),icons::CLIP),(4,tr("Flexible IK"),icons::IK)]{if menu_row(ui,name,"",Some(ico)).clicked(){e.draft_upper=e.selected_bone();e.draft_lower=None;e.draft_target=None;e.dialog=Some(if kind==0{Dialog::Ik}else{Dialog::LiveConstraint(kind-1)});ui.close();}}
+   });}
+   else if add.clicked(){match e.tree{
+    Tree::Bones=>{e.set_mode(Mode::Setup);e.set_tool(Tool::Bone);e.say(tr("Draw a bone on the canvas"),false);},
     Tree::Slots=>e.import_image(ctx,false),
-    Tree::Skins=>{let mut id=None;let n=format!("Skin {}",e.project.scene.skins.len()+1);if e.edit(true,|p|{id=Some(p.add_skin(&n));Ok(())}){let id=id.unwrap();e.set_skin(Some(id.clone()));e.set_selection(Selection::Skin(id));}},
+    Tree::Skins=>{},
     Tree::Ik=>{e.draft_upper=e.selected_bone();e.draft_lower=None;e.draft_target=None;e.dialog=Some(Dialog::Ik);},
     Tree::Assets=>e.import_image(ctx,false),
    }}
@@ -181,7 +317,7 @@ fn hierarchy(e:&mut Editor,ui:&mut Ui,ctx:&Context){
   let n=e.project.scene.bones.len();let mut dep=vec![0usize;n];let mut hide=vec![false;n];let mut has_child=vec![false;n];
   for i in 0..n{if let Some(p)=e.rig.parent[i]{dep[i]=dep[p]+1;hide[i]=hide[p]||e.collapsed.contains(&e.project.scene.bones[p].id);has_child[p]=true;}}
   let visible:Vec<_>=(0..n).filter(|i|!hide[*i]).collect();
-  egui::ScrollArea::vertical().id_salt("ply-bone-tree").auto_shrink([false,false]).show_rows(ui,29.,visible.len(),|ui,range|{
+  egui::ScrollArea::vertical().id_salt("ply-bone-tree").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).auto_shrink([false,false]).show_rows(ui,29.,visible.len(),|ui,range|{
    ui.spacing_mut().item_spacing.y=0.;
    for j in range{let i=visible[j];let b=e.project.scene.bones[i].clone();let selected=matches!(&e.selection,Selection::Bone(id)if *id==b.id);
     ui.horizontal(|ui|{ui.spacing_mut().item_spacing.x=2.;ui.add_space((dep[i]*11).min(70)as f32);
@@ -192,22 +328,152 @@ fn hierarchy(e:&mut Editor,ui:&mut Ui,ctx:&Context){
   });
  }
  Tree::Slots=>{
-  let n=e.project.scene.slots.len();
-  egui::ScrollArea::vertical().id_salt("ply-slot-tree").auto_shrink([false,false]).show_rows(ui,31.,n,|ui,range|{
-   ui.spacing_mut().item_spacing.y=0.;for j in range{let s=e.project.scene.slots[n-1-j].clone();ui.horizontal(|ui|{if icon(ui,if s.visible{icons::EYE}else{icons::EYE_OFF},false,25.,tr("Toggle visibility"),"").clicked(){let id=s.id.clone();e.edit(false,|p|{p.scene.slots.iter_mut().find(|s|s.id==id).unwrap().visible=!s.visible;Ok(())});}
+  let order=e.pose.draw_order.clone();let n=order.len();
+  egui::ScrollArea::vertical().id_salt("ply-slot-tree").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).auto_shrink([false,false]).show_rows(ui,31.,n,|ui,range|{
+   ui.spacing_mut().item_spacing.y=0.;for j in range{let i=order[n-1-j];let s=e.project.scene.slots[i].clone();let visible=e.pose.slots[i].visible;ui.horizontal(|ui|{if ui.add_enabled_ui(!e.mix_open,|ui|icon(ui,if visible{icons::EYE}else{icons::EYE_OFF},false,25.,tr("Toggle visibility"),"")).inner.clicked(){e.change_slot(&s.id,AdvancedValue::Visibility(!visible));}
     let selected=matches!(&e.selection,Selection::Slot(id)if *id==s.id);if row(ui,&s.name,0.,selected,Some(icons::SLOT),31.).clicked(){e.set_selection(Selection::Slot(s.id.clone()));}});}
   });
  }
- _=>{egui::ScrollArea::vertical().id_salt("ply-other-tree").auto_shrink([false,false]).show(ui,|ui|match e.tree{
-  Tree::Skins=>{let skins=e.project.scene.skins.clone();for s in skins{let selected=e.skin.as_ref()==Some(&s.id);if row(ui,&s.name,0.,selected,Some(icons::LAYERS),30.).clicked(){e.set_skin(Some(s.id.clone()));e.set_selection(Selection::Skin(s.id));}}},
-  Tree::Ik=>{let constraints=e.project.scene.constraints.clone();for c in constraints{let selected=matches!(&e.selection,Selection::Ik(id)if *id==c.id);if row(ui,&c.name,0.,selected,Some(icons::IK),30.).clicked(){e.set_selection(Selection::Ik(c.id));}}},
+ _=>{egui::ScrollArea::vertical().id_salt("ply-other-tree").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).auto_shrink([false,false]).show(ui,|ui|match e.tree{
+  Tree::Skins=>{let skins=e.project.scene.skins.clone();for s in skins{let selected=e.skin.as_ref()==Some(&s.id);if row(ui,&s.name,0.,selected,Some(icons::LAYERS),30.).clicked(){e.set_skin(Some(s.id.clone()));e.set_selection(Selection::Skin(s.id));}}
+    if !e.project.scene.skin_sets.is_empty(){rule(ui);title(ui,tr("Skin sets"));let sets=e.project.scene.skin_sets.clone();for s in sets{let selected=e.skin.as_ref()==Some(&s.id);if row(ui,&s.name,0.,selected,Some(icons::MERGE),30.).clicked(){e.set_skin(Some(s.id.clone()));e.set_selection(Selection::Skin(s.id));}}}},
+  Tree::Ik=>{let items:Vec<_>=e.project.scene.constraints.iter().map(|c|(&c.id,&c.name,icons::IK)).chain(e.project.scene.live_ik.iter().map(|c|(&c.id,&c.name,icons::IK))).chain(e.project.scene.transform_constraints.iter().map(|c|(&c.id,&c.name,icons::LINK))).chain(e.project.scene.path_constraints.iter().map(|c|(&c.id,&c.name,icons::PATH))).chain(e.project.scene.clipping.iter().map(|c|(&c.id,&c.name,icons::CLIP))).map(|(i,n,ico)|(i.clone(),n.clone(),ico)).collect();for (id,name,ico) in items{let selected=matches!(&e.selection,Selection::Ik(i)if *i==id);let resp=row(ui,&name,0.,selected,Some(ico),30.);if selected&&e.constraint_reveal{resp.scroll_to_me(Some(egui::Align::Center));e.constraint_reveal=false;}if resp.clicked(){e.set_selection(Selection::Ik(id));e.constraint_point=0;e.constraint_follower=0;e.constraint_weight_bone=None;}}},
   Tree::Assets=>{if !e.project.links.is_empty(){title(ui,tr("Smock links"));let links=e.project.links.clone();for(i,l)in links.iter().enumerate(){ui.push_id(i,|ui|{let name=l.manifest.parent().and_then(|p|p.file_name()).and_then(|n|n.to_str()).unwrap_or("Smock");ui.horizontal(|ui|{glyph(ui,icons::LINK,tr("Smock links"));ui.add(egui::Label::new(name).truncate()).on_hover_text(l.manifest.display().to_string());});ui.horizontal(|ui|{if icon(ui,icons::SYNC,false,29.,tr("Refresh textures"),"").clicked(){e.refresh_link(ctx,i,false)}if icon(ui,icons::SCALE,false,29.,tr("Accept resized textures"),"").clicked(){e.dialog=Some(Dialog::RefreshResize(i))}if l.source_project.is_some()&&icon(ui,icons::BRUSH,false,29.,tr("Edit in Smock"),"").clicked(){e.open_smock(i)}});});}rule(ui);}
     let assets=e.project.scene.attachments.clone();for a in assets{let selected=matches!(&e.selection,Selection::Attachment(id)if *id==a.id);
       ui.horizontal(|ui|{if let Some((_,texture))=e.textures.get(&a.texture){let(r,_)=ui.allocate_exact_size(vec2(27.,27.),egui::Sense::hover());let dim=texture.resolution_vec2();let scale=(27./dim.x).min(27./dim.y);ui.painter().rect_filled(r,4.,theme().table);ui.painter().image(texture.id(),Rect::from_center_size(r.center(),dim*scale),Rect::from_min_max(pos2(0.,0.),pos2(1.,1.)),egui::Color32::WHITE);}
-       if row(ui,&a.name,0.,selected,None,30.).clicked(){e.set_selection(Selection::Attachment(a.id.clone()));}});
+       let resp=row(ui,&a.name,0.,selected,None,30.);if selected&&e.mesh_reveal_asset{resp.scroll_to_me(Some(egui::Align::Center));e.mesh_reveal_asset=false;}if resp.clicked(){e.set_selection(Selection::Attachment(a.id.clone()));}});
     }
   },
   _=>{}
  });}
  }
+}
+
+#[cfg(test)]mod tests {
+ use super::*;
+ #[test]fn numeric_weight_splits_implicit_slot_without_moving_art(){
+  let mut p=crate::ui::course::Exercise::Ribbon.project().unwrap();
+  let id=p.scene.attachments[0].id.clone();let slot=p.scene.slot(&p.scene.attachments[0].slot).unwrap().bone.clone();
+  let other=p.scene.bones.iter().find(|b|b.name=="Ribbon middle").unwrap().id.clone();
+  p.scene.attachments[0].mesh=Some(grid_mesh(p.scene.attachments[0].width,p.scene.attachments[0].height,6,3).unwrap());
+  let rig=p.scene.validate().unwrap();let pose=rig.evaluate(&p.scene,None,0.,false);let a=p.scene.attachment(&id).unwrap();let world=pose.slot_transform(&rig,p.scene.slot(&a.slot).unwrap(),a).unwrap();let before=mesh_pos(&a.mesh.as_ref().unwrap().vertices[8],world,&rig,&pose);
+  weights_for_vertex(&mut p,&id,8,&other,0.25).unwrap();let v=&p.scene.attachment(&id).unwrap().mesh.as_ref().unwrap().vertices[8];
+  assert_eq!(v.weights.len(),2);assert!((v.weights.iter().find(|w|w.bone==slot).unwrap().weight-0.75).abs()<1e-6);assert!((v.weights.iter().find(|w|w.bone==other).unwrap().weight-0.25).abs()<1e-6);assert!(mesh_pos(v,world,&rig,&pose).distance(before)<1e-4);
+  weights_for_vertex(&mut p,&id,8,&other,0.).unwrap();let v=&p.scene.attachment(&id).unwrap().mesh.as_ref().unwrap().vertices[8];assert_eq!(v.weights.len(),1);assert_eq!(v.weights[0].bone,slot);assert!(mesh_pos(v,world,&rig,&pose).distance(before)<1e-4);p.validate().unwrap();
+ }
+}
+
+fn live_constraint_edit(e:&mut Editor,ui:&Ui,clip:bool,op:impl FnOnce(&mut Project)->Result<()>){
+ if ui.ctx().dragged_id().is_some()&&ui.input(|i|i.pointer.primary_down()){
+  e.begin_gesture();
+  let old_clip=clip.then(||e.project.scene.clipping.clone());
+  if let Err(err)=op(&mut e.project){e.cancel_gesture(err);return}
+  if let Some(old)=old_clip{if e.project.scene.clipping.iter().any(|c|ply::mesh_edit::triangulate_outline(&c.polygon.iter().map(|&q|GVec::from_array(q)).collect::<Vec<_>>()).is_err()){e.project.scene.clipping=old;return}e.draw.rebuild_clips(&e.project.scene,&e.rig);}
+  e.pose_dirty=true;
+ }else{e.edit(true,op);}
+}
+fn live_constraint(e:&mut Editor,ui:&mut Ui,id:&str)->bool{
+ let bones:Vec<_>=e.project.scene.bones.iter().map(|b|(b.id.clone(),b.name.clone())).collect();
+ let slot_choices:Vec<_>=e.project.scene.slots.iter().map(|s|(s.id.clone(),s.name.clone())).collect();
+ if let Some(mut c)=e.project.scene.live_ik.iter().find(|c|c.id==id).cloned(){
+  title(ui,tr("Flexible IK"));
+  ui.add_enabled_ui(e.mode==Mode::Setup,|ui|{
+   let mut changed=text_field(ui,tr("Name"),&mut c.name).changed();
+   note(ui,tr("Upper"));changed|=combo(ui,"live-ik-upper",&mut c.upper,&bones,ui.available_width());
+   let mut lower=vec![(None,tr("Single-bone IK").to_owned())];lower.extend(e.project.scene.bones.iter().filter(|b|b.parent.as_deref()==Some(&c.upper)).map(|b|(Some(b.id.clone()),b.name.clone())));
+   note(ui,tr("Lower (optional)"));changed|=combo(ui,"live-ik-lower",&mut c.lower,&lower,ui.available_width());
+   note(ui,tr("Target"));changed|=combo(ui,"live-ik-target",&mut c.target,&bones,ui.available_width());
+   changed|=number(ui,tr("Mix"),&mut c.mix,0.,1.,0.01).changed();
+   if c.lower.is_some(){if let Some(right)=segment(ui,tr("Bend −"),tr("Bend +"),c.bend>0){c.bend=if right{1}else{-1};changed=true}}
+   changed|=ui.checkbox(&mut c.stretch,tr("Stretch to target")).changed();
+   if c.stretch{changed|=number(ui,tr("Max stretch"),&mut c.max_stretch,1.,4.,0.01).changed();}
+   if changed{live_constraint_edit(e,ui,false,|p|{*p.scene.live_ik.iter_mut().find(|c|c.id==id).ok_or("Missing constraint")?=c;Ok(())});}
+   if button(ui,tr("Delete constraint"),false).clicked(){e.delete()}
+  });return true
+ }
+ if let Some(mut c)=e.project.scene.transform_constraints.iter().find(|c|c.id==id).cloned(){
+  title(ui,tr("Transform constraint"));
+  ui.add_enabled_ui(e.mode==Mode::Setup,|ui|{
+   let mut changed=text_field(ui,tr("Name"),&mut c.name).changed();
+   note(ui,tr("Driven bone"));changed|=combo(ui,"transform-driven",&mut c.bone,&bones,ui.available_width());
+   note(ui,tr("Target"));changed|=combo(ui,"transform-target",&mut c.target,&bones,ui.available_width());
+   for (label,field) in [(tr("Translation mix"),&mut c.translate_mix),(tr("Rotation mix"),&mut c.rotate_mix),(tr("Scale mix"),&mut c.scale_mix)]{changed|=number(ui,label,field,0.,1.,0.01).changed();}
+   note(ui,tr("Offset"));for (property,value,r) in compact_transform(ui,c.offset){if r.changed(){c.offset.set(property,value);changed=true}}
+   if changed{live_constraint_edit(e,ui,false,|p|{*p.scene.transform_constraints.iter_mut().find(|c|c.id==id).ok_or("Missing constraint")?=c;Ok(())});}
+   if button(ui,tr("Delete constraint"),false).clicked(){e.delete()}
+  });return true
+ }
+ if let Some(mut c)=e.project.scene.path_constraints.iter().find(|c|c.id==id).cloned(){
+  title(ui,tr("Path constraint"));note(ui,tr("Drag the path points on the canvas in Setup."));
+  ui.add_enabled_ui(e.mode==Mode::Setup,|ui|{
+   let mut changed=text_field(ui,tr("Name"),&mut c.name).changed();
+   let follower_ids:Vec<_>=c.followers.iter().filter_map(|f|e.rig.by_id.get(&f.bone).copied()).collect();
+   let anchor_choices:Vec<_>=bones.iter().filter(|(id,_)|e.rig.by_id.get(id).is_some_and(|&i|!follower_ids.iter().any(|&f|f==i||e.rig.is_descendant(i,f)))).cloned().collect();
+   let mut closed=c.closed;if ui.checkbox(&mut closed,tr("Closed path")).changed(){c.closed=closed;if closed{let first=c.points[0].clone();*c.points.last_mut().unwrap()=first;}changed=true}
+   let mut choices=vec![(None,tr("No driver").to_owned())];choices.extend(bones.iter().map(|(id,name)|(Some(id.clone()),name.clone())));
+   note(ui,tr("Position driver (optional)"));changed|=combo(ui,"path-driver",&mut c.driver,&choices,ui.available_width());
+   changed|=number(ui,tr("Path position"),&mut c.position,-1000.,1000.,0.005).changed();
+   changed|=number(ui,tr("Translation mix"),&mut c.translate_mix,0.,1.,0.01).changed();changed|=number(ui,tr("Rotation mix"),&mut c.rotate_mix,0.,1.,0.01).changed();
+   rule(ui);title(ui,tr("Control points"));let max=c.points.len()-1-usize::from(c.closed);
+   e.constraint_point=e.constraint_point.min(max);let points:Vec<_>=(0..=max).map(|i|(i,format!("{} {}",if i%3==0{tr("Anchor")}else{tr("Handle")},i+1))).collect();
+   if combo(ui,"control-point",&mut e.constraint_point,&points,ui.available_width()){e.constraint_weight_bone=None;}let point=&mut c.points[e.constraint_point];
+   if point.weights.is_empty(){note(ui,tr("Path anchor"));changed|=combo(ui,"point-bone",&mut point.bone,&anchor_choices,ui.available_width());
+    changed|=number(ui,"X",&mut point.x,-100000.,100000.,0.5).changed();changed|=number(ui,"Y",&mut point.y,-100000.,100000.,0.5).changed();
+   }else{
+    // Weighted controls are positioned in setup world coordinates; edits
+    // translate every bone-local influence rather than only fallback x/y.
+    if let Some(world)=point.world(&e.rig,&e.pose){let mut x=world.x;let mut y=world.y;
+     let moved=number(ui,"X",&mut x,-100000.,100000.,0.5).changed()|number(ui,"Y",&mut y,-100000.,100000.,0.5).changed();
+     if moved{if let Ok(next)=point.moved(&e.rig,&e.pose,GVec::new(x,y)-world){*point=next;changed=true}}
+    }
+   }
+   rule(ui);title(ui,tr("Path influences"));
+   if point.weights.is_empty(){note(ui,&format!("{} · 100%",e.project.scene.bone(&point.bone).map(|b|b.name.as_str()).unwrap_or(&point.bone)));}
+   else{for w in &point.weights{ui.horizontal(|ui|{ui.add(egui::Label::new(e.project.scene.bone(&w.bone).map(|b|b.name.as_str()).unwrap_or(&w.bone)).truncate());ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{ui.label(format!("{:.0}%",w.weight*100.));});});}}
+   let mut opts=vec![(None,tr("Choose bone").to_string())];opts.extend(anchor_choices.iter().map(|(id,name)|(Some(id.clone()),name.clone())));
+   if combo(ui,"path-influence-bone",&mut e.constraint_weight_bone,&opts,ui.available_width()){
+    if let Some(b)=e.constraint_weight_bone.as_ref(){e.constraint_weight_value=point.weights.iter().find(|w|w.bone==*b).map_or(if point.weights.is_empty()&&point.bone==*b{1.}else{0.5},|w|w.weight);}
+   }
+   number(ui,tr("Weight"),&mut e.constraint_weight_value,0.,1.,0.01);
+   ui.add_enabled_ui(e.constraint_weight_bone.is_some(),|ui|{if button(ui,tr("Set normalized weight"),false).clicked(){if let Some(b)=&e.constraint_weight_bone{match point.with_weight(&e.rig,&e.pose,b,e.constraint_weight_value){Ok(next)=>{*point=next;changed=true},Err(err)=>e.say(err,true)}}}});
+   if c.closed{let point=c.points[0].clone();*c.points.last_mut().unwrap()=point;}
+   ui.vertical(|ui|{
+    if button(ui,tr("Add segment"),false).clicked()&&c.points.len()<ply::constraints::MAX_PATH_POINTS-3{let last=c.points.last().unwrap().clone();let end=if c.closed{c.points.pop().unwrap()}else{last.clone()};if c.closed{let previous=c.points.last().unwrap().clone();c.points.extend([ply::constraints::PathPoint::at(previous.bone.clone(),previous.x+25.,previous.y),ply::constraints::PathPoint::at(previous.bone.clone(),previous.x+50.,previous.y+25.),ply::constraints::PathPoint::at(previous.bone,previous.x+75.,previous.y+25.),end]);}else{for d in [30.,60.,90.]{c.points.push(ply::constraints::PathPoint::at(last.bone.clone(),last.x+d,last.y));}}changed=true;}
+    if c.points.len()>4&&button(ui,tr("Remove last segment"),false).clicked(){c.points.truncate(c.points.len()-3);if c.closed{let first=c.points[0].clone();*c.points.last_mut().unwrap()=first;}changed=true;}
+   });
+   rule(ui);title(ui,tr("Followers"));e.constraint_follower=e.constraint_follower.min(c.followers.len()-1);
+   let followers:Vec<_>=c.followers.iter().enumerate().map(|(i,f)|(i,bones.iter().find(|(id,_)|id==&f.bone).map(|(_,n)|n.clone()).unwrap_or_else(||f.bone.clone()))).collect();
+   combo(ui,"path-follower",&mut e.constraint_follower,&followers,ui.available_width());
+   let f=&mut c.followers[e.constraint_follower];note(ui,tr("Follower"));changed|=combo(ui,"path-follower-bone",&mut f.bone,&bones,ui.available_width());changed|=number(ui,tr("Path position"),&mut f.position,-1000.,1000.,0.005).changed();
+   let mut angle=f.rotation_offset.to_degrees();if number(ui,tr("Rotation offset (°)"),&mut angle,-36000.,36000.,0.5).changed(){f.rotation_offset=angle.to_radians();changed=true}
+   ui.vertical(|ui|{
+    if button(ui,tr("Add follower"),false).clicked(){
+     let compatible=|id:&str|{let i=e.rig.by_id[id];let depends=|other:&str|e.rig.by_id.get(other).is_some_and(|&j|i==j||e.rig.is_descendant(j,i));
+      !c.followers.iter().any(|f|depends(&f.bone)||e.rig.is_descendant(i,e.rig.by_id[&f.bone]))&&!c.points.iter().any(|p|depends(&p.bone)||p.weights.iter().any(|w|depends(&w.bone)))&&!c.driver.as_ref().is_some_and(|b|depends(b))};
+     if let Some((bone,_))=bones.iter().find(|(id,_)|compatible(id)){c.followers.push(ply::constraints::PathFollower{bone:bone.clone(),position:0.5,rotation_offset:0.});e.constraint_follower=c.followers.len()-1;changed=true}else{e.say(tr("No independent follower bone is available."),true)}
+    }
+    if c.followers.len()>1&&button(ui,tr("Remove"),false).clicked(){c.followers.remove(e.constraint_follower);e.constraint_follower=0;changed=true}
+   });
+   if changed{live_constraint_edit(e,ui,false,|p|{*p.scene.path_constraints.iter_mut().find(|c|c.id==id).ok_or("Missing constraint")?=c;Ok(())});}
+   if button(ui,tr("Delete constraint"),false).clicked(){e.delete()}
+  });return true
+ }
+ if let Some(mut c)=e.project.scene.clipping.iter().find(|c|c.id==id).cloned(){
+  title(ui,tr("Clipping window"));note(ui,tr("Drag polygon vertices in Setup. Only the selected slot range is masked."));
+  ui.add_enabled_ui(e.mode==Mode::Setup,|ui|{
+   let mut changed=text_field(ui,tr("Name"),&mut c.name).changed();
+   note(ui,tr("Mask bone"));changed|=combo(ui,"clip-bone",&mut c.bone,&bones,ui.available_width());
+   note(ui,tr("First slot"));changed|=combo(ui,"clip-start",&mut c.start_slot,&slot_choices,ui.available_width());note(ui,tr("Last slot"));changed|=combo(ui,"clip-end",&mut c.end_slot,&slot_choices,ui.available_width());
+   e.constraint_point=e.constraint_point.min(c.polygon.len()-1);
+   let points:Vec<_>=(0..c.polygon.len()).map(|i|(i,format!("{} {}",tr("Vertex"),i+1))).collect();combo(ui,"clip-point",&mut e.constraint_point,&points,ui.available_width());
+   let point=&mut c.polygon[e.constraint_point];changed|=number(ui,"X",&mut point[0],-100000.,100000.,0.5).changed();changed|=number(ui,"Y",&mut point[1],-100000.,100000.,0.5).changed();
+   ui.vertical(|ui|{
+    if c.polygon.len()<64&&button(ui,tr("Insert vertex"),false).clicked(){let i=e.constraint_point;let a=GVec::from_array(c.polygon[i]);let b=GVec::from_array(c.polygon[(i+1)%c.polygon.len()]);let delta=b-a;let n=GVec::new(-delta.y,delta.x).normalize_or_zero();c.polygon.insert(i+1,((a+b)*0.5+n*4.).to_array());e.constraint_point=i+1;changed=true;}
+    if c.polygon.len()>3&&button(ui,tr("Remove vertex"),false).clicked(){c.polygon.remove(e.constraint_point);e.constraint_point=0;changed=true;}
+   });
+   if changed{live_constraint_edit(e,ui,true,|p|{*p.scene.clipping.iter_mut().find(|c|c.id==id).ok_or("Missing clip window")?=c;Ok(())});}
+   if button(ui,tr("Delete constraint"),false).clicked(){e.delete()}
+  });return true
+ }
+ false
 }

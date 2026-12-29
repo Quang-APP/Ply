@@ -1,0 +1,15 @@
+[remap]
+
+importer="ply.runtime_v1"
+importer_version=2
+type="Resource"
+uid="uid://d1a3fvuy6gk8c"
+path="res://.godot/imported/rig.plyanim-9a5525770cc53481d2f4ed2c6f33b031.res"
+
+[deps]
+
+source_file="res://tests/fixtures/clipping_v3/rig.plyanim"
+dest_files=["res://.godot/imported/rig.plyanim-9a5525770cc53481d2f4ed2c6f33b031.res"]
+
+[params]
+

@@ -1,0 +1,15 @@
+[remap]
+
+importer="ply.runtime_v1"
+importer_version=2
+type="Resource"
+uid="uid://b0bd8eb8qkgcb"
+path="res://.godot/imported/rig.plyanim-684e255e7807cd0b84850f6a3ff7dec3.res"
+
+[deps]
+
+source_file="res://tests/fixtures/core_slots_v2/rig.plyanim"
+dest_files=["res://.godot/imported/rig.plyanim-684e255e7807cd0b84850f6a3ff7dec3.res"]
+
+[params]
+

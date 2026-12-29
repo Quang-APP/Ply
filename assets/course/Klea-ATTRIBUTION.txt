@@ -1,0 +1,1 @@
+"Klea" by Skadii, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://rigby2d.com/demos/#community-klea. Changes: conversion to Ply v2 with coordinate-system adjustment; original sparse FK curves preserved. Original artwork unchanged.

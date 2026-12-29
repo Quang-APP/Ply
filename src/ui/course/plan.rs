@@ -1,0 +1,41 @@
+//! Bilingual course source. Plain text, one stable lesson ID per row.
+use std::sync::OnceLock;
+use super::{super::i18n,practice::Exercise};
+#[derive(Clone,Copy,Debug)]pub struct Text(pub &'static str,pub &'static str);
+impl Text{pub fn s(self)->&'static str{if i18n::vi(){self.1}else{self.0}}}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]pub enum Demo{View,Layers,Bind,Flow,Pivot,Parent,Fk,Skin,Ik,Mesh,Weights,Key,Curve,Timeline,Loop,Strike,Event,Native}
+impl Demo{fn read(s:&str)->Option<Self>{Some(match s{"view"=>Self::View,"layers"=>Self::Layers,"bind"=>Self::Bind,"pivot"=>Self::Pivot,"parent"=>Self::Parent,"flow"=>Self::Flow,"fk"=>Self::Fk,"skin"=>Self::Skin,"ik"=>Self::Ik,"mesh"=>Self::Mesh,"weights"=>Self::Weights,"key"=>Self::Key,"curve"=>Self::Curve,"timeline"=>Self::Timeline,"loop"=>Self::Loop,"strike"=>Self::Strike,"event"=>Self::Event,"native"=>Self::Native,_=>return None})}}
+#[derive(Clone,Copy,Debug)]pub struct Lesson{pub id:&'static str,pub stage:usize,pub demo:Demo,pub name:Text,pub goal:Text,pub watch:Text,pub practice:Text,pub editor:Text,pub review:Text}
+pub const STAGES:[(Text,Text);9]=[
+ (Text("First steps","Bước đầu"),Text("See the workspace and prepare separate artwork.","Hiểu giao diện và chuẩn bị hình tách mảnh.")),
+ (Text("Build a skeleton","Tạo bộ xương"),Text("Mechanical arm: pivots, hierarchy, binding.","Tay máy: tâm xoay, phân cấp, gắn hình.")),
+ (Text("Control the rig","Điều khiển rig"),Text("Mechanical FK and humanoid IK, skins, walk.","FK tay máy, IK người, skin và đi bộ.")),
+ (Text("Deform soft artwork","Biến dạng hình mềm"),Text("A ribbon: vertices, weights and movement.","Dải vải: đỉnh, trọng số và chuyển động.")),
+ (Text("Animate with intention","Tạo chuyển động có chủ đích"),Text("Keys, easing and timing for any rig.","Key, easing và nhịp cho mọi rig.")),
+ (Text("Action and timing","Hành động và nhịp"),Text("Mechanical idle, single reach and gameplay cues.","Idle tay máy, lần vươn và tín hiệu gameplay.")),
+ (Text("Compose animation","Kết hợp hoạt ảnh"),Text("Texture reuse, frame swaps, layers, transitions, additive blends and skins.","Dùng lại ảnh, đổi khung, lớp, chuyển mượt, trộn cộng và skin.")),
+ (Text("Live constraints","Ràng buộc trực tiếp"),Text("Open and closed paths, clipping and transform links.","Đường mở và kín, vùng cắt và liên kết transform.")),
+ (Text("Into the game","Đưa vào game"),Text("Export, check and refine your work.","Xuất, kiểm tra và tinh chỉnh sản phẩm.")),
+];
+pub fn lessons()->&'static [Lesson]{static ALL:OnceLock<Vec<Lesson>>=OnceLock::new();ALL.get_or_init(||include_str!("lessons.txt").lines().filter(|s|!s.starts_with('#')&&!s.is_empty()).map(|s|{let v:Vec<_>=s.split('|').collect();assert_eq!(v.len(),15,"{s}");Lesson{id:v[0],stage:v[1].parse().expect("stage"),demo:Demo::read(v[2]).expect("demo"),name:Text(v[3],v[4]),goal:Text(v[5],v[6]),watch:Text(v[7],v[8]),practice:Text(v[9],v[10]),editor:Text(v[11],v[12]),review:Text(v[13],v[14])}}).collect())}
+impl Lesson{
+ pub fn exercises(self)->(Exercise,Option<Exercise>){
+    match self.id{
+        "pivot"=>(Exercise::Arm,Some(Exercise::ArmDone)),
+        "parent"=>(Exercise::ArmParent,Some(Exercise::ArmDone)),
+        "bind"=>(Exercise::ArmBind,Some(Exercise::ArmDone)),
+        "fk"|"keys"|"curve"|"timing"=>(Exercise::ArmDone,None),
+        "mesh"=>(Exercise::Ribbon,Some(Exercise::RibbonDone)),
+        "weights"|"deform"=>(Exercise::RibbonDone,None),
+        "idle"=>(Exercise::ArmIdle,Some(Exercise::ArmDone)),
+        "flight"|"event"=>(Exercise::ArmAction,None),
+        "reuse"|"closedpath"|"clip"|"transform"=>(Exercise::Lumen,None),
+        "path"=>(Exercise::Kelp,None),
+        "skin"|"swap"|"transition"|"layer"|"additive"|"skinset"=>(Exercise::CourierLab,None),
+        "export"=>(Exercise::Klea,None),
+        "finish"=>(Exercise::Klea,None),
+        _=>(Exercise::Courier,None),
+    }
+ }
+}
+#[cfg(test)]mod tests{use super::*;#[test]fn all_rows_valid_and_bilingual(){let all=lessons();assert_eq!(all.len(),31);let mut ids=std::collections::HashSet::new();let mut count=[0;9];for l in all{assert!(ids.insert(l.id));count[l.stage]+=1;for t in [l.name,l.goal,l.watch,l.practice,l.editor,l.review]{assert!(!t.0.is_empty()&&!t.1.is_empty());assert_ne!(t.0,t.1);}}assert!(count.into_iter().all(|n|n>=2));for id in ["reuse","swap","transition","layer","mesh","weights","skin","skinset","ik","additive","path","closedpath","clip","transform","walk","export","finish"]{assert!(ids.contains(id),"Missing lesson {id}");}}}

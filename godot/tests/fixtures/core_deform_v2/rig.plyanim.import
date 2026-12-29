@@ -1,0 +1,15 @@
+[remap]
+
+importer="ply.runtime_v1"
+importer_version=2
+type="Resource"
+uid="uid://ca74ob3tt4y03"
+path="res://.godot/imported/rig.plyanim-fe3c2fcf8bdcc0e225adcad236924248.res"
+
+[deps]
+
+source_file="res://tests/fixtures/core_deform_v2/rig.plyanim"
+dest_files=["res://.godot/imported/rig.plyanim-fe3c2fcf8bdcc0e225adcad236924248.res"]
+
+[params]
+

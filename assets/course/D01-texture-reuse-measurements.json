@@ -1,0 +1,105 @@
+{
+  "peasant": {
+    "canvas": [
+      1000,
+      1100
+    ],
+    "fps": 30,
+    "animations": [
+      {
+        "animation": "walk",
+        "frames": 30,
+        "native_png_bytes": 4319480
+      },
+      {
+        "animation": "run",
+        "frames": 30,
+        "native_png_bytes": 4254699
+      },
+      {
+        "animation": "idle",
+        "frames": 60,
+        "native_png_bytes": 7700311
+      }
+    ],
+    "total_frames": 120,
+    "unique_texture_count": 16,
+    "unique_texture_bytes": 163102,
+    "all_export_texture_bytes": 178908,
+    "minified_animation_bytes": 12222,
+    "minified_runtime_scene_bytes": 21121,
+    "actual_export_runtime_json_bytes": 40275,
+    "actual_runtime_raw_bytes": 219183,
+    "actual_runtime_zip_bytes": 181117,
+    "native_png_sequence_raw_bytes": 16274876,
+    "native_png_sequence_zip_bytes": 13841142,
+    "tight_deduplicated_unique_pngs": 91,
+    "tight_deduplicated_raw_bytes": 10678125,
+    "tight_deduplicated_zip_bytes": 10620635,
+    "raw_sequence_vs_runtime": 74.252,
+    "packed_sequence_vs_runtime": 76.421,
+    "tight_packed_vs_runtime": 58.64
+  },
+  "klea": {
+    "canvas": [
+      858,
+      2192
+    ],
+    "fps": 30,
+    "animations": [
+      {
+        "animation": "walk",
+        "frames": 24,
+        "native_png_bytes": 10177787
+      }
+    ],
+    "total_frames": 24,
+    "unique_texture_count": 28,
+    "unique_texture_bytes": 553766,
+    "all_export_texture_bytes": 553766,
+    "minified_animation_bytes": 35128,
+    "minified_runtime_scene_bytes": 49035,
+    "actual_export_runtime_json_bytes": 122867,
+    "actual_runtime_raw_bytes": 676633,
+    "actual_runtime_zip_bytes": 556349,
+    "native_png_sequence_raw_bytes": 10177916,
+    "native_png_sequence_zip_bytes": 9308799,
+    "tight_deduplicated_unique_pngs": 14,
+    "tight_deduplicated_raw_bytes": 5481874,
+    "tight_deduplicated_zip_bytes": 5431782,
+    "raw_sequence_vs_runtime": 15.042,
+    "packed_sequence_vs_runtime": 16.732,
+    "tight_packed_vs_runtime": 9.763
+  },
+  "elfina": {
+    "canvas": [
+      510,
+      1044
+    ],
+    "fps": 30,
+    "animations": [
+      {
+        "animation": "animation2",
+        "frames": 36,
+        "native_png_bytes": 7548247
+      }
+    ],
+    "total_frames": 36,
+    "unique_texture_count": 17,
+    "unique_texture_bytes": 234152,
+    "all_export_texture_bytes": 234152,
+    "minified_animation_bytes": 221044,
+    "minified_runtime_scene_bytes": 400135,
+    "actual_export_runtime_json_bytes": 725465,
+    "actual_runtime_raw_bytes": 959617,
+    "actual_runtime_zip_bytes": 301927,
+    "native_png_sequence_raw_bytes": 7548382,
+    "native_png_sequence_zip_bytes": 6846766,
+    "tight_deduplicated_unique_pngs": 36,
+    "tight_deduplicated_raw_bytes": 6672478,
+    "tight_deduplicated_zip_bytes": 6659376,
+    "raw_sequence_vs_runtime": 7.866,
+    "packed_sequence_vs_runtime": 22.677,
+    "tight_packed_vs_runtime": 22.056
+  }
+}

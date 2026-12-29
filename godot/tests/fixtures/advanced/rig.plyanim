@@ -1,0 +1,449 @@
+{
+  "schema": "ply.runtime",
+  "version": 2,
+  "canvas": {
+    "width": 240,
+    "height": 160
+  },
+  "bones": [
+    {
+      "id": "stage",
+      "name": "stage",
+      "parent": null,
+      "rest": {
+        "x": 0,
+        "y": 0,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "length": 20
+    },
+    {
+      "id": "root",
+      "name": "root",
+      "parent": null,
+      "rest": {
+        "x": 110,
+        "y": 30,
+        "rotation": 0.3,
+        "scale_x": 1.2,
+        "scale_y": 0.8
+      },
+      "length": 20
+    },
+    {
+      "id": "child",
+      "name": "child",
+      "parent": "root",
+      "rest": {
+        "x": 20,
+        "y": 5,
+        "rotation": -0.4,
+        "scale_x": 1.1,
+        "scale_y": 0.9
+      },
+      "length": 20
+    }
+  ],
+  "slots": [
+    {
+      "id": "back",
+      "name": "back",
+      "bone": "stage",
+      "attachment": "red",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "front",
+      "name": "front",
+      "bone": "stage",
+      "attachment": "blue",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "cloth",
+      "name": "cloth",
+      "bone": "child",
+      "attachment": "mesh",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "attachments": [
+    {
+      "id": "red",
+      "name": "red",
+      "slot": "back",
+      "texture": "textures/red.png",
+      "width": 64,
+      "height": 64,
+      "transform": {
+        "x": 16,
+        "y": 16,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "green",
+      "name": "green",
+      "slot": "back",
+      "texture": "textures/green.png",
+      "width": 64,
+      "height": 64,
+      "transform": {
+        "x": 16,
+        "y": 16,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "blue",
+      "name": "blue",
+      "slot": "front",
+      "texture": "textures/blue.png",
+      "width": 64,
+      "height": 64,
+      "transform": {
+        "x": 40,
+        "y": 40,
+        "rotation": 0,
+        "scale_x": 1,
+        "scale_y": 1
+      },
+      "mesh": null
+    },
+    {
+      "id": "mesh",
+      "name": "mesh",
+      "slot": "cloth",
+      "texture": "textures/yellow.png",
+      "width": 20,
+      "height": 20,
+      "transform": {
+        "x": 5,
+        "y": 3,
+        "rotation": 0.2,
+        "scale_x": 0.7,
+        "scale_y": 1.2
+      },
+      "mesh": {
+        "vertices": [
+          {
+            "x": 0,
+            "y": 0,
+            "u": 0,
+            "v": 0,
+            "weights": []
+          },
+          {
+            "x": 20,
+            "y": 0,
+            "u": 1,
+            "v": 0,
+            "weights": [
+              {
+                "bone": "root",
+                "weight": 0.4,
+                "x": 40.99366694190016,
+                "y": 1.773193707226298
+              },
+              {
+                "bone": "child",
+                "weight": 0.6,
+                "x": 18.720932089777378,
+                "y": 5.781370631130855
+              }
+            ]
+          },
+          {
+            "x": 0,
+            "y": 20,
+            "u": 0,
+            "v": 1,
+            "weights": [
+              {
+                "bone": "child",
+                "weight": 1,
+                "x": 0.23193606091852814,
+                "y": 26.521597868189787
+              }
+            ]
+          }
+        ],
+        "triangles": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  ],
+  "skins": [
+    {
+      "id": "alternate",
+      "name": "Alternate",
+      "slots": {
+        "back": "green"
+      }
+    }
+  ],
+  "default_skin": "alternate",
+  "animations": [
+    {
+      "id": "advanced",
+      "name": "Advanced",
+      "duration": 1,
+      "loop": true,
+      "tracks": [
+        {
+          "bone": "root",
+          "property": "rotation",
+          "keys": [
+            {
+              "time": 0,
+              "value": 0.3,
+              "interpolation": "linear"
+            },
+            {
+              "time": 1,
+              "value": 1,
+              "interpolation": "linear"
+            }
+          ]
+        },
+        {
+          "bone": "child",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0,
+              "value": 20,
+              "interpolation": "linear"
+            },
+            {
+              "time": 1,
+              "value": 30,
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ],
+      "visibility_tracks": [
+        {
+          "slot": "front",
+          "keys": [
+            {
+              "time": 0.1,
+              "value": true
+            },
+            {
+              "time": 0.4,
+              "value": false
+            },
+            {
+              "time": 0.6,
+              "value": true
+            }
+          ]
+        }
+      ],
+      "color_tracks": [
+        {
+          "slot": "back",
+          "keys": [
+            {
+              "time": 0,
+              "value": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "interpolation": "bezier",
+              "curve": [
+                0.25,
+                0.1,
+                0.25,
+                1
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": [
+                0.5,
+                0.5,
+                1,
+                1
+              ],
+              "interpolation": "linear"
+            },
+            {
+              "time": 1,
+              "value": [
+                1,
+                1,
+                1,
+                1
+              ],
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ],
+      "attachment_tracks": [
+        {
+          "slot": "back",
+          "keys": [
+            {
+              "time": 0.1,
+              "value": "red"
+            },
+            {
+              "time": 0.4,
+              "value": "green"
+            },
+            {
+              "time": 0.9,
+              "value": null
+            }
+          ]
+        }
+      ],
+      "draw_order_keys": [
+        {
+          "time": 0.2,
+          "value": [
+            "back",
+            "front",
+            "cloth"
+          ]
+        },
+        {
+          "time": 0.6,
+          "value": [
+            "front",
+            "back",
+            "cloth"
+          ]
+        }
+      ],
+      "deform_tracks": [
+        {
+          "attachment": "mesh",
+          "keys": [
+            {
+              "time": 0,
+              "value": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0
+                ]
+              ],
+              "interpolation": "bezier",
+              "curve": [
+                0.25,
+                0.1,
+                0.25,
+                1
+              ]
+            },
+            {
+              "time": 0.5,
+              "value": [
+                [
+                  4,
+                  -3
+                ],
+                [
+                  5,
+                  7
+                ],
+                [
+                  -2,
+                  3
+                ]
+              ],
+              "interpolation": "step"
+            },
+            {
+              "time": 1,
+              "value": [
+                [
+                  8,
+                  0
+                ],
+                [
+                  10,
+                  2
+                ],
+                [
+                  -4,
+                  6
+                ]
+              ],
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "time": 0,
+          "name": "begin",
+          "value": ""
+        },
+        {
+          "time": 0.5,
+          "name": "half",
+          "value": "mark"
+        },
+        {
+          "time": 1,
+          "name": "end",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "id": "rest",
+      "name": "Rest",
+      "duration": 1,
+      "loop": false,
+      "tracks": [],
+      "events": []
+    }
+  ],
+  "constraints": []
+}

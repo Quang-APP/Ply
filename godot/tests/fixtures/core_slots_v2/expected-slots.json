@@ -1,0 +1,684 @@
+[
+  {
+    "draw": [
+      {
+        "attachment": "attachment:3",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:2",
+      "slot:4"
+    ],
+    "slots": [
+      {
+        "attachment_override": "attachment:3",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 0.0
+  },
+  {
+    "draw": [
+      {
+        "attachment": "attachment:3",
+        "color": [
+          0.9315578937530518,
+          0.9315578937530518,
+          0.9315578937530518,
+          0.9315578937530518
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:2",
+      "slot:4"
+    ],
+    "slots": [
+      {
+        "attachment_override": "attachment:3",
+        "color": [
+          0.9315578937530518,
+          0.9315578937530518,
+          0.9315578937530518,
+          0.9315578937530518
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 0.25
+  },
+  {
+    "draw": [
+      {
+        "attachment": "attachment:3",
+        "color": [
+          0.7957422733306885,
+          0.7957422733306885,
+          0.7957422733306885,
+          0.7957422733306885
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:2",
+      "slot:4"
+    ],
+    "slots": [
+      {
+        "attachment_override": "attachment:3",
+        "color": [
+          0.7957422733306885,
+          0.7957422733306885,
+          0.7957422733306885,
+          0.7957422733306885
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 0.5
+  },
+  {
+    "draw": [
+      {
+        "attachment": "attachment:3",
+        "color": [
+          0.5990437865257263,
+          0.5990437865257263,
+          0.5990437865257263,
+          0.5990437865257263
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:2",
+      "slot:4"
+    ],
+    "slots": [
+      {
+        "attachment_override": "attachment:3",
+        "color": [
+          0.5990437865257263,
+          0.5990437865257263,
+          0.5990437865257263,
+          0.5990437865257263
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 0.9990000128746033
+  },
+  {
+    "draw": [
+      {
+        "attachment": "attachment:6",
+        "color": [
+          0.598795473575592,
+          0.598795473575592,
+          0.598795473575592,
+          0.598795473575592
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:2",
+      "slot:4"
+    ],
+    "slots": [
+      {
+        "attachment_override": "attachment:6",
+        "color": [
+          0.598795473575592,
+          0.598795473575592,
+          0.598795473575592,
+          0.598795473575592
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 1.0
+  },
+  {
+    "draw": [
+      {
+        "attachment": "attachment:6",
+        "color": [
+          0.5493130087852478,
+          0.5493130087852478,
+          0.5493130087852478,
+          0.5493130087852478
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:2",
+      "slot:4"
+    ],
+    "slots": [
+      {
+        "attachment_override": "attachment:6",
+        "color": [
+          0.5493130087852478,
+          0.5493130087852478,
+          0.5493130087852478,
+          0.5493130087852478
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 1.25
+  },
+  {
+    "draw": [
+      {
+        "attachment": "attachment:6",
+        "color": [
+          0.519855797290802,
+          0.519855797290802,
+          0.519855797290802,
+          0.519855797290802
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:2",
+      "slot:4"
+    ],
+    "slots": [
+      {
+        "attachment_override": "attachment:6",
+        "color": [
+          0.519855797290802,
+          0.519855797290802,
+          0.519855797290802,
+          0.519855797290802
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 1.4989999532699585
+  },
+  {
+    "draw": [
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      },
+      {
+        "attachment": "attachment:6",
+        "color": [
+          0.5197687149047852,
+          0.5197687149047852,
+          0.5197687149047852,
+          0.5197687149047852
+        ],
+        "slot": "slot:2",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:4",
+      "slot:2"
+    ],
+    "slots": [
+      {
+        "attachment_override": "attachment:6",
+        "color": [
+          0.5197687149047852,
+          0.5197687149047852,
+          0.5197687149047852,
+          0.5197687149047852
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 1.5
+  },
+  {
+    "draw": [
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      },
+      {
+        "attachment": "attachment:6",
+        "color": [
+          0.5045152902603149,
+          0.5045152902603149,
+          0.5045152902603149,
+          0.5045152902603149
+        ],
+        "slot": "slot:2",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:4",
+      "slot:2"
+    ],
+    "slots": [
+      {
+        "attachment_override": "attachment:6",
+        "color": [
+          0.5045152902603149,
+          0.5045152902603149,
+          0.5045152902603149,
+          0.5045152902603149
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 1.75
+  },
+  {
+    "draw": [
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      },
+      {
+        "attachment": "attachment:6",
+        "color": [
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        "slot": "slot:2",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:4",
+      "slot:2"
+    ],
+    "slots": [
+      {
+        "attachment_override": "attachment:6",
+        "color": [
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 2.0
+  },
+  {
+    "draw": [
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:4",
+      "slot:2"
+    ],
+    "slots": [
+      {
+        "attachment_override": null,
+        "color": [
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        "slot": "slot:2",
+        "visible": true
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 2.25
+  },
+  {
+    "draw": [
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:4",
+      "slot:2"
+    ],
+    "slots": [
+      {
+        "attachment_override": null,
+        "color": [
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        "slot": "slot:2",
+        "visible": false
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 2.5
+  },
+  {
+    "draw": [
+      {
+        "attachment": "attachment:5",
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "order": [
+      "slot:4",
+      "slot:2"
+    ],
+    "slots": [
+      {
+        "attachment_override": null,
+        "color": [
+          0.5,
+          0.5,
+          0.5,
+          0.5
+        ],
+        "slot": "slot:2",
+        "visible": false
+      },
+      {
+        "attachment_override": null,
+        "color": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "slot": "slot:4",
+        "visible": true
+      }
+    ],
+    "time": 3.0
+  }
+]

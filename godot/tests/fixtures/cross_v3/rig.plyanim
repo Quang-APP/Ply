@@ -1,0 +1,328 @@
+{
+  "schema": "ply.runtime",
+  "version": 3,
+  "canvas": {
+    "width": 64,
+    "height": 64
+  },
+  "bones": [
+    {
+      "id": "root",
+      "name": "root",
+      "parent": null,
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 10.0
+    },
+    {
+      "id": "driver",
+      "name": "driver",
+      "parent": "root",
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 10.0
+    },
+    {
+      "id": "carrier",
+      "name": "carrier",
+      "parent": "root",
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 10.0
+    },
+    {
+      "id": "mask",
+      "name": "mask",
+      "parent": "root",
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 10.0
+    }
+  ],
+  "slots": [
+    {
+      "id": "slot:2",
+      "name": "Carrier",
+      "bone": "carrier",
+      "attachment": "attachment:3",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "slot:5",
+      "name": "Other",
+      "bone": "root",
+      "attachment": "attachment:6",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "attachments": [
+    {
+      "id": "attachment:3",
+      "name": "Carrier",
+      "slot": "slot:2",
+      "texture": "textures/attachment-3.png",
+      "width": 12,
+      "height": 12,
+      "transform": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "attachment:4",
+      "name": "Green",
+      "slot": "slot:2",
+      "texture": "textures/attachment-4.png",
+      "width": 12,
+      "height": 12,
+      "transform": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    },
+    {
+      "id": "attachment:6",
+      "name": "Other",
+      "slot": "slot:5",
+      "texture": "textures/attachment-6.png",
+      "width": 4,
+      "height": 4,
+      "transform": {
+        "x": 55.0,
+        "y": 55.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    }
+  ],
+  "skins": [
+    {
+      "id": "skin:7",
+      "name": "Green",
+      "slots": {
+        "slot:2": "attachment:4"
+      }
+    }
+  ],
+  "default_skin": "skin:7",
+  "animations": [
+    {
+      "id": "animation:8",
+      "name": "Base",
+      "duration": 1.0,
+      "loop": true,
+      "tracks": [
+        {
+          "bone": "driver",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 0.25,
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ],
+      "events": [],
+      "draw_order_keys": [
+        {
+          "time": 0.0,
+          "value": [
+            "slot:2",
+            "slot:5"
+          ]
+        },
+        {
+          "time": 0.75,
+          "value": [
+            "slot:5",
+            "slot:2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "animation:9",
+      "name": "Add",
+      "duration": 1.0,
+      "loop": true,
+      "tracks": [
+        {
+          "bone": "driver",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 0.5,
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ],
+      "events": []
+    }
+  ],
+  "constraints": [],
+  "path_constraints": [
+    {
+      "id": "path",
+      "name": "Travel",
+      "closed": false,
+      "points": [
+        {
+          "bone": "root",
+          "x": 10.0,
+          "y": 20.0
+        },
+        {
+          "bone": "root",
+          "x": 20.0,
+          "y": 20.0
+        },
+        {
+          "bone": "root",
+          "x": 40.0,
+          "y": 20.0
+        },
+        {
+          "bone": "root",
+          "x": 50.0,
+          "y": 20.0
+        }
+      ],
+      "followers": [
+        {
+          "bone": "carrier",
+          "position": 0.0,
+          "rotation_offset": 0.0
+        }
+      ],
+      "driver": "driver",
+      "position": 0.0,
+      "translate_mix": 1.0,
+      "rotate_mix": 1.0
+    }
+  ],
+  "clipping": [
+    {
+      "id": "mask",
+      "name": "Window",
+      "bone": "mask",
+      "polygon": [
+        [
+          32.0,
+          20.0
+        ],
+        [
+          40.0,
+          20.0
+        ],
+        [
+          40.0,
+          32.0
+        ],
+        [
+          32.0,
+          32.0
+        ]
+      ],
+      "start_slot": "slot:2",
+      "end_slot": "slot:5"
+    }
+  ],
+  "mixes": [
+    {
+      "id": "mix",
+      "name": "Mix",
+      "duration": 1.0,
+      "loop": false,
+      "layers": [
+        {
+          "source": {
+            "type": "clip",
+            "animation": "animation:8"
+          },
+          "mode": "override",
+          "weight": 1.0,
+          "mask": null,
+          "start": 0.0,
+          "end": null,
+          "fade_in": 0.0,
+          "fade_out": 0.0,
+          "rate": 1.0,
+          "phase": 0.0
+        },
+        {
+          "source": {
+            "type": "clip",
+            "animation": "animation:9"
+          },
+          "mode": "additive",
+          "weight": 0.5,
+          "mask": [
+            "driver"
+          ],
+          "start": 0.0,
+          "end": null,
+          "fade_in": 0.0,
+          "fade_out": 0.0,
+          "rate": 1.0,
+          "phase": 0.0
+        }
+      ]
+    }
+  ],
+  "skin_sets": [
+    {
+      "id": "set",
+      "name": "Set",
+      "skins": [
+        "skin:7"
+      ]
+    }
+  ],
+  "default_skin_set": "set"
+}

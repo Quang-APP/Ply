@@ -1,7 +1,7 @@
 # Ply
 
 Ply is a native Rust 2D skeletal animation editor for game art, made to share
-Smock's canvas-first interaction language and work with Godot. Version 0.1.0
+Smock's canvas-first interaction language and work with Godot. Version 0.1.1
 is a **preview** of an original editor and runtime, not a clone of Spine and
 not a claim of complete Spine Professional feature parity.
 
@@ -10,6 +10,9 @@ not a claim of complete Spine Professional feature parity.
 Linux and Windows native binaries. On Linux install using the release package
 and `./install.sh`; open Ply from the applications menu or terminal.
 `ply --version` and `ply --help` work without opening a window.
+English is the default on a clean install. The language button saves your
+English/Vietnamese preference locally across app updates; `--en` and `--vi`
+are optional overrides for a single launch.
 
 ```sh
 ply
@@ -24,6 +27,7 @@ events. Open sample from File menu at any time. The project format embeds
 images, and runtime export bundles the relative PNGs; linked Smock sources
 are optional and retained only as explicit local refresh references.
 
+
 ## First animation
 
 1. In Smock export **Rig assets for Ply**, or open a v1 manifest directly.
@@ -35,9 +39,19 @@ are optional and retained only as explicit local refresh references.
 3. Select a bone and use **Move (G)** or **Rotate (R)**, or set numeric rest
    transforms in Properties. Slots can be reordered, hidden, tinted,
    assigned alternate artwork and overridden by skins.
-4. For a bendable part select its attachment, **Create grid mesh**, then
-   bind to a bone, automatically bind the nearest two bones, or choose a
-   vertex and set normalized weights. The rest geometry does not jump when
+4. For a bendable part select the artwork or attachment and choose **Edit
+   mesh (M)**. This focuses the attachment on the same canvas and collapses
+   the inactive timeline. **Auto-fit mesh** encloses nontransparent texture
+   pixels with a conservative refined contour and interior control points;
+   **Outline (O)** draws a simple concave or convex boundary, Enter finishes,
+   and **Create grid mesh** makes a regular grid. Use 1/2/3 to move/insert/
+   remove vertices (insertion is inside a triangle). New vertices interpolate
+   existing UVs, normalized weights and deform offsets; removing a vertex
+   remaps all deform keys. Replacing a whole mesh with existing weights or
+   deform keys requires confirmation, and Undo restores them.
+   Select **Weights (W)** to inspect, paint or erase bone influence with
+   normalized weights, a 0–100% heatmap, configurable radius/strength, nearest
+   two-bone or slot binding, and exact selected-vertex values. The rest geometry does not jump when
    weights change. IK requires a tip-to-root two-bone chain and a separate
    target bone, created as a child of root or another independent branch.
    Add IK from the hierarchy's IK tab; adjust mix and bend in Properties.
@@ -45,11 +59,21 @@ are optional and retained only as explicit local refresh references.
    rotate a bone. In Animate these edits insert transform keys at the playhead.
    **K** keys the selected bone's whole pose. Drag key diamonds to change time,
    select their interpolation in Properties, and use **Curve graph** to edit its
-   Bezier handles. Add events at the playhead. **Space** plays/pauses; clips can
+   Bezier handles. Shift-click multiple keys across tracks, then drag the
+   selection as one group or delete it together; undo restores the group.
+   Select a slot in Animate and toggle visibility, change tint, switch
+   attachment or move draw order to key those properties. The first edit
+   after time zero automatically records the starting value; K records the
+   selected slot state. Add events at the playhead. **Space** plays/pauses; clips can
    loop and onion skin shows neighboring frames while paused.
-6. Save a portable .ply project. File > **Export runtime** exports a new
+6. In Animate select a meshed attachment and use **Mesh vertices (M)**.
+   Drag a vertex to key its attachment-local deform offset, including
+   weighted meshes. K records the current mesh pose; Reset deform keys zero
+   offsets without modifying the bind mesh. Select deform or tint keys in
+   the dope sheet to edit their interpolation and easing in Properties.
+7. Save a portable .ply project. File > **Export runtime** exports a new
    directory containing `rig.plyanim` and `textures/`. Add the included
-   `godot/addons/ply_runtime` addon to a Godot project and use its importer/player.
+   `godot/addons/ply` addon to a Godot project and use its importer/player.
    Export texture atlas (PNG + region JSON) or animation sequence (PNG + frame
    manifest) for workflows that don't need a live skeletal runtime.
 
@@ -66,17 +90,27 @@ local source if Smock is installed; it never runs a server.
 The File menu also provides **File path…** for explicit path entry when an OS
 file picker is unavailable.
 
+In a compact window drag the timeline divider to resize, or collapse the
+timeline with its minus button (transport stays visible). All timeline
+commands, including FPS, are available in the overflow menu. Properties and
+hierarchy scroll independently; drag their divider to adjust the split.
+
 ## Implemented in the preview
 
 - Hierarchical FK rig, local setup/pose transforms, stable IDs, parent/rebind
   operations with rest preservation, bone/slot/attachment editing.
 - Textured GPU canvas, cached image/icon geometry, pan/zoom/grid, joint overlays,
-  editable regular mesh vertices, normalized per-vertex bone weights and
+  dedicated Mesh workspace, conservative alpha-fit, manual simple outline,
+  regular grids, bounded topology editing and normalized per-vertex weight painting and
   nearest-bone binding, analytical two-bone IK.
 - Named looping clips, absolute local scalar tracks, linear/step/Bezier
   interpolation, dope sheet, keyframe edits, graph handles, events, onion skin.
-- Static back-to-front slot order, slot visibility/tint, skins and alternate
-  attachments; coalesced drag undo/redo.
+- Keyed slot visibility, interpolated RGBA tint, attachment switching,
+  animated back-to-front draw order, skins and alternate attachments.
+- Dense mesh deform tracks, including mixed weighted/unweighted vertices,
+  linear/step/Bezier interpolation; visual vertex dragging.
+- Shift-click multi-key selection across scalar and advanced tracks,
+  collision-safe group retime and deletion; coalesced drag undo/redo.
 - Versioned portable project save/load with conflict detection, linked Smock
   import/refresh, Godot-compatible own runtime format, texture atlas export
   and rendered PNG sequence export.
@@ -84,15 +118,16 @@ file picker is unavailable.
 ## Preview limitations / roadmap
 
 This release does **not** implement Spine import/export or reuse its
-proprietary runtime. Animated slot colour/attachment switching or draw-order
-tracks, deform animation tracks, arbitrary mesh topology editing, clipping
-masks, path/spline constraints, transform/physics constraints, nonuniform
-scale IK chains, animation layers/mixing, advanced curve tangent modes,
-sprite atlas trimming/rotation, professional multi-selection/multi-key batch
-editing and GPU texture compression are not implemented. The editor currently
-uses regular generated mesh grids with editable vertices; key edits are
-single-key operations. Godot runtime consumes Ply's independently documented
-v1 contract. See [RUNTIME.md](RUNTIME.md). Verify against a real project before
+proprietary runtime. Multi-contour/hole drawing, direct edge splitting, nested
+clipping masks, general physics constraints, nonuniform
+scale IK chains, advanced curve tangent modes,
+sprite atlas trimming/rotation, marquee selection, batch copy/paste,
+and GPU texture compression are not implemented. The editor supports simple outline and grid-derived meshes with constrained
+vertex insertion/removal; tint and deform easing
+are edited in Properties rather than a multi-channel curve graph.
+The Godot addon consumes Ply's independently documented v1, v2 and v3 contracts.
+Projects without advanced tracks or v3 data continue to save/export as v1;
+newer files require the compatible editor/addon. See [RUNTIME.md](RUNTIME.md). Verify against a real project before
 relying on this preview in production.
 
 ## Development
@@ -106,6 +141,10 @@ cargo test --locked --no-default-features
 cargo test --locked
 cargo build --locked --release
 cargo run --locked --no-default-features --example export_demo -- /path/new-fixture
+cargo run --locked --no-default-features --example export_advanced -- /path/new-slot-fixture
+cargo run --locked --no-default-features --example export_deform -- /path/new-deform-fixture
+cargo run --locked --no-default-features --example advanced_demo -- /path/new-project.ply
+cargo run --locked --no-default-features --example bench_mesh
 ```
 
 Core model and I/O are independent of the desktop UI. GPU drawing resolves
@@ -114,3 +153,59 @@ pose/deformation buffers and caches texture uploads. Playback redraws on
 demand; idle has no polling loop. The [design contract](DESIGN.md) constrains
 layout, accessibility and visual QA. Third-party art/font notices in
 [THIRD_PARTY.md](THIRD_PARTY.md); no application source license is granted.
+
+## Integrated learning course
+
+Open **Learn animation** from the File menu or press **F2**. A resizable
+lesson dock appears alongside the actual canvas, hierarchy, Properties and
+timeline. Hide it with F2 or the dock's close button; reopening resumes
+the same lesson. The 31 bilingual lessons in nine stages cover artwork
+preparation and Smock manifest import; mechanical-arm pivots, parenting and
+FK; humanoid IK and walk; ribbon mesh and weights; keys, easing and retiming;
+mechanical idle, single-reach timing and gameplay cues; reusable textures,
+discrete image swaps, timed transitions, masked override and directional additive
+blending, combined skins; open and closed paths, polygon clipping and linked
+transform constraints; Godot runtime export and review. Lumen and Kelp are
+original editable technical rigs. The export reference is Klea by Skadii,
+CC BY 4.0 (source and attribution in THIRD_PARTY.md).
+
+Choose a lesson and work directly in the editor while one contextual cue
+stays visible. The outline, rationale and interactive illustration are
+optional disclosures. Advanced lessons teach the actual editor features, not
+a secondary illustration. Use your current project where appropriate, or
+explicitly open a practice/reference copy through
+the ordinary unsaved-changes confirmation. No existing files are overwritten.
+The dock observes relevant actual edits, selections, playhead positions or
+successful exports; a result checklist distinguishes technical observations
+from artistic judgment. Completing a lesson advances the dock without
+modifying the open rig, selection, playhead or camera. Progress persists under
+the Ply configuration directory on explicit lesson transitions. The course is
+lazy: hiding it stops observation and demo playback, with no background timer.
+
+For an allocation-aware CPU-only advanced playback benchmark (no GPU FPS):
+
+```sh
+cargo run --locked --no-default-features --profile fast --example bench_advanced
+```
+
+This warms the draw cache, then samples 2,000 frames with mixed weights and
+keyed slot visibility, tint, attachment, draw order, and mesh deformation.
+It asserts zero steady-state Rust heap allocation/reallocation and stable
+deform buffer capacity for that fixture.
+
+
+### Live constraints and clipping (v3)
+
+The Setup Constraints hierarchy creates and edits bounded one-/two-bone IK
+with optional stretch, independent transform links, animated cubic paths with
+arc-length followers, and concave polygon clipping over a slot range. The
+ordinary bone tracks animate targets and path anchors without baked follower
+keys. Skin combinations can also be chosen dynamically per instance in Godot.
+The same live rig exports to Godot using the independent documented
+v3 format. Existing v1 and v2 projects stay compatible. Clipping overlap
+uses the last matching window; nested masks and general physics are not claimed.
+See [RUNTIME.md](RUNTIME.md).
+
+### Animation mixer and modular skins (runtime v3)
+
+In Animate, press **F3** (or Timeline options → Animation mixer) to create a saved mix. Add ordered clip layers, select Override/Additive, adjust weight, choose bone subtree masks, use layer timing for start/end/fades/rate/phase. 2D blend layers have a draggable direction pad and editable source points. Transport and scrubbing preview combined pose without rewriting source keys. Return to Animate to edit source keys. Colored time bars show spans/fades, events in status. Mix presets survive save/reopen and export PNG sequences or Godot runtime. In Setup → Skins, + offers a skin set. Add/reorder components, activate or make default. See RUNTIME.md for exact semantics and Godot API.

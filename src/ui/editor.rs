@@ -1,40 +1,47 @@
-use ply::{document::{self,FileStamp,Project,RefreshReport,Texture},model::*,sample};
-use super::{canvas,icons,i18n::{self,tr},inspector,theme::*,timeline,widgets::*};
+use ply::{document::{self,FileStamp,Project,RefreshReport,Texture},model::*,mixing::{self,MixPlan,MixScratch,MixPreset,MixLayer},mesh_edit,sample};
+use super::{canvas,course,icons,i18n::{self,tr},inspector,theme::*,timeline,widgets::*};
 use egui::{Align,Layout,Rect,Ui,Vec2,Pos2,Context,Color32,vec2,pos2};
 use std::{collections::{HashMap,HashSet,VecDeque},path::{Path,PathBuf},sync::{Arc,mpsc},time::{Instant,Duration}};
 use glam::Vec2 as GVec;
 
 #[derive(Clone,Copy,PartialEq,Eq,Debug)]pub enum Mode{Setup,Animate}
 #[derive(Clone,Copy,PartialEq,Eq,Debug)]pub enum Tool{Select,Bone,Move,Rotate,Attachment,Mesh,Pan}
+#[derive(Clone,Copy,PartialEq,Eq,Debug)]pub enum MeshOp{Move,Insert,Remove,Outline,Weights}
 #[derive(Clone,PartialEq,Eq,Debug)]pub enum Selection{None,Bone(Id),Slot(Id),Attachment(Id),Skin(Id),Ik(Id),Event(usize)}
 #[derive(Clone,Copy,PartialEq,Eq)]pub enum Tree{Bones,Slots,Skins,Ik,Assets}
 #[derive(Clone)]struct Snapshot{project:Project,revision:u64}
 #[derive(Clone,Copy,Debug)]pub struct KeySelect{pub track:usize,pub key:usize}
 #[derive(Clone,Copy,Debug)]pub enum EditTarget{Bone,Attachment}
 #[derive(Clone,Debug)]pub enum CanvasDrag{
+ ConstraintPoint{id:Id,index:usize,clip:bool,start:GVec,original:GVec,inverse:glam::Affine2,path_original:Option<ply::constraints::PathPoint>},
  Pan{start:Pos2,pan:Vec2},Draw{start:GVec,end:GVec,parent:Option<Id>},
  Transform{kind:EditTarget,id:Id,tool:Tool,start:GVec,original:Transform,parent:glam::Affine2,pivot:GVec},
- Vertex{attachment:Id,index:usize,start:GVec,original:Vertex,bind:glam::Affine2},
+ Vertex{attachment:Id,index:usize,start:GVec,original:Vertex,bind:glam::Affine2,incident:Arc<Vec<[usize;3]>>},
+ WeightBrush{attachment:Id,last:GVec},
+ Deform{index:usize,start:GVec,origin:GVec,basis:glam::Mat2,key:AdvancedKeyRef},
 }
-#[derive(Clone,Debug)]pub enum TimelineDrag{Key{track:usize,key:usize,start_x:f32,start_time:f32},Curve{track:usize,key:usize,handle:usize}}
-#[derive(Clone,Debug)]pub enum Pending{New,Demo,Open,OpenAt(PathBuf),Quit}
-#[derive(Clone,Debug)]pub enum Dialog{Confirm(Pending),Animation,Ik,Event,FilePath,Help,RefreshResize(usize)}
+#[derive(Clone,Debug)]pub enum TimelineDrag{Batch{keys:Vec<TimelineKey>,start_x:f32,anchor:f32,min:f32,max:f32,applied:f32},Curve{track:usize,key:usize,handle:usize}}
+#[derive(Clone,Debug)]pub enum Pending{New,Demo,CourseExercise(course::Exercise),Open,OpenAt(PathBuf),Quit}
+#[derive(Clone,Debug)]pub enum Dialog{Confirm(Pending),Animation,Ik,LiveConstraint(u8),Event,FilePath,Help,RefreshResize(usize),MeshReplace}
 enum Reply{
- Open(Result<(Project,Option<PathBuf>,Option<FileStamp>)>),
+ Open(Result<(Project,Option<PathBuf>,Option<FileStamp>)>),CourseOpen(Result<Project>),
  Save(Result<(PathBuf,FileStamp,u64)>),Import(Result<(String,Texture,Option<Id>,bool)>),
- Export(Result<String>),Refresh(Result<(Project,RefreshReport,usize)>),Cancelled,
+ Export(u8,Result<String>),Refresh(Result<(Project,RefreshReport,usize)>),MeshAuto(Result<(Id,Mesh,bool)>),Cancelled,
 }
 struct Worker{rx:mpsc::Receiver<Reply>,label:&'static str}
-pub struct Camera{pub pan:Vec2,pub zoom:f32,pub fit:bool,pub auto_fit:bool,pub last_size:Vec2}
+#[derive(Clone,Copy)]pub struct Camera{pub pan:Vec2,pub zoom:f32,pub fit:bool,pub auto_fit:bool,pub last_size:Vec2}
 impl Default for Camera{fn default()->Self{Self{pan:Vec2::ZERO,zoom:1.,fit:true,auto_fit:true,last_size:Vec2::ZERO}}}
 pub struct Editor {
  pub project:Project,pub rig:RigMap,pub pose:Pose,pub draw:DrawList,pub selection:Selection,pub tool:Tool,pub mode:Mode,
- pub camera:Camera,pub canvas_drag:Option<CanvasDrag>,pub timeline_drag:Option<TimelineDrag>,pub selected_vertex:Option<usize>,pub key:Option<KeySelect>,
- pub anim:Option<Id>,pub skin:Option<Id>,pub time:f32,pub playing:bool,pub snap:bool,pub fps:u32,pub graph:bool,pub only_selected:bool,pub onion:bool,pub show_bones:bool,pub show_grid:bool,
- pub timeline_h:f32,pub inspector_split:f32,pub tree:Tree,pub collapsed:HashSet<Id>,pub timeline_zoom:f32,pub timeline_offset:f32,pub status:String,pub bad:bool,pub dark:bool,pub vi:bool,
- pub frame_time:Instant,pub pose_dirty:bool,pub selected_link:usize,pub dialog:Option<Dialog>,pub draft_name:String,pub draft_value:String,pub draft_duration:f32,pub draft_upper:Option<Id>,pub draft_lower:Option<Id>,pub draft_target:Option<Id>,pub mesh_cols:u32,pub mesh_rows:u32,pub weight_bone:Option<Id>,pub weight_value:f32,pub path_action:u8,pub texture_dirty:bool,pub pose_epoch:u64,pub onion_cache:Option<(u64,DrawList,DrawList)>,
- pub textures:HashMap<String,(Arc<Vec<u8>>,egui::TextureHandle)>,
- path:Option<PathBuf>,stamp:Option<FileStamp>,revision:u64,next_revision:u64,saved_revision:u64,undo:VecDeque<Snapshot>,redo:Vec<Snapshot>,gesture:Option<Snapshot>,worker:Option<Worker>,after_save:Option<Pending>,quit:bool,last_title:String,
+ pub camera:Camera,pub canvas_drag:Option<CanvasDrag>,pub timeline_drag:Option<TimelineDrag>,pub selected_vertex:Option<usize>,pub key:Option<KeySelect>,pub advanced_key:Option<AdvancedKeyRef>,pub selected_keys:Vec<TimelineKey>,
+ pub anim:Option<Id>,pub skin:Option<Id>,pub mix_open:bool,pub mix_id:Option<Id>,mix_plan:Option<MixPlan>,mix_scratch:MixScratch,pub time:f32,pub playing:bool,pub snap:bool,pub fps:u32,pub graph:bool,pub only_selected:bool,pub onion:bool,pub show_bones:bool,pub show_grid:bool,
+ pub timeline_h:f32,pub timeline_collapsed:bool,pub inspector_split:f32,pub tree:Tree,pub collapsed:HashSet<Id>,pub timeline_zoom:f32,pub timeline_offset:f32,pub status:String,pub bad:bool,pub dark:bool,pub vi:bool,
+ pub frame_time:Instant,pub pose_dirty:bool,pub selected_link:usize,pub dialog:Option<Dialog>,pub draft_name:String,pub draft_value:String,pub draft_duration:f32,pub draft_upper:Option<Id>,pub draft_lower:Option<Id>,pub draft_target:Option<Id>,pub constraint_point:usize,pub constraint_follower:usize,pub constraint_reveal:bool,pub constraint_weight_bone:Option<Id>,pub constraint_weight_value:f32,pub mesh_cols:u32,pub mesh_rows:u32,pub weight_bone:Option<Id>,pub weight_value:f32,pub path_action:u8,pub texture_dirty:bool,pub pose_epoch:u64,pub onion_cache:Option<(u64,DrawList,DrawList)>,
+ pub textures:HashMap<String,(Arc<Vec<u8>>,egui::TextureHandle)>,pub alpha_masks:HashMap<String,mesh_edit::AlphaMask>,
+ pub mesh_op:MeshOp,pub mesh_outline:Vec<GVec>,pub mesh_preview:Option<(Id,u64,PreparedDraw)>,pub mesh_edges:Option<(Id,Arc<Vec<(u32,u32,bool)>>)>,pub mesh_reveal_asset:bool,pub brush_radius:f32,pub brush_strength:f32,pub brush_erase:bool,pub weight_select_only:bool,
+ mesh_camera:Option<Camera>,pending_mesh:Option<(Id,Option<Mesh>)>,pending_mesh_fallback:bool,
+ learn:Option<course::Course>,learn_open:bool,learn_width:f32,course_doc_epoch:u64,course_export_epoch:u64,
+ path:Option<PathBuf>,stamp:Option<FileStamp>,revision:u64,next_revision:u64,saved_revision:u64,undo:VecDeque<Snapshot>,redo:Vec<Snapshot>,gesture:Option<Snapshot>,worker:Option<Worker>,after_save:Option<Pending>,quit:bool,last_title:String,popup_was_open:bool,
 }
 fn open_source(path:&Path)->Result<(Project,Option<PathBuf>,Option<FileStamp>)>{
  if path.is_dir()||path.extension().is_some_and(|s|s=="json"){Ok((document::from_smock(path)?,None,None))}
@@ -47,58 +54,210 @@ impl Editor{
    Some(path)=>match open_source(&path){Ok((p,f,s))=>(p,f,s,String::new(),false),Err(e)=>(sample::courier().unwrap_or_else(|_|Project::empty("Untitled",Canvas::default())),None,None,e,true)},
    None=>(sample::courier().unwrap_or_else(|_|Project::empty("Untitled",Canvas::default())),None,None,String::new(),false)
   };
-  let rig=project.validate().expect("valid project");let pose=rig.evaluate(&project.scene,None,0.,false);let skin=project.scene.default_skin.clone();let mut draw=DrawList::new(&project.scene,&rig,skin.as_deref());draw.deform(&project.scene,&pose);
+  let rig=project.validate().expect("valid project");let pose=rig.evaluate(&project.scene,None,0.,false);let skin=mixing::active_skin(&project.scene).map(str::to_owned);let mut draw=DrawList::new(&project.scene,&rig,skin.as_deref());draw.deform(&project.scene,&pose);
   let selection=project.scene.bones.iter().find(|b|b.name=="Torso").or(project.scene.bones.first()).map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);
   let anim=project.scene.animations.iter().find(|a|a.name=="Wave").or(project.scene.animations.first()).map(|a|a.id.clone());
-  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,anim,skin,time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_h:220.,inspector_split:0.55,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,frame_time:Instant::now(),pose_dirty:false,selected_link:0,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new()}
+  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,frame_time:Instant::now(),pose_dirty:false,selected_link:0,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,learn:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false}
  }
+ pub(super) fn course_stamp(&self)->(u64,u64,u64){(self.course_doc_epoch,self.revision,self.course_export_epoch)}
+ pub(super) fn course_edit_in_progress(&self)->bool{self.gesture.is_some()}
  pub fn say(&mut self,s:impl Into<String>,bad:bool){self.status=s.into();self.bad=bad;}
  pub fn selected_bone(&self)->Option<Id>{
   match &self.selection{Selection::Bone(b)=>Some(b.clone()),Selection::Slot(s)=>self.project.scene.slot(s).map(|s|s.bone.clone()),Selection::Attachment(a)=>self.project.scene.attachment(a).and_then(|a|self.project.scene.slot(&a.slot)).map(|s|s.bone.clone()),_=>None}
  }
  pub fn selected_slot(&self)->Option<Id>{match &self.selection{Selection::Slot(s)=>Some(s.clone()),Selection::Attachment(a)=>self.project.scene.attachment(a).map(|a|a.slot.clone()),_=>None}}
- pub fn selected_attachment(&self)->Option<Id>{match &self.selection{Selection::Attachment(a)=>Some(a.clone()),Selection::Slot(s)=>self.project.scene.slot(s).and_then(|s|self.project.scene.attachment_for(s,self.skin.as_deref())).map(|a|a.id.clone()),_=>None}}
- pub fn set_selection(&mut self,s:Selection){if self.selection!=s{self.selection=s;self.selected_vertex=None;self.key=None;}}
+ pub fn selected_attachment(&self)->Option<Id>{match &self.selection{Selection::Attachment(a)=>Some(a.clone()),Selection::Slot(s)=>self.draw.items.iter().find(|d|self.project.scene.slots[d.slot].id==*s).map(|d|self.project.scene.attachments[d.attachment].id.clone()),_=>None}}
+ pub fn clear_timeline_selection(&mut self){self.key=None;self.advanced_key=None;self.selected_keys.clear();}
+ pub fn timeline_primary(&mut self,k:Option<TimelineKey>){self.key=None;self.advanced_key=None;if let Some(k)=k{match k.track{TimelineTrack::Bone(track)=>self.key=Some(KeySelect{track,key:k.key}),TimelineTrack::Advanced(track)=>self.advanced_key=Some(AdvancedKeyRef{track,key:k.key})}}}
+ pub fn timeline_select(&mut self,k:TimelineKey,target:Selection,additive:bool){
+  self.selection=target;self.selected_vertex=None;
+  if additive{if let Some(i)=self.selected_keys.iter().position(|x|*x==k){self.selected_keys.remove(i);}else{self.selected_keys.push(k);}}
+  else{self.selected_keys.clear();self.selected_keys.push(k);}
+  self.timeline_primary(self.selected_keys.last().copied());self.playing=false;if let Some(t)=self.current_animation().and_then(|a|a.timeline_key_time(k)){self.set_time(t);}
+ }
+ pub fn timeline_begin_drag(&mut self,k:TimelineKey,target:Selection,x:f32){
+  if !self.selected_keys.contains(&k){self.timeline_select(k,target,false)}else{self.selection=target}
+  let Some(a)=self.current_animation()else{return};let Some(anchor)=a.timeline_key_time(k)else{return};
+  let (min,max)=self.selected_keys.iter().filter_map(|k|a.timeline_key_time(*k)).fold((anchor,anchor),|(lo,hi),v|(lo.min(v),hi.max(v)));
+  let keys=self.selected_keys.clone();self.begin_gesture();self.playing=false;self.timeline_drag=Some(TimelineDrag::Batch{keys,start_x:x,anchor,min,max,applied:0.});
+ }
+ pub fn set_selection(&mut self,s:Selection){if self.selection!=s{self.selection=s;self.selected_vertex=None;self.mesh_outline.clear();self.mesh_preview=None;self.mesh_edges=None;if self.tool==Tool::Mesh&&self.mode==Mode::Setup{self.camera.fit=true;self.texture_dirty=true;self.mesh_reveal_asset=true;if !self.bad{self.status.clear();}}}self.clear_timeline_selection();}
+ pub fn mesh_active(&self)->bool{self.tool==Tool::Mesh&&self.mode==Mode::Setup&&self.selected_attachment().is_some()}
+ pub fn set_tool(&mut self,t:Tool){
+  if self.mix_open&&!matches!(t,Tool::Select|Tool::Pan){return}
+  if t==Tool::Mesh{self.enter_mesh();return}
+  if self.tool==Tool::Mesh{self.mesh_outline.clear();self.mesh_preview=None;self.mesh_edges=None;if let Some(camera)=self.mesh_camera.take(){self.camera=camera;}}
+  self.tool=t;
+ }
+ pub fn enter_mesh(&mut self){
+  if self.tool!=Tool::Mesh&&self.mode==Mode::Setup{self.mesh_camera=Some(self.camera);self.camera.fit=true;self.mesh_op=MeshOp::Move;}
+  self.tool=Tool::Mesh;
+  if let Some(id)=self.selected_attachment(){self.set_selection(Selection::Attachment(id));self.tree=Tree::Assets;self.mesh_reveal_asset=true;self.texture_dirty=true;self.say("",false);}
+  else{self.say(tr("Select an attachment to edit its mesh"),false);}
+ }
+ pub fn ensure_mesh_preview(&mut self){
+  if !self.mesh_active(){self.mesh_preview=None;self.mesh_edges=None;return}
+  let Some(id)=self.selected_attachment()else{return};
+  if self.mesh_preview.as_ref().is_some_and(|(old,epoch,_)|*old==id&&*epoch==self.pose_epoch){return}
+  self.mesh_preview=PreparedDraw::isolated(&self.project.scene,&self.rig,&self.pose,&id).map(|d|{
+   if self.mesh_edges.as_ref().is_none_or(|(old,_)|*old!=id){self.mesh_edges=Some((id.clone(),Arc::new(mesh_edit::wire_edges(&d.indices))))}
+   (id,self.pose_epoch,d)
+  });
+ }
+ pub fn set_mesh_op(&mut self,op:MeshOp){if self.mesh_op!=op{self.mesh_outline.clear();self.mesh_op=op;if op==MeshOp::Weights{self.weight_select_only=true;if self.weight_bone.is_none(){self.weight_bone=self.selected_bone();}}}}
+ pub fn request_mesh(&mut self,id:Id,mesh:Option<Mesh>){
+  let Some(a)=self.project.scene.attachment(&id)else{return};
+  if a.mesh.is_some(){self.pending_mesh=Some((id,mesh));self.pending_mesh_fallback=false;self.dialog=Some(Dialog::MeshReplace);}
+  else{self.apply_mesh(id,mesh,false)}
+ }
+ fn apply_mesh(&mut self,id:Id,mesh:Option<Mesh>,confirmed:bool){
+  if self.edit(true,|p|p.replace_mesh(&id,mesh,confirmed)){self.selected_vertex=None;self.mesh_outline.clear();self.mesh_op=MeshOp::Move;self.texture_dirty=true;self.camera.fit=true;self.say(tr("Mesh updated"),false);}
+ }
+ pub fn auto_fit_mesh(&mut self,ctx:&Context,id:Id){
+  let Some(a)=self.project.scene.attachment(&id)else{return};let Some(t)=self.project.textures.get(&a.texture).cloned()else{return};let(w,h,c,r)=(a.width,a.height,self.mesh_cols,self.mesh_rows);
+  self.worker(ctx,"Auto-fit mesh",move||Reply::MeshAuto((||{let img=t.decode()?;let report=mesh_edit::auto_mesh_report(&img,c,r)?;let fallback=report.grid_fallback;let mut m=report.mesh;let sx=w as f32/img.width()as f32;let sy=h as f32/img.height()as f32;for v in &mut m.vertices{v.x*=sx;v.y*=sy;}Ok((id,m,fallback))})()));
+ }
+ pub fn finish_outline(&mut self){
+  let Some(id)=self.selected_attachment()else{return};let Some(a)=self.project.scene.attachment(&id)else{return};
+  match mesh_edit::from_outline(a.width,a.height,&self.mesh_outline){Ok(mesh)=>self.request_mesh(id,Some(mesh)),Err(err)=>self.say(err,true)}
+ }
+ pub fn delete_mesh_vertex(&mut self){let Some(id)=self.selected_attachment()else{return};let Some(i)=self.selected_vertex else{return};if self.edit(true,|p|p.remove_mesh_vertex(&id,i)){self.selected_vertex=None;self.mesh_preview=None;}}
+ pub fn inspect_mesh_weight(&mut self,id:&str,index:usize){
+  self.selected_vertex=Some(index);
+  if let Some(a)=self.project.scene.attachment(id){if let Some(v)=a.mesh.as_ref().and_then(|m|m.vertices.get(index)){
+   self.weight_bone=v.weights.iter().max_by(|a,b|a.weight.total_cmp(&b.weight)).map(|w|w.bone.clone()).or_else(||self.project.scene.slot(&a.slot).map(|s|s.bone.clone()));
+   self.refresh_mesh_weight(id);
+  }}
+ }
+ pub fn refresh_mesh_weight(&mut self,id:&str){
+  let Some(a)=self.project.scene.attachment(id)else{return};let Some(v)=a.mesh.as_ref().and_then(|m|self.selected_vertex.and_then(|i|m.vertices.get(i)))else{return};
+  self.weight_value=self.weight_bone.as_ref().and_then(|b|v.weights.iter().find(|w|&w.bone==b)).map_or_else(||if v.weights.is_empty()&&self.project.scene.slot(&a.slot).is_some_and(|s|Some(&s.bone)==self.weight_bone.as_ref()){1.}else{0.},|w|w.weight);
+ }
+ pub fn paint_mesh_weights(&mut self,id:&str,centers:&[GVec],radius:f32){
+  let Some(bone)=self.weight_bone.clone().or_else(||self.selected_bone())else{return};
+  let Some((_,_,preview))=&self.mesh_preview else{return};let Some(a)=self.project.scene.attachment(id)else{return};let Some(slot)=self.project.scene.slot(&a.slot)else{return};let Some(mesh)=a.mesh.as_ref()else{return};let Some(world)=self.pose.slot_transform(&self.rig,slot,a)else{return};
+  let slot_bone=slot.bone.clone();let mut changes=Vec::new();let radius=radius.max(0.1);
+  for (i,&pos) in preview.positions.iter().enumerate(){let amount=1.-centers.iter().fold(1.0f32,|remaining,center|{let d=pos.distance(*center);if d>radius{remaining}else{remaining*(1.-self.brush_strength*(1.-d/radius).powi(2))}});if amount<=0.000001{continue}let Some(v)=mesh.vertices.get(i)else{continue};let mut next=v.clone();
+   if let Err(err)=mesh_edit::paint_weight(&mut next,&slot_bone,&bone,amount,self.brush_erase,world,&self.rig,&self.pose){self.say(err,true);return}
+   if next!=*v{changes.push((i,next));}
+  }
+  if changes.is_empty(){return}
+  if let Some(m)=self.project.scene.attachments.iter_mut().find(|a|a.id==id).and_then(|a|a.mesh.as_mut()){for(i,v)in changes{m.vertices[i]=v;}}
+ }
+ pub fn cancel_gesture(&mut self,why:String){if let Some(s)=self.gesture.take(){self.project=s.project;let _=self.rebuild();}self.say(why,true);}
+
  pub fn current_animation(&self)->Option<&Animation>{self.anim.as_ref().and_then(|id|self.project.scene.animation(id))}
- pub fn duration(&self)->f32{self.current_animation().map(|a|a.duration).unwrap_or(1.)}
+ pub fn selected_mix(&self)->Option<&MixPreset>{self.mix_id.as_ref().and_then(|id|self.project.scene.mixes.iter().find(|m|m.id==*id))}
+ pub fn duration(&self)->f32{if self.mix_open{self.selected_mix().map(|m|m.duration).unwrap_or(1.)}else{self.current_animation().map(|a|a.duration).unwrap_or(1.)}}
+ pub fn toggle_mixer(&mut self){
+  self.finish_gesture();self.playing=false;self.pose_dirty=true;self.time=0.;self.clear_timeline_selection();self.onion=false;
+  if self.mix_open{self.mix_open=false;return}
+  if self.project.scene.animations.is_empty(){self.say(tr("Create an animation first"),true);return}
+  self.set_mode(Mode::Animate);self.set_tool(Tool::Select);self.mix_open=true;self.timeline_collapsed=false;
+  if self.selected_mix().is_none(){self.mix_id=self.project.scene.mixes.first().map(|m|m.id.clone());}
+ }
+ pub fn add_mix(&mut self){
+  let Some(a)=self.current_animation().or_else(||self.project.scene.animations.first())else{return};let clip=a.id.clone();let duration=a.duration;let name=format!("{} {}",tr("Mix"),self.project.scene.mixes.len()+1);
+  let mut created=None;if self.edit(true,|p|{let id=p.id("mix");p.scene.mixes.push(MixPreset{id:id.clone(),name,duration,looping:true,layers:vec![MixLayer::clip(clip)]});created=Some(id);Ok(())}){self.mix_id=created;self.time=0.;self.pose_dirty=true}
+ }
+ pub fn change_mix(&mut self,m:MixPreset,gesture:bool){
+  let id=m.id.clone();if gesture{self.begin_gesture();if let Some(old)=self.project.scene.mixes.iter_mut().find(|a|a.id==id){*old=m;self.mix_plan=None;self.pose_dirty=true;}}
+  else{self.edit(false,|p|{*p.scene.mixes.iter_mut().find(|a|a.id==id).ok_or("Unknown mix")?=m;Ok(())});}
+ }
+ pub fn remove_mix(&mut self){if let Some(id)=self.mix_id.clone(){self.edit(true,|p|{p.scene.mixes.retain(|m|m.id!=id);Ok(())});self.mix_id=self.project.scene.mixes.first().map(|m|m.id.clone());self.time=0.;}}
+ 
  pub fn set_time(&mut self,t:f32){self.time=t.clamp(0.,self.duration());self.pose_dirty=true;}
  pub fn snap_time(&self,t:f32)->f32{let t=if self.snap{(t*self.fps as f32).round()/self.fps as f32}else{t};t.clamp(0.,self.duration())}
  fn snapshot(&self)->Snapshot{Snapshot{project:self.project.clone(),revision:self.revision}}
  fn push_undo(&mut self,s:Snapshot){self.undo.push_back(s);while self.undo.len()>48{self.undo.pop_front();}self.redo.clear();self.revision=self.next_revision;self.next_revision=self.next_revision.wrapping_add(1).max(1);}
  pub fn rebuild(&mut self)->Result<()>{
-  self.rig=self.project.validate()?;self.draw=DrawList::new(&self.project.scene,&self.rig,self.skin.as_deref());self.pose_dirty=true;
-  self.textures.retain(|name,(bytes,_)|self.project.textures.get(name).is_some_and(|t|Arc::ptr_eq(&t.png,bytes)));self.texture_dirty=true;self.onion_cache=None;Ok(())
+  self.rig=self.project.validate()?;self.mix_plan=None;self.draw=DrawList::new(&self.project.scene,&self.rig,self.skin.as_deref());self.pose_dirty=true;
+  self.textures.retain(|name,(bytes,_)|self.project.textures.get(name).is_some_and(|t|Arc::ptr_eq(&t.png,bytes)));self.alpha_masks.retain(|name,_|self.textures.contains_key(name));self.texture_dirty=true;self.onion_cache=None;self.mesh_preview=None;self.mesh_edges=None;Ok(())
  }
  pub fn edit<F>(&mut self,structure:bool,op:F)->bool where F:FnOnce(&mut Project)->Result<()>{
   self.finish_gesture();let before=self.snapshot();
   if let Err(e)=op(&mut self.project){self.project=before.project;self.say(e,true);return false}
-  if self.project==before.project{return false}
-  if structure{if let Err(e)=self.rebuild(){self.project=before.project;let _=self.rebuild();self.say(e,true);return false}}
-  self.push_undo(before);self.pose_dirty=true;self.texture_dirty=true;true
+  self.project.synchronize_version();if self.project==before.project{return false}
+  if !structure&&(self.project.scene.advanced()||self.project.scene.requires_v3()){if let Err(e)=self.project.scene.validate(){self.project=before.project;self.say(e,true);return false}}
+  if structure||self.mode==Mode::Setup&&self.project.scene.animations.iter().any(|a|!a.deform_tracks.is_empty()){if let Err(e)=self.rebuild(){self.project=before.project;let _=self.rebuild();self.say(e,true);return false}}
+  self.push_undo(before);self.mix_plan=None;self.pose_dirty=true;self.texture_dirty=true;true
  }
  pub fn begin_gesture(&mut self){if self.gesture.is_none(){self.gesture=Some(self.snapshot());}}
  pub fn finish_gesture(&mut self){
-  if let Some(s)=self.gesture.take(){if self.project!=s.project{if let Err(e)=self.project.validate(){self.project=s.project;let _=self.rebuild();self.say(e,true);}else{self.push_undo(s);self.pose_dirty=true;}}}
+  if let Some(s)=self.gesture.take(){self.project.synchronize_version();if self.project!=s.project{if let Err(e)=self.project.validate(){self.project=s.project;let _=self.rebuild();self.say(e,true);}else{self.push_undo(s);self.mix_plan=None;self.pose_dirty=true;if self.mode==Mode::Setup&&self.project.scene.animations.iter().any(|a|!a.deform_tracks.is_empty()){let _=self.rebuild();}}}}
  }
  pub fn undo(&mut self){self.finish_gesture();if let Some(s)=self.undo.pop_back(){let now=self.snapshot();self.redo.push(now);self.project=s.project;self.revision=s.revision;self.reconcile();}}
  pub fn redo(&mut self){self.finish_gesture();if let Some(s)=self.redo.pop(){let now=self.snapshot();self.undo.push_back(now);self.project=s.project;self.revision=s.revision;self.reconcile();}}
  fn reconcile(&mut self){
   if self.anim.as_ref().is_none_or(|id|self.project.scene.animation(id).is_none()){self.anim=self.project.scene.animations.first().map(|a|a.id.clone())}
-  if self.skin.as_ref().is_some_and(|id|!self.project.scene.skins.iter().any(|s|s.id==*id)){self.skin=self.project.scene.default_skin.clone()}
-  let valid=match &self.selection{Selection::Bone(i)=>self.project.scene.bone(i).is_some(),Selection::Slot(i)=>self.project.scene.slot(i).is_some(),Selection::Attachment(i)=>self.project.scene.attachment(i).is_some(),Selection::Skin(i)=>self.project.scene.skins.iter().any(|s|s.id==*i),Selection::Ik(i)=>self.project.scene.constraints.iter().any(|c|c.id==*i),Selection::Event(i)=>self.current_animation().is_some_and(|a|*i<a.events.len()),Selection::None=>true};
-  if !valid{self.selection=Selection::None}self.key=None;self.selected_vertex=None;self.time=self.time.clamp(0.,self.duration());let _=self.rebuild();
+  if self.skin.as_ref().is_some_and(|id|!self.project.scene.skins.iter().any(|s|s.id==*id)&&!self.project.scene.skin_sets.iter().any(|s|s.id==*id)){self.skin=mixing::active_skin(&self.project.scene).map(str::to_owned)}
+  if self.selected_mix().is_none(){self.mix_id=self.project.scene.mixes.first().map(|m|m.id.clone())}self.mix_plan=None;
+  let valid=match &self.selection{Selection::Bone(i)=>self.project.scene.bone(i).is_some(),Selection::Slot(i)=>self.project.scene.slot(i).is_some(),Selection::Attachment(i)=>self.project.scene.attachment(i).is_some(),Selection::Skin(i)=>self.project.scene.skins.iter().any(|s|s.id==*i)||self.project.scene.skin_sets.iter().any(|s|s.id==*i),Selection::Ik(i)=>self.project.scene.constraints.iter().any(|c|c.id==*i)||self.project.scene.live_ik.iter().any(|c|c.id==*i)||self.project.scene.transform_constraints.iter().any(|c|c.id==*i)||self.project.scene.path_constraints.iter().any(|c|c.id==*i)||self.project.scene.clipping.iter().any(|c|c.id==*i),Selection::Event(i)=>self.current_animation().is_some_and(|a|*i<a.events.len()),Selection::None=>true};
+  if !valid{self.selection=Selection::None}self.clear_timeline_selection();self.selected_vertex=None;self.time=self.time.clamp(0.,self.duration());let _=self.rebuild();
  }
- pub fn ensure_pose(&mut self){if !self.pose_dirty{return}let a=if self.mode==Mode::Animate{self.anim.as_ref().and_then(|i|self.project.scene.animation(i))}else{None};self.rig.evaluate_into(&self.project.scene,a,self.time,false,&mut self.pose);self.draw.deform(&self.project.scene,&self.pose);self.pose_dirty=false;self.pose_epoch=self.pose_epoch.wrapping_add(1);}
+ pub fn ensure_pose(&mut self){if !self.pose_dirty{return}
+  let scene=&self.project.scene;
+  let mix=if self.mix_open&&self.mode==Mode::Animate{self.mix_id.as_ref().and_then(|id|scene.mixes.iter().find(|m|m.id==*id))}else{None};
+  if let Some(m)=mix{
+   if self.mix_plan.as_ref().is_none_or(|p|!p.matches(&m.id)){self.mix_plan=MixPlan::new(scene,&self.rig,m).ok();}
+   if let Some(plan)=&self.mix_plan{plan.evaluate_into(scene,&self.rig,m,self.time,false,&mut self.pose,&mut self.mix_scratch);}
+  }else{let a=if self.mode==Mode::Animate&&!self.mix_open{self.anim.as_ref().and_then(|i|scene.animation(i))}else{None};self.rig.evaluate_into(scene,a,self.time,false,&mut self.pose);}
+self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion&&!self.playing;self.pose_dirty=false;self.pose_epoch=self.pose_epoch.wrapping_add(1);}
  pub fn bone_transform(&self,id:&str)->Option<Transform>{let i=*self.rig.by_id.get(id)?;Some(if self.mode==Mode::Animate{self.pose.local[i]}else{self.project.scene.bones[i].rest})}
  /// Set a local transform. Animate writes scalar keys at the playhead, Setup edits rest.
- pub fn set_bone_transform(&mut self,id:&str,t:Transform,properties:&[Property]){
+ pub fn set_bone_transform(&mut self,id:&str,t:Transform,properties:&[Property]){if self.mix_open{return}
   if !t.valid(){return}let Some(i)=self.rig.by_id.get(id).copied()else{return};
   if self.mode==Mode::Setup{self.project.scene.bones[i].rest=t}
   else if let Some(aid)=self.anim.clone(){let time=self.time;let a=self.project.scene.animation_mut(&aid).unwrap();for &property in properties{let _=a.set_key(id,property,time,t.get(property));}}
   self.pose_dirty=true;
  }
- pub fn key_pose(&mut self){if self.mode!=Mode::Animate{return}let Some(id)=self.selected_bone()else{return};let Some(t)=self.bone_transform(&id)else{return};if self.anim.is_none(){return}self.begin_gesture();self.set_bone_transform(&id,t,&Property::ALL);self.finish_gesture();}
- pub fn set_mode(&mut self,m:Mode){if self.mode!=m{self.finish_gesture();self.mode=m;self.playing=false;self.pose_dirty=true;self.key=None;if m==Mode::Animate&&self.anim.is_none(){self.dialog=Some(Dialog::Animation);self.draft_name="Animation".into();self.draft_duration=2.;}}}
+ pub fn slot_state(&self,id:&str)->Option<SlotPose>{self.rig.slot_by_id.get(id).and_then(|&i|self.pose.slots.get(i)).copied()}
+ pub fn slot_attachment(&self,id:&str)->Option<Id>{self.draw.items.iter().find(|d|self.project.scene.slots[d.slot].id==id).map(|d|self.project.scene.attachments[d.attachment].id.clone())}
+ pub fn change_slot(&mut self,id:&str,value:AdvancedValue){if self.mix_open{return}
+  let Some(old)=self.slot_state(id)else{return};
+  if self.mode==Mode::Setup{let id=id.to_owned();self.edit(matches!(value,AdvancedValue::Attachment(_)),|p|{let s=p.scene.slots.iter_mut().find(|s|s.id==id).ok_or("Missing slot")?;match value{AdvancedValue::Visibility(v)=>s.visible=v,AdvancedValue::Color(v)=>s.color=v.value,AdvancedValue::Attachment(v)=>s.attachment=v,_=>return Err("Invalid slot edit".into())}Ok(())});return}
+  let Some(aid)=self.anim.clone()else{return};let old_attachment=self.slot_attachment(id);let time=self.time;
+  self.playing=false;
+  self.edit(false,|p|{let a=p.scene.animation_mut(&aid).ok_or("No animation")?;
+   match value{
+    AdvancedValue::Visibility(v)=>{if time>0.&&!a.visibility_tracks.iter().any(|t|t.slot==id){a.set_visibility(id,0.,old.visible)?}a.set_visibility(id,time,v)?},
+    AdvancedValue::Color(v)=>{if time>0.&&!a.color_tracks.iter().any(|t|t.slot==id){a.set_color(id,0.,old.color)?}a.set_color(id,time,v.value)?},
+    AdvancedValue::Attachment(v)=>{if time>0.&&!a.attachment_tracks.iter().any(|t|t.slot==id){a.set_attachment(id,0.,old_attachment)?}a.set_attachment(id,time,v)?},
+    _=>return Err("Invalid slot edit".into())
+   }Ok(())});
+ }
+ pub fn move_slot_order(&mut self,id:&str,direction:isize){
+  let mut order:Vec<_>=self.pose.draw_order.iter().map(|&i|self.project.scene.slots[i].id.clone()).collect();
+  let Some(i)=order.iter().position(|s|s==id)else{return};let j=i as isize+direction;if j<0||j>=order.len()as isize{return}let old=order.clone();order.swap(i,j as usize);
+  if self.mode==Mode::Setup{self.edit(true,|p|{p.scene.slots.swap(i,j as usize);Ok(())});return}
+  let Some(aid)=self.anim.clone()else{return};let time=self.time;self.playing=false;
+  self.edit(false,|p|{let a=p.scene.animation_mut(&aid).ok_or("No animation")?;if time>0.&&a.draw_order_keys.is_empty(){a.set_draw_order(0.,old)?}a.set_draw_order(time,order)});
+ }
+ pub fn key_draw_order(&mut self){if self.mode!=Mode::Animate{return}let Some(aid)=self.anim.clone()else{return};let time=self.time;let order=self.pose.draw_order.iter().map(|&i|self.project.scene.slots[i].id.clone()).collect();self.edit(false,|p|p.scene.animation_mut(&aid).ok_or("No animation")?.set_draw_order(time,order));}
+ pub fn key_slot(&mut self,id:&str){if self.mode!=Mode::Animate{return}let Some(aid)=self.anim.clone()else{return};let Some(s)=self.slot_state(id)else{return};let att=self.slot_attachment(id);let time=self.time;self.edit(false,|p|{let a=p.scene.animation_mut(&aid).ok_or("No animation")?;a.set_visibility(id,time,s.visible)?;a.set_color(id,time,s.color)?;a.set_attachment(id,time,att)?;Ok(())});}
+ fn deform_value(&self,id:&str)->Option<Vec<[f32;2]>>{
+  let i=*self.rig.attachment_by_id.get(id)?;let n=self.project.scene.attachments[i].mesh.as_ref()?.vertices.len();
+  let offsets=self.pose.deforms.get(i).map(Vec::as_slice).unwrap_or_default();
+  Some((0..n).map(|i|offsets.get(i).copied().unwrap_or_default().to_array()).collect())
+ }
+ pub fn key_deform(&mut self,id:&str,reset:bool){if self.mode!=Mode::Animate{return}let Some(aid)=self.anim.clone()else{return};let Some(mut value)=self.deform_value(id)else{return};if reset{value.fill([0.,0.]);}let time=self.time;self.playing=false;
+  self.edit(false,|p|{let a=p.scene.animation_mut(&aid).ok_or("No animation")?;if time>0.&&!a.deform_tracks.iter().any(|t|t.attachment==id){a.set_deform(id,0.,vec![[0.,0.];value.len()])?;}a.set_deform(id,time,value)?;Ok(())});
+ }
+ pub fn begin_deform_vertex(&mut self,id:&str,index:usize)->Option<(AdvancedKeyRef,GVec)>{
+  let aid=self.anim.clone()?;let value=self.deform_value(id)?;let origin=GVec::from_array(*value.get(index)?);let time=self.time;
+  self.begin_gesture();self.playing=false;let a=self.project.scene.animation_mut(&aid)?;
+  if time>0.&&!a.deform_tracks.iter().any(|t|t.attachment==id){if let Err(err)=a.set_deform(id,0.,vec![[0.,0.];value.len()]){self.say(err,true);self.finish_gesture();return None}}
+  let key=match a.set_deform(id,time,value){Ok(k)=>k,Err(err)=>{self.say(err,true);self.finish_gesture();return None}};
+  let track=a.deform_tracks.iter().position(|t|t.attachment==id)?;self.project.synchronize_version();self.pose_dirty=true;
+  Some((AdvancedKeyRef{track:AdvancedTrackRef{property:AdvancedProperty::Deform,track},key},origin))
+ }
+ pub fn update_deform_vertex(&mut self,key:AdvancedKeyRef,index:usize,offset:GVec){
+  if !offset.is_finite()||offset.abs().max_element()>1.0e7{return}
+  let Some(aid)=self.anim.as_ref()else{return};let Some(a)=self.project.scene.animation_mut(aid)else{return};
+  if let Some(k)=a.deform_tracks.get_mut(key.track.track).and_then(|t|t.keys.get_mut(key.key)){if let Some(v)=Arc::make_mut(&mut k.value).get_mut(index){*v=offset.to_array();self.pose_dirty=true;}}
+ }
+ pub fn key_pose(&mut self){if self.mix_open||self.mode!=Mode::Animate{return}if self.tool==Tool::Mesh{if let Some(id)=self.selected_attachment(){self.key_deform(&id,false);return}}if let Some(id)=self.selected_slot(){self.key_slot(&id);return}let Some(id)=self.selected_bone()else{return};let Some(t)=self.bone_transform(&id)else{return};if self.anim.is_none(){return}self.begin_gesture();self.set_bone_transform(&id,t,&Property::ALL);self.finish_gesture();}
+ pub fn set_mode(&mut self,m:Mode){if self.mode!=m{if m==Mode::Setup{self.mix_open=false;}self.finish_gesture();self.mesh_outline.clear();self.mesh_preview=None;if m==Mode::Animate{if let Some(camera)=self.mesh_camera.take(){self.camera=camera;}}else if self.tool==Tool::Mesh{self.mesh_camera=Some(self.camera);self.camera.fit=true;self.mesh_op=MeshOp::Move;}self.mode=m;self.playing=false;self.pose_dirty=true;self.clear_timeline_selection();if m==Mode::Animate&&self.anim.is_none(){self.dialog=Some(Dialog::Animation);self.draft_name="Animation".into();self.draft_duration=2.;}}}
  pub fn set_skin(&mut self,id:Option<Id>){self.skin=id;self.draw=DrawList::new(&self.project.scene,&self.rig,self.skin.as_deref());self.pose_dirty=true;self.texture_dirty=true;self.onion_cache=None;}
  fn dirty(&self)->bool{self.revision!=self.saved_revision||self.gesture.as_ref().is_some_and(|g|g.project!=self.project)}
  pub fn busy(&self)->bool{self.worker.is_some()}
@@ -108,8 +267,9 @@ impl Editor{
   self.do_pending(ctx,a)
  }
  fn do_pending(&mut self,ctx:&Context,a:Pending){match a{
-  Pending::New=>self.replace(Project::empty("Untitled",Canvas::default()),None,None),
-  Pending::Demo=>match sample::courier(){Ok(p)=>self.replace(p,None,None),Err(e)=>self.say(e,true)},
+  Pending::New=>{self.replace(Project::empty("Untitled",Canvas::default()),None,None);if let Some(mut c)=self.learn.take(){c.project_changed(self);self.learn=Some(c);}},
+  Pending::Demo=>match sample::courier(){Ok(p)=>{self.replace(p,None,None);if let Some(mut c)=self.learn.take(){c.project_changed(self);self.learn=Some(c);}},Err(e)=>self.say(e,true)},
+  Pending::CourseExercise(exercise)=>self.worker(ctx,"Open project",move||Reply::CourseOpen(exercise.project())),
   Pending::Open=>self.worker(ctx,"Open project",||{
     let Some(path)=rfd::FileDialog::new().add_filter("Ply / Smock",&["ply","json"]).pick_file()else{return Reply::Cancelled};
     Reply::Open(open_source(&path))
@@ -118,7 +278,7 @@ impl Editor{
   Pending::Quit=>{self.quit=true;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
  }}
  fn replace(&mut self,p:Project,path:Option<PathBuf>,stamp:Option<FileStamp>){
-  self.project=p;self.path=path;self.stamp=stamp;self.revision=0;self.saved_revision=0;self.next_revision=1;self.undo.clear();self.redo.clear();self.gesture=None;self.camera.fit=true;self.textures.clear();self.mode=Mode::Setup;self.time=0.;self.playing=false;self.skin=self.project.scene.default_skin.clone();self.anim=self.project.scene.animations.first().map(|a|a.id.clone());self.selection=self.project.scene.bones.first().map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);self.reconcile();self.say("",false);
+  self.project=p;self.path=path;self.stamp=stamp;self.revision=0;self.saved_revision=0;self.next_revision=1;self.undo.clear();self.redo.clear();self.gesture=None;self.camera.fit=true;self.textures.clear();self.alpha_masks.clear();self.mode=Mode::Setup;self.mesh_preview=None;self.mesh_outline.clear();self.mesh_camera=None;self.tool=Tool::Select;self.time=0.;self.playing=false;self.skin=mixing::active_skin(&self.project.scene).map(str::to_owned);self.mix_open=false;self.mix_id=None;self.mix_plan=None;self.anim=self.project.scene.animations.first().map(|a|a.id.clone());self.selection=self.project.scene.bones.first().map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);self.reconcile();self.say("",false);self.course_doc_epoch=self.course_doc_epoch.wrapping_add(1);
  }
  fn worker(&mut self,ctx:&Context,label:&'static str,f:impl FnOnce()->Reply+Send+'static){
   if self.worker.is_some(){return}self.finish_gesture();self.playing=false;let (tx,rx)=mpsc::channel();let c=ctx.clone();
@@ -130,7 +290,8 @@ impl Editor{
   let res=match self.worker.as_ref().map(|w|w.rx.try_recv()){Some(Ok(v))=>Some(v),Some(Err(mpsc::TryRecvError::Disconnected))=>{self.worker=None;self.say("File operation ended unexpectedly.",true);None},_=>None};
   if let Some(r)=res{self.worker=None;match r{
    Reply::Cancelled=>{self.after_save=None},
-   Reply::Open(Ok((p,path,stamp)))=>self.replace(p,path,stamp),
+   Reply::Open(Ok((p,path,stamp)))=>{self.replace(p,path,stamp);if let Some(mut c)=self.learn.take(){c.project_changed(self);self.learn=Some(c);}},
+   Reply::CourseOpen(Ok(p))=>{self.replace(p,None,None);if let Some(mut c)=self.learn.take(){c.start_live(self,true);self.learn=Some(c);}},
    Reply::Save(Ok((path,stamp,rev)))=>{self.path=Some(path);self.stamp=Some(stamp);self.saved_revision=rev;self.say(tr("Project saved"),false);if let Some(p)=self.after_save.take(){self.do_pending(ctx,p)}},
    Reply::Import(Ok((name,t,bone_or_slot,alt)))=>{
     if alt{let Some(slot)=bone_or_slot else{return};let mut result=None;if self.edit(true,|p|{result=Some(p.add_alternate(&slot,name,t)?);Ok(())}){if let Some(a)=result{self.set_selection(Selection::Attachment(a));}}}
@@ -138,9 +299,10 @@ impl Editor{
        let center=if m.translation.length()<0.001{GVec::new(self.project.scene.canvas.width as f32*0.5,self.project.scene.canvas.height as f32*0.5)}else{m.translation};
        let tr=Transform::from_affine(m.inverse()*glam::Affine2::from_translation(center-GVec::new(w*0.5,h*0.5))).unwrap_or(Transform::at(-w*0.5,-h*0.5,0.));let mut result=None;if self.edit(true,|p|{result=Some(p.add_image(name,&bone,t,tr,true)?);Ok(())}) {if let Some((s,_))=result{self.set_selection(Selection::Slot(s));self.tree=Tree::Slots;}}}}
    },
-   Reply::Export(Ok(s))=>self.say(s,false),
+   Reply::Export(kind,Ok(s))=>{if kind==0{self.course_export_epoch=self.course_export_epoch.wrapping_add(1);}self.say(s,false)},
+   Reply::MeshAuto(Ok((id,m,fallback)))=>{self.request_mesh(id,Some(m));if fallback{if matches!(self.dialog,Some(Dialog::MeshReplace)){self.pending_mesh_fallback=true;}else{self.say(tr("Auto-fit used a regular grid to avoid poor triangles."),false);}}},
    Reply::Refresh(Ok((p,r,i)))=>{let info=format!("{} {} · {} {}{}",r.updated,tr("updated"),r.added,tr("added"),if r.missing.is_empty(){String::new()}else{format!(" · {} {}",r.missing.len(),tr("missing; retained"))});self.edit(true,|old|{*old=p;Ok(())});let mut detail=info;if !r.resized.is_empty(){detail.push_str(&format!(" · {}: {}",tr("Resized textures"),r.resized.join(", ")));self.selected_link=i;}if !r.moved.is_empty(){detail.push_str(&format!(" · {}: {}",tr("Crop origin changed; rig anchor retained"),r.moved.join(", ")));}self.say(detail,!r.resized.is_empty()||!r.missing.is_empty()||!r.moved.is_empty());},
-   Reply::Open(Err(e))|Reply::Import(Err(e))|Reply::Export(Err(e))|Reply::Refresh(Err(e))|Reply::Save(Err(e))=>{self.after_save=None;self.say(e,true)}
+   Reply::Open(Err(e))|Reply::CourseOpen(Err(e))|Reply::Import(Err(e))|Reply::MeshAuto(Err(e))|Reply::Export(_,Err(e))|Reply::Refresh(Err(e))|Reply::Save(Err(e))=>{self.after_save=None;self.say(e,true)}
   }}
  }
  pub fn save(&mut self,ctx:&Context,as_new:bool){
@@ -156,9 +318,9 @@ impl Editor{
   self.worker(ctx,"Save project",move||Reply::Save(document::save(&file,&p,expected).map(|s|(file,s,rev))));
  }
  pub fn export_to_path(&mut self,ctx:&Context,dest:PathBuf,kind:u8){
-  let p=self.project.clone();let anim=self.anim.clone();let fps=self.fps;let skin=self.skin.clone();
+  let p=self.project.clone();let anim=if self.mix_open{self.mix_id.clone()}else{self.anim.clone()};let fps=self.fps;let skin=self.skin.clone();
   if kind==2&&anim.is_none(){self.say(tr("Choose an animation first"),true);return}
-  self.worker(ctx,"Export",move||Reply::Export(match kind{0=>document::export_runtime(&dest,&p).map(|p|format!("Exported {}",p.display())),1=>document::export_atlas(&dest,&p).map(|_|format!("Exported {}",dest.display())),_=>document::export_sequence(&dest,&p,anim.as_deref().unwrap(),fps,skin.as_deref()).map(|n|format!("Exported {n} frames to {}",dest.display()))}));
+  self.worker(ctx,"Export",move||Reply::Export(kind,match kind{0=>document::export_runtime(&dest,&p).map(|p|format!("Exported {}",p.display())),1=>document::export_atlas(&dest,&p).map(|_|format!("Exported {}",dest.display())),_=>document::export_sequence(&dest,&p,anim.as_deref().unwrap(),fps,skin.as_deref()).map(|n|format!("Exported {n} frames to {}",dest.display()))}));
  }
  pub fn import_image(&mut self,ctx:&Context,alt:bool){
   let selected=if alt{self.selected_slot()}else{self.selected_bone()};
@@ -170,12 +332,12 @@ impl Editor{
   });
  }
  pub fn export(&mut self,ctx:&Context,kind:u8){
-  let p=self.project.clone();let anim=self.anim.clone();let fps=self.fps;let skin=self.skin.clone();
+  let p=self.project.clone();let anim=if self.mix_open{self.mix_id.clone()}else{self.anim.clone()};let fps=self.fps;let skin=self.skin.clone();
   if kind==2&&anim.is_none(){self.say(tr("Choose an animation first"),true);return}
   self.worker(ctx,"Export",move||{
    let Some(folder)=rfd::FileDialog::new().pick_folder()else{return Reply::Cancelled};
    let suffix=match kind{0=>"runtime",1=>"atlas",_=>"sequence"};let base=format!("{}-{suffix}",safe_name(&p.name));let mut dest=folder.join(&base);for i in 2..1000{if !dest.exists(){break}dest=folder.join(format!("{base}-{i}"))}
-   let result=match kind{0=>document::export_runtime(&dest,&p).map(|p|format!("Exported {}",p.display())),1=>document::export_atlas(&dest,&p).map(|_|format!("Exported {}",dest.display())),_=>document::export_sequence(&dest,&p,anim.as_deref().unwrap(),fps,skin.as_deref()).map(|n|format!("Exported {n} frames to {}",dest.display()))};Reply::Export(result)
+   let result=match kind{0=>document::export_runtime(&dest,&p).map(|p|format!("Exported {}",p.display())),1=>document::export_atlas(&dest,&p).map(|_|format!("Exported {}",dest.display())),_=>document::export_sequence(&dest,&p,anim.as_deref().unwrap(),fps,skin.as_deref()).map(|n|format!("Exported {n} frames to {}",dest.display()))};Reply::Export(kind,result)
   });
  }
  pub fn refresh_link(&mut self,ctx:&Context,i:usize,resize:bool){
@@ -191,38 +353,58 @@ impl Editor{
   if let Some(p)=candidates.into_iter().find(|p|p.is_file()){match std::process::Command::new(p).arg(&src).spawn(){Ok(mut child)=>{let _=std::thread::spawn(move||{let _=child.wait();});self.say(tr("Opened in Smock"),false)},Err(e)=>self.say(format!("{e} · {}",src.display()),true)}}else{self.say(format!("{}: {}",tr("Smock not found"),src.display()),true)}
  }
  pub fn delete(&mut self){
+  if self.mix_open{return}
+  if self.mesh_active(){if self.mesh_op==MeshOp::Outline{self.mesh_outline.pop();}else{self.delete_mesh_vertex();}return}
   let selected=self.selection.clone();
-  if self.mode==Mode::Animate{if let Some(k)=self.key.take(){if let Some(id)=self.anim.clone(){self.edit(false,|p|{let a=p.scene.animation_mut(&id).ok_or("No animation")?;let t=a.tracks.get_mut(k.track).ok_or("No track")?;if k.key<t.keys.len(){t.keys.remove(k.key);}Ok(())});return}}}
+  if self.mode==Mode::Animate{if !self.selected_keys.is_empty(){let keys=std::mem::take(&mut self.selected_keys);self.timeline_primary(None);if let Some(id)=self.anim.clone(){self.edit(false,|p|p.scene.animation_mut(&id).ok_or("No animation")?.remove_keys(&keys));return}}if let Some(k)=self.advanced_key.take(){if let Some(id)=self.anim.clone(){self.edit(false,|p|p.scene.animation_mut(&id).ok_or("No animation")?.remove_advanced_key(k));return}}if let Some(k)=self.key.take(){if let Some(id)=self.anim.clone(){self.edit(false,|p|{let a=p.scene.animation_mut(&id).ok_or("No animation")?;let t=a.tracks.get_mut(k.track).ok_or("No track")?;if k.key<t.keys.len(){t.keys.remove(k.key);}Ok(())});return}}}
+  if self.mode==Mode::Animate&&!matches!(selected,Selection::Event(_)){self.say(tr("Switch to Setup to edit the rig"),true);return}
   match selected{
    Selection::Bone(id)=>{if self.edit(true,|p|p.delete_bone(&id)){self.selection=Selection::None}}
    Selection::Slot(id)=>{if self.edit(true,|p|p.delete_slot(&id)){self.selection=Selection::None}}
-   Selection::Ik(id)=>{self.edit(true,|p|{p.scene.constraints.retain(|c|c.id!=id);Ok(())});self.selection=Selection::None;}
-   Selection::Skin(id)=>{self.edit(true,|p|{p.scene.skins.retain(|s|s.id!=id);if p.scene.default_skin.as_deref()==Some(&id){p.scene.default_skin=None;}Ok(())});self.skin=self.project.scene.default_skin.clone();self.reconcile();}
+   Selection::Ik(id)=>{self.edit(true,|p|{p.scene.constraints.retain(|c|c.id!=id);p.scene.live_ik.retain(|c|c.id!=id);p.scene.transform_constraints.retain(|c|c.id!=id);p.scene.path_constraints.retain(|c|c.id!=id);p.scene.clipping.retain(|c|c.id!=id);Ok(())});self.selection=Selection::None;}
+   Selection::Skin(id)=>{self.edit(true,|p|{p.scene.skins.retain(|s|s.id!=id);p.scene.skin_sets.retain(|s|s.id!=id);for s in &mut p.scene.skin_sets{s.skins.retain(|x|x!=&id);}if p.scene.default_skin.as_deref()==Some(&id){p.scene.default_skin=None;}if p.scene.default_skin_set.as_deref()==Some(&id){p.scene.default_skin_set=None;}Ok(())});self.skin=mixing::active_skin(&self.project.scene).map(str::to_owned);self.reconcile();}
    Selection::Event(i)=>{if let Some(aid)=self.anim.clone(){self.edit(false,|p|{let a=p.scene.animation_mut(&aid).ok_or("No animation")?;if i<a.events.len(){a.events.remove(i);}Ok(())});self.selection=Selection::None}}
    _=>{}
   }
  }
+ fn toggle_learn(&mut self){
+  if self.busy()||self.dialog.is_some()||self.canvas_drag.is_some()||self.timeline_drag.is_some(){return}
+  if self.learn_open{self.learn_open=false;if let Some(c)=&mut self.learn{c.pause();}}
+  else{self.finish_gesture();self.learn.get_or_insert_with(course::Course::new);self.learn_open=true;}
+ }
  fn keys(&mut self,ctx:&Context){
-  if self.dialog.is_some()||ctx.egui_wants_keyboard_input()||self.busy(){return}
-  let key=|k|ctx.input(|i|i.key_pressed(k));let mods=ctx.input(|i|i.modifiers);
-  if mods.command&&key(egui::Key::Z){if mods.shift{self.redo()}else{self.undo()}}else if mods.command&&key(egui::Key::Y){self.redo()}
-  if mods.command&&key(egui::Key::S){self.save(ctx,mods.shift)}
-  if mods.command&&key(egui::Key::O){self.perform_pending(ctx,Pending::Open)}
-  if mods.command&&key(egui::Key::N){self.perform_pending(ctx,Pending::New)}
-  if !mods.command{
-   if key(egui::Key::Space)&&self.mode==Mode::Animate&&self.anim.is_some(){self.playing=!self.playing;self.frame_time=Instant::now();}
-   for (k,t) in [(egui::Key::V,Tool::Select),(egui::Key::B,Tool::Bone),(egui::Key::G,Tool::Move),(egui::Key::R,Tool::Rotate),(egui::Key::A,Tool::Attachment),(egui::Key::M,Tool::Mesh),(egui::Key::H,Tool::Pan)]{if key(k){self.tool=t}}
-   if key(egui::Key::F){self.camera.fit=true}
-   if key(egui::Key::K){self.key_pose()}
-   if key(egui::Key::Delete){self.delete()}
-   if key(egui::Key::F1){self.dialog=Some(Dialog::Help)}
-   if key(egui::Key::F11){let full=ctx.input(|i|i.viewport().fullscreen.unwrap_or(false));ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));}
-  }
+  let text_edit=ctx.memory(|m|m.focused()).and_then(|id|egui::TextEdit::load_state(ctx,id)).is_some();
+  // The event carries modifier state at the instant of key-down. Reading
+  // modifiers from the end of the input frame drops fast Ctrl+Z chords.
+  // A popup from the preceding frame always owns Escape before the workspace.
+  if self.dialog.is_some()||text_edit||self.busy()||self.popup_was_open||egui::Popup::is_any_open(ctx){return}
+  let chord=|wanted:egui::Key,command:bool,shift:bool|ctx.input(|input|input.events.iter().any(|e|matches!(e,egui::Event::Key{key,pressed:true,repeat:false,modifiers,..}if *key==wanted&&(modifiers.command||modifiers.ctrl)==command&&modifiers.shift==shift&&!modifiers.alt)));
+  let key=|k|chord(k,false,false);
+  if chord(egui::Key::Z,true,true)||chord(egui::Key::Y,true,false){self.redo()}
+  else if chord(egui::Key::Z,true,false){self.undo()}
+  if chord(egui::Key::S,true,true){self.save(ctx,true)}else if chord(egui::Key::S,true,false){self.save(ctx,false)}
+  if chord(egui::Key::O,true,false){self.perform_pending(ctx,Pending::Open)}
+  if chord(egui::Key::N,true,false){self.perform_pending(ctx,Pending::New)}
+  if key(egui::Key::Space)&&self.mode==Mode::Animate&&(if self.mix_open{self.selected_mix().is_some()}else{self.anim.is_some()}){self.playing=!self.playing;self.frame_time=Instant::now();}
+  if key(egui::Key::F3){self.toggle_mixer();}
+  for (k,t) in [(egui::Key::V,Tool::Select),(egui::Key::B,Tool::Bone),(egui::Key::G,Tool::Move),(egui::Key::R,Tool::Rotate),(egui::Key::A,Tool::Attachment),(egui::Key::M,Tool::Mesh),(egui::Key::H,Tool::Pan)]{if key(k)&&(!self.mix_open||matches!(t,Tool::Select|Tool::Pan)){self.set_tool(t)}}
+  if self.mesh_active(){for(k,op)in [(egui::Key::Num1,MeshOp::Move),(egui::Key::Num2,MeshOp::Insert),(egui::Key::Num3,MeshOp::Remove),(egui::Key::O,MeshOp::Outline),(egui::Key::W,MeshOp::Weights)]{if key(k){self.set_mesh_op(op)}}if key(egui::Key::Enter)&&self.mesh_op==MeshOp::Outline{self.finish_outline();}}
+  if key(egui::Key::Escape){if self.mix_open{self.toggle_mixer();}else if self.mesh_active()&&self.mesh_op==MeshOp::Outline{self.mesh_outline.clear();self.mesh_op=MeshOp::Move;}else if self.tool==Tool::Mesh&&self.mode==Mode::Setup{self.set_tool(Tool::Select);}else{self.clear_timeline_selection();}}
+  if key(egui::Key::F){self.camera.fit=true}
+  if key(egui::Key::K){self.key_pose()}
+  if key(egui::Key::Delete){self.delete()}
+  if key(egui::Key::F1){self.dialog=Some(Dialog::Help)}
+  if key(egui::Key::F2){self.toggle_learn();}
+  if key(egui::Key::F11){let full=ctx.input(|i|i.viewport().fullscreen.unwrap_or(false));ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));}
  }
  fn tick(&mut self,ctx:&Context){
   if self.playing&&self.mode==Mode::Animate{
    let dt=self.frame_time.elapsed().as_secs_f32().min(0.1);self.frame_time=Instant::now();let prev=self.time;
-   if let Some(a)=self.current_animation(){let duration=a.duration;let looping=a.looping;let mut next=prev+dt;
+   if self.mix_open{if let Some(m)=self.selected_mix(){let d=m.duration;let looping=m.looping;let mut next=prev+dt;let finished=!looping&&next>d;if next>d{if looping{next=next.rem_euclid(d)}else{next=d;}}
+    let event=self.mix_plan.as_ref().and_then(|p|p.last_event(&self.project.scene,m,prev,next,looping)).map(|(i,e)|format!("{} {} · {} · {}",tr("Layer"),i+1,e.name,e.value));
+    if finished{self.playing=false}self.time=next;self.pose_dirty=true;if let Some(event)=event{self.say(event,false)}
+   }else{self.playing=false;}}
+   else if let Some(a)=self.current_animation(){let duration=a.duration;let looping=a.looping;let mut next=prev+dt;
     if next>duration{if looping{next=next.rem_euclid(duration)}else{next=duration;self.playing=false;}}
     let event=self.current_animation().and_then(|a|crossed_events(a,prev,next,looping).last().map(|e|format!("{} · {}",e.name,e.value)));self.time=next;self.pose_dirty=true;if let Some(e)=event{self.say(e,false)}
    }else{self.playing=false}ctx.request_repaint_after(Duration::from_millis(16));
@@ -231,9 +413,13 @@ impl Editor{
  }
  fn prepare_textures(&mut self,ctx:&Context){
   if !std::mem::take(&mut self.texture_dirty){return}
-  let names:Vec<_>=self.draw.items.iter().filter(|d|self.project.scene.slots[d.slot].visible).map(|d|self.project.scene.attachments[d.attachment].texture.clone()).collect();
+  let mut names:Vec<_>=self.draw.items.iter().filter(|d|d.visible||self.onion).map(|d|self.project.scene.attachments[d.attachment].texture.clone()).collect();
+  if self.mesh_active(){if let Some(a)=self.selected_attachment().and_then(|id|self.project.scene.attachment(&id)){names.push(a.texture.clone());}}
+  if self.onion&&self.mode==Mode::Animate{if let Some(a)=self.current_animation(){let dt=1./self.fps.max(1)as f32;
+   for tr in &a.attachment_tracks{for time in [(self.time-dt).max(0.),(self.time+dt).min(a.duration)]{if let Some(Some(id))=sample_discrete(&tr.keys,time){if let Some(attachment)=self.project.scene.attachment(id){names.push(attachment.texture.clone())}}}}
+  }}
   for n in names{let Some(t)=self.project.textures.get(&n)else{continue};if self.textures.get(&n).is_some_and(|(b,_)|Arc::ptr_eq(b,&t.png)){continue}
-   match t.decode(){Ok(img)=>{let h=ctx.load_texture(&n,egui::ColorImage::from_rgba_unmultiplied([img.width()as usize,img.height()as usize],img.as_raw()),egui::TextureOptions::LINEAR);self.textures.insert(n,(t.png.clone(),h));},Err(e)=>self.say(e,true)}
+   match t.decode(){Ok(img)=>{self.alpha_masks.insert(n.clone(),mesh_edit::AlphaMask::from_image(&img));let h=ctx.load_texture(&n,egui::ColorImage::from_rgba_unmultiplied([img.width()as usize,img.height()as usize],img.as_raw()),egui::TextureOptions::LINEAR);self.textures.insert(n,(t.png.clone(),h));},Err(e)=>self.say(e,true)}
   }
  }
  fn header(&mut self,ui:&mut Ui,ctx:&Context){
@@ -247,40 +433,44 @@ impl Editor{
     if menu_row(ui,tr("Save project"),"Ctrl+S",Some(icons::SAVE)).clicked(){ui.close();self.save(ctx,false)}
     if menu_row(ui,tr("Save As"),"Ctrl+Shift+S",Some(icons::COPY)).clicked(){ui.close();self.save(ctx,true)}
     if menu_row(ui,tr("Import image"),"",Some(icons::IMAGE)).clicked(){ui.close();self.import_image(ctx,false)}
+    if menu_row(ui,tr("Edit mesh"),"M",Some(icons::MESH)).clicked(){ui.close();self.enter_mesh()}
     rule(ui);for (label,kind)in [(tr("Export runtime"),0),(tr("Export texture atlas"),1),(tr("Export animation sequence"),2)]{if menu_row(ui,label,"",Some(icons::EXPORT)).clicked(){ui.close();self.export(ctx,kind)}}
-    rule(ui);if menu_row(ui,tr("File path…"),"",Some(icons::FOLDER)).clicked(){ui.close();self.draft_value.clear();self.path_action=0;self.dialog=Some(Dialog::FilePath);}
+    rule(ui);if menu_row(ui,tr("File path…"),"",Some(icons::FOLDER)).clicked(){ui.close();self.draft_value.clear();self.path_action=0;self.say("",false);self.dialog=Some(Dialog::FilePath);}
+    if menu_row(ui,tr("Animation mixer"),"F3",Some(icons::BLEND)).clicked(){ui.close();self.toggle_mixer();}
+    if menu_row(ui,tr("Learn animation"),"F2",Some(icons::FIGURE)).clicked(){ui.close();self.toggle_learn();}
     if menu_row(ui,tr("Keyboard shortcuts"),"F1",Some(icons::KEYBOARD)).clicked(){ui.close();self.dialog=Some(Dialog::Help)}
    });
    let title=format!("{}{}",self.project.name,if self.dirty(){" •"}else{""});
-   let max=(ui.available_width()*0.22).clamp(75.,220.);
+   let max=(ui.available_width()*0.24).clamp(75.,260.);
    let(r,drag)=ui.allocate_exact_size(vec2(max,34.),egui::Sense::click_and_drag());
    if drag.drag_started(){ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);}
    if drag.double_clicked(){let max=ctx.input(|i|i.viewport().maximized.unwrap_or(false));ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max));}
-   ui.painter().with_clip_rect(r).text(r.left_center()+vec2(4.,0.),egui::Align2::LEFT_CENTER,title,bold(14.),t.text);
+   let mut job=egui::text::LayoutJob::simple(title.clone(),bold(14.),t.text,(r.width()-8.).max(1.));job.wrap.max_rows=1;job.wrap.break_anywhere=true;job.break_on_newline=false;let galley=ui.painter().layout_job(job);ui.painter().with_clip_rect(r).galley(pos2(r.left()+4.,r.center().y-galley.size().y*0.5),galley,t.text);drag.on_hover_text(title);
    ui.add_enabled_ui(!self.undo.is_empty(),|ui|if icon(ui,icons::UNDO,false,32.,tr("Undo"),"Ctrl+Z").clicked(){self.undo()});
    ui.add_enabled_ui(!self.redo.is_empty(),|ui|if icon(ui,icons::REDO,false,32.,tr("Redo"),"Ctrl+Shift+Z").clicked(){self.redo()});
    if icon(ui,icons::SAVE,false,30.,tr("Save project"),"Ctrl+S").clicked(){self.save(ctx,false)}
    if ui.available_width()>430.&&icon(ui,icons::IMAGE,false,30.,tr("Import image"),"").clicked(){self.import_image(ctx,false)}
+   if ui.available_width()>400.&&icon(ui,icons::FIGURE,self.learn_open,30.,tr("Learn animation"),"F2").clicked(){self.toggle_learn();}
    if let Some(m)=segment(ui,tr("Setup"),tr("Animate"),self.mode==Mode::Animate){self.set_mode(if m{Mode::Animate}else{Mode::Setup})}
    ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
     if icon(ui,icons::X,false,32.,tr("Close"),"").clicked(){self.perform_pending(ctx,Pending::Quit)}
     let max=ctx.input(|i|i.viewport().maximized.unwrap_or(false));if icon(ui,icons::MAXIMIZE,false,29.,tr("Maximize"),"").clicked(){ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max));}
     if icon(ui,icons::MINUS,false,27.,tr("Minimize"),"").clicked(){ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));}
     if ui.available_width()>42.&&icon(ui,if self.dark{icons::SUN}else{icons::MOON},false,28.,tr("Theme"),"").clicked(){self.dark=!self.dark;apply(ctx,self.dark)}
-    if ui.available_width()>32.&&icon(ui,icons::LANGUAGES,false,28.,tr("Language"),"").clicked(){self.vi=!self.vi;i18n::set_vi(self.vi)}
+    if ui.available_width()>32.&&icon(ui,icons::LANGUAGES,false,28.,tr("Language"),"").clicked(){self.vi=!self.vi;i18n::set_vi(self.vi);if !self.bad{self.status.clear();}if let Err(e)=i18n::persist_language(self.vi){self.say(format!("{}: {e}",tr("Could not save language preference")),true);}}
    });
   });
  }
  fn rail(&mut self,ui:&mut Ui){
-  let size=if ui.available_height()<360.{(ui.available_height()/11.).clamp(23.,32.)}else{36.};if size<36.{ui.spacing_mut().item_spacing.y=1.;}
-  for (t,i,n,k)in [(Tool::Select,icons::POINTER,tr("Select"),"V"),(Tool::Bone,icons::BONE,tr("Draw bone"),"B"),(Tool::Move,icons::MOVE,tr("Move"),"G"),(Tool::Rotate,icons::ROTATE,tr("Rotate"),"R"),(Tool::Attachment,icons::IMAGE,tr("Attachment"),"A"),(Tool::Mesh,icons::MESH,tr("Mesh vertices"),"M"),(Tool::Pan,icons::HAND,tr("Pan"),"H")]{if icon(ui,i,self.tool==t,size,n,k).clicked(){self.tool=t}}
+  let size=if ui.available_height()<420.{(ui.available_height()/11.).clamp(23.,32.)}else{36.};if size<36.{ui.spacing_mut().item_spacing.y=1.;}
+  for (t,i,n,k)in [(Tool::Select,icons::POINTER,tr("Select"),"V"),(Tool::Bone,icons::BONE,tr("Draw bone"),"B"),(Tool::Move,icons::MOVE,tr("Move"),"G"),(Tool::Rotate,icons::ROTATE,tr("Rotate"),"R"),(Tool::Attachment,icons::IMAGE,tr("Attachment"),"A"),(Tool::Mesh,icons::MESH,if self.mode==Mode::Setup{tr("Edit mesh")}else{tr("Mesh deform")},"M"),(Tool::Pan,icons::HAND,tr("Pan"),"H")]{ui.add_enabled_ui(!self.mix_open||matches!(t,Tool::Select|Tool::Pan),|ui|if icon(ui,i,self.tool==t,size,n,k).clicked(){self.set_tool(t)});}
   rule(ui);if icon(ui,icons::FIT,false,size,tr("Fit artwork"),"F").clicked(){self.camera.fit=true}
   if icon(ui,icons::EYE,self.show_bones,size,tr("Show bones"),"").clicked(){self.show_bones=!self.show_bones}
   if icon(ui,icons::GRID,self.show_grid,size,tr("Show grid"),"").clicked(){self.show_grid=!self.show_grid}
  }
  fn dialog(&mut self,ctx:&Context){
   let Some(d)=self.dialog.clone()else{return};let mut close=false;
-  let name=match d{Dialog::Confirm(_)=>tr("Unsaved changes"),Dialog::Animation=>tr("New animation"),Dialog::Ik=>tr("Two-bone IK"),Dialog::Event=>tr("New event"),Dialog::Help=>tr("Keyboard shortcuts"),Dialog::FilePath=>tr("File path…"),Dialog::RefreshResize(_)=>tr("Accept resized textures?")};
+  let name=match d{Dialog::Confirm(_)=>tr("Unsaved changes"),Dialog::Animation=>tr("New animation"),Dialog::Ik=>tr("Two-bone IK"),Dialog::LiveConstraint(0)=>tr("Transform constraint"),Dialog::LiveConstraint(1)=>tr("Path constraint"),Dialog::LiveConstraint(2)=>tr("Clipping window"),Dialog::LiveConstraint(_)=>tr("Flexible IK"),Dialog::Event=>tr("New event"),Dialog::Help=>tr("Keyboard shortcuts"),Dialog::FilePath=>tr("File path…"),Dialog::RefreshResize(_)=>tr("Accept resized textures?"),Dialog::MeshReplace=>tr("Replace mesh?")};
   let t=theme();
   let w=egui::Modal::new(egui::Id::unique("ply-dialog")).frame(egui::Frame::new().fill(t.panel).corner_radius(14).stroke(egui::Stroke::new(1.,t.line)).inner_margin(18).shadow(shadow())).backdrop_color(Color32::from_black_alpha(if self.dark{100}else{45}));
   let resp=w.show(ctx,|ui|{
@@ -293,14 +483,33 @@ impl Editor{
     Dialog::Ik=>{note(ui,tr("Select a connected upper and lower bone, and an independent target."));let mut opts=vec![(None,tr("Choose bone").to_owned())];opts.extend(self.project.scene.bones.iter().map(|b|(Some(b.id.clone()),b.name.clone())));
      for(label,id,v)in [(tr("Upper"),"ik-u",&mut self.draft_upper),(tr("Lower"),"ik-l",&mut self.draft_lower),(tr("Target"),"ik-t",&mut self.draft_target)]{ui.horizontal(|ui|{ui.label(label);combo(ui,id,v,&opts,190.);});}
      if button(ui,tr("Create IK"),true).clicked(){if let (Some(u),Some(l),Some(t))=(self.draft_upper.clone(),self.draft_lower.clone(),self.draft_target.clone()){let mut id=None;if self.edit(true,|p|{id=Some(p.add_ik(&u,&l,&t)?);Ok(())}){self.selection=Selection::Ik(id.unwrap());self.tree=Tree::Ik;close=true}}else{self.say(tr("Choose all three bones"),true)}}}
+    Dialog::LiveConstraint(kind)=>{
+     let mut opts=vec![(None,tr("Choose bone").to_owned())];opts.extend(self.project.scene.bones.iter().map(|b|(Some(b.id.clone()),b.name.clone())));
+     let mut slots=vec![(None,tr("Choose slot").to_owned())];slots.extend(self.project.scene.slots.iter().map(|s|(Some(s.id.clone()),s.name.clone())));
+     let labels=match kind{0=>[tr("Driven bone"),tr("Target"),""],1=>[tr("Follower"),tr("Path anchor"),tr("Position driver (optional)")],2=>[tr("Mask bone"),tr("First slot"),tr("Last slot")],_=>[tr("Upper"),tr("Target"),tr("Lower (optional)")]};
+     for (i,(label,v)) in labels.into_iter().zip([&mut self.draft_upper,&mut self.draft_lower,&mut self.draft_target]).enumerate(){if label.is_empty(){continue}note(ui,label);combo(ui,("live-create",kind,i),v,if kind==2&&i>0{&slots}else{&opts},ui.available_width());}
+     if kind==1{note(ui,tr("Use a separate bone’s X value to animate travel along the path."));}
+     if kind==3{note(ui,tr("Leave the lower bone empty for single-bone IK. Stretch is optional."));}
+     if button(ui,tr("Create"),true).clicked(){let mut out=None;let first=self.draft_upper.clone();let second=self.draft_lower.clone();let third=self.draft_target.clone();
+      if let (Some(bone),Some(target))=(first,second){
+       if self.edit(true,|p|{let id=p.id("constraint");match kind{
+        0=>{p.scene.transform_constraints.push(ply::constraints::TransformConstraint{id:id.clone(),name:"Transform".into(),bone,target,translate_mix:1.,rotate_mix:1.,scale_mix:0.,offset:Transform::default()});},
+        1=>{p.scene.path_constraints.push(ply::constraints::PathConstraint{id:id.clone(),name:"Path".into(),closed:false,points:[(0.,0.),(60.,-50.),(140.,50.),(200.,0.)].into_iter().map(|(x,y)|ply::constraints::PathPoint::at(target.clone(),x,y)).collect(),followers:vec![ply::constraints::PathFollower{bone,position:0.,rotation_offset:0.}],driver:third,position:0.,translate_mix:1.,rotate_mix:1.});},
+        2=>{let end=third.ok_or("Choose the last slot.")?;p.scene.clipping.push(ply::clipping::ClipWindow{id:id.clone(),name:"Clipping window".into(),bone,polygon:vec![[-60.,-60.],[60.,-60.],[60.,60.],[-60.,60.]],start_slot:target,end_slot:end});}
+        _=>{p.scene.live_ik.push(ply::constraints::LiveIk{id:id.clone(),name:"Flexible IK".into(),upper:bone,lower:third,target,mix:1.,bend:1,stretch:false,max_stretch:1.5});}
+       }out=Some(id);Ok(())}){self.set_selection(Selection::Ik(out.unwrap()));self.tree=Tree::Ik;self.set_mode(Mode::Setup);self.constraint_point=0;self.constraint_follower=0;self.constraint_weight_bone=None;self.constraint_reveal=true;close=true;}
+      }else{self.say(tr("Choose all required references"),true)}
+     }
+    }
     Dialog::Event=>{ui.label(tr("Name"));ui.text_edit_singleline(&mut self.draft_name);ui.label(tr("Value"));ui.text_edit_singleline(&mut self.draft_value);if button(ui,tr("Add event"),true).clicked(){if let Some(a)=self.anim.clone(){let name=self.draft_name.trim().to_owned();let value=self.draft_value.clone();let time=self.time;if name.is_empty(){self.say(tr("Event needs a name"),true)}else if self.edit(true,|p|{let a=p.scene.animation_mut(&a).ok_or("No animation")?;a.events.push(Event{time,name,value});a.events.sort_by(|a,b|a.time.total_cmp(&b.time));Ok(())}){close=true}}}}
     Dialog::RefreshResize(i)=>{note(ui,tr("Resized images replace texture pixels but keep existing geometry and weights. Crop-origin changes retain the current rig anchor."));if button(ui,tr("Accept resized textures"),true).clicked(){self.refresh_link(ctx,i,true);close=true}}
+    Dialog::MeshReplace=>{note(ui,tr("Replacing this mesh discards its current topology, weights and deform keys. Undo can restore them."));ui.horizontal(|ui|{if button(ui,tr("Replace mesh"),true).clicked(){if let Some((id,mesh))=self.pending_mesh.take(){self.apply_mesh(id,mesh,true);if self.pending_mesh_fallback{self.say(tr("Auto-fit used a regular grid to avoid poor triangles."),false);self.pending_mesh_fallback=false;}}close=true}if button(ui,tr("Cancel"),false).clicked(){self.pending_mesh=None;self.pending_mesh_fallback=false;close=true}});}
     Dialog::FilePath=>{let choices=[(0,tr("Open project or Smock manifest").into()),(1,tr("Save As").into()),(2,tr("Export runtime").into()),(3,tr("Export texture atlas").into()),(4,tr("Export animation sequence").into())];combo(ui,"path-action",&mut self.path_action,&choices,280.);note(ui,tr("Enter a local file path or new export folder."));let r=ui.text_edit_singleline(&mut self.draft_value);if button(ui,tr("Continue"),true).clicked()||(r.lost_focus()&&ctx.input(|i|i.key_pressed(egui::Key::Enter))){let path=PathBuf::from(self.draft_value.trim());if !path.as_os_str().is_empty(){let action=self.path_action;close=true;self.dialog=None;match action{0=>{self.perform_pending(ctx,Pending::OpenAt(path));if self.dialog.is_some(){close=false;}},1=>self.save_to_path(ctx,path),k=>self.export_to_path(ctx,path,k-2)}}}}
-    Dialog::Help=>{for(k,v)in [("Ctrl+N",tr("New project")),("Ctrl+O",tr("Open project or Smock manifest")),("Ctrl+S",tr("Save project")),("Ctrl+Z",tr("Undo")),("Ctrl+Shift+Z",tr("Redo")),("V / B / G / R",tr("Select / Bone / Move / Rotate")),("A / M / H",tr("Attachment / Mesh / Pan")),("F",tr("Fit canvas")),("K",tr("Key pose")),("Space",tr("Play / pause")),("Delete",tr("Delete selection")),("F11",tr("Fullscreen"))]{ui.horizontal(|ui|{ui.label(egui::RichText::new(k).font(bold(12.)).color(theme().dim));ui.label(v);});}}
+    Dialog::Help=>{for(k,v)in [("Ctrl+N",tr("New project")),("Ctrl+O",tr("Open project or Smock manifest")),("Ctrl+S",tr("Save project")),("Ctrl+Z",tr("Undo")),("Ctrl+Shift+Z",tr("Redo")),("V / B / G / R",tr("Select / Bone / Move / Rotate")),("A / M / H",tr("Attachment / Mesh / Pan")),("F",tr("Fit canvas")),("K",tr("Key pose")),("Space",tr("Play / pause")),("Delete",tr("Delete selection")),("F2",tr("Learn animation")),("F11",tr("Fullscreen"))]{ui.horizontal(|ui|{ui.label(egui::RichText::new(k).font(bold(12.)).color(theme().dim));ui.label(v);});}}
    }
    if self.bad&&!self.status.is_empty(){ui.label(egui::RichText::new(&self.status).color(theme().bad).size(12.));}
   });
-  if close||resp.should_close(){self.dialog=None}
+  if close||resp.should_close(){if matches!(self.dialog,Some(Dialog::MeshReplace)){self.pending_mesh=None;self.pending_mesh_fallback=false;}self.dialog=None}
  }
 }
 fn safe_name(s:&str)->String{let n=s.chars().map(|c|if c.is_alphanumeric()||c=='-'||c=='_'{c}else{'-'}).take(64).collect::<String>();if n.is_empty(){"ply".into()}else{n}}
@@ -309,12 +518,17 @@ impl eframe::App for Editor{
   let ctx=ui.ctx().clone();self.poll(&ctx);if ctx.input(|i|i.viewport().close_requested())&&!self.quit{ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);if self.busy(){self.say(tr("Wait for the active file operation to finish."),true);}else{self.perform_pending(&ctx,Pending::Quit);}}
   self.keys(&ctx);self.tick(&ctx);self.prepare_textures(&ctx);
   let full=ui.max_rect();ui.painter().rect_filled(full,0.,theme().table);
-  let h=full.height();let w=full.width();let top=44.;let rail=46.;let side=264f32.min((w*0.36).max(210.));let th=self.timeline_h.min(if h<720.&&self.timeline_h==220.{h*0.32}else{self.timeline_h}).clamp(138.,(h-180.).max(138.));let main_bottom=full.bottom()-th-5.;
+  let h=full.height();let w=full.width();let top=44.;let rail=46.;
+  let dock_width=if self.learn_open{self.learn_width.clamp(218.,(w-570.).clamp(218.,360.))}else{0.};
+  let work_left=full.left()+if self.learn_open{dock_width+5.}else{0.};
+  let work_width=full.right()-work_left;
+  let side=264f32.min((work_width*0.36).max(202.));let mesh_workspace=self.tool==Tool::Mesh&&self.mode==Mode::Setup;
+  let th=if mesh_workspace{30.}else if self.timeline_collapsed{42.}else{let desired=if self.mix_open&&self.timeline_h==220.{220.}else{self.timeline_h.min(if h<720.&&self.timeline_h==220.{h*0.25}else{self.timeline_h})};desired.clamp(110.,(h-325.).max(110.))};let main_bottom=full.bottom()-th-5.;
   let head=Rect::from_min_max(full.min,pos2(full.right(),full.top()+top));
-  let body=Rect::from_min_max(pos2(full.left()+rail,head.bottom()),pos2(full.right()-side,main_bottom));
-  let tools=Rect::from_min_max(pos2(full.left(),head.bottom()),pos2(full.left()+rail,main_bottom));
+  let body=Rect::from_min_max(pos2(work_left+rail,head.bottom()),pos2(full.right()-side,main_bottom));
+  let tools=Rect::from_min_max(pos2(work_left,head.bottom()),pos2(work_left+rail,main_bottom));
   let right=Rect::from_min_max(pos2(body.right(),body.top()),pos2(full.right(),body.bottom()));
-  let timeline=Rect::from_min_max(pos2(full.left(),main_bottom+5.),full.max);
+  let timeline=Rect::from_min_max(pos2(work_left,main_bottom+5.),full.max);
   let t=theme();for r in [head,tools,right,timeline]{ui.painter().rect_filled(r,0.,t.panel);}
   ui.painter().line_segment([pos2(full.left(),head.bottom()),pos2(full.right(),head.bottom())],egui::Stroke::new(1.,t.line));
   ui.painter().line_segment([pos2(body.right(),body.top()),pos2(body.right(),body.bottom())],egui::Stroke::new(1.,t.line));
@@ -323,13 +537,53 @@ impl eframe::App for Editor{
   {let mut child=child(ui,"rail",tools.shrink2(vec2(5.,7.)));if busy{child.disable();}self.rail(&mut child);}
   {let mut child=child(ui,"canvas",body);if busy{child.disable();}canvas::show(self,&mut child,body);}
   {let mut child=child(ui,"inspector",right.shrink2(vec2(10.,7.)));if busy{child.disable();}inspector::show(self,&mut child,right.shrink2(vec2(10.,7.)),&ctx);}
-  let grip=Rect::from_min_max(pos2(full.left(),main_bottom),pos2(full.right(),main_bottom+5.));
-  let r=ui.interact(grip,egui::Id::unique("timeline-divider"),egui::Sense::drag());ui.painter().rect_filled(grip,0.,if r.hovered(){t.hover}else{t.line});
-  if r.dragged(){self.timeline_h=(self.timeline_h-r.drag_delta().y).clamp(138.,(h-180.).max(138.));ctx.request_repaint();}if r.double_clicked(){self.timeline_h=220.;}
-  {let mut child=child(ui,"timeline",timeline.shrink2(vec2(7.,4.)));if busy{child.disable();}timeline::show(self,&mut child,timeline.shrink2(vec2(7.,4.)),&ctx);}
+  let grip=Rect::from_min_max(pos2(work_left,main_bottom),pos2(full.right(),main_bottom+5.));
+  if mesh_workspace{ui.painter().rect_filled(grip,0.,t.line);let text=if self.status.is_empty(){tr("Setup · mesh workspace")}else{&self.status};ui.painter().with_clip_rect(Rect::from_min_max(timeline.min,pos2((timeline.right()-170.).max(timeline.left()+100.),timeline.bottom()))).text(timeline.left_center()+vec2(9.,0.),egui::Align2::LEFT_CENTER,text,font(12.),if self.bad{t.bad}else{t.dim});ui.painter().text(timeline.right_center()-vec2(9.,0.),egui::Align2::RIGHT_CENTER,tr("M · Mesh   Esc · Exit"),font(11.),t.dim);}
+  else{
+   let r=ui.interact(grip,egui::Id::unique("timeline-divider"),egui::Sense::drag());ui.painter().rect_filled(grip,0.,if r.hovered(){t.hover}else{t.line});
+   if r.dragged(){self.timeline_collapsed=false;self.timeline_h=(th-r.drag_delta().y).clamp(110.,(h-325.).max(110.));ctx.request_repaint();}if r.double_clicked(){self.timeline_collapsed=!self.timeline_collapsed;ctx.request_repaint();}if r.hovered(){ctx.set_cursor_icon(egui::CursorIcon::ResizeVertical);}r.on_hover_text(tr("Drag to resize · double-click to collapse"));
+   {let mut child=child(ui,"timeline",timeline.shrink2(vec2(7.,4.)));if busy{child.disable();}if self.mix_open{super::mixer::show(self,&mut child,timeline.shrink2(vec2(7.,4.)));}else{timeline::show(self,&mut child,timeline.shrink2(vec2(7.,4.)),&ctx);}}
+  }
   if ctx.input(|i|i.pointer.any_released())&&self.canvas_drag.is_none()&&self.timeline_drag.is_none(){self.finish_gesture();}
+  if self.learn_open&&dock_width>0.{
+   let dock=Rect::from_min_max(pos2(full.left(),head.bottom()),pos2(full.left()+dock_width,full.bottom()));
+   let grip=Rect::from_min_max(pos2(dock.right(),dock.top()),pos2(work_left,dock.bottom()));
+   let drag=ui.interact(grip,egui::Id::unique("learn-divider"),egui::Sense::drag());
+   ui.painter().rect_filled(grip,0.,if drag.hovered(){t.hover}else{t.line});
+   if drag.dragged(){self.learn_width=(dock_width+drag.drag_delta().x).clamp(218.,(w-570.).clamp(218.,360.));ctx.request_repaint();}
+   if drag.double_clicked(){self.toggle_learn();ctx.request_repaint();}
+   if drag.hovered(){ctx.set_cursor_icon(egui::CursorIcon::ResizeHorizontal);}
+   drag.on_hover_text(tr("Drag to resize · double-click to collapse"));
+   if let Some(mut c)=self.learn.take(){
+    let action={let mut sub=child(ui,"learn-dock",dock);if busy{ sub.disable();}c.dock(&mut sub,dock,Some(self))};
+    if !busy&&self.dialog.is_none(){if let Some(f)=c.active_focus(){
+     let region=match f{course::Focus::Canvas=>body,course::Focus::Inspector=>right,course::Focus::Timeline=>timeline,course::Focus::Header=>head};
+     let color=if self.dark{Color32::from_rgb(92,174,164)}else{Color32::from_rgb(29,117,108)};
+     let a=region.left_top()+vec2(1.5,1.5);let b=region.right_bottom()-vec2(1.5,1.5);
+     for (p,dx,dy) in [(a,1.,1.),(b,-1.,-1.)]{ui.painter().line_segment([p,p+vec2(dx*14.,0.)],egui::Stroke::new(2.,color));ui.painter().line_segment([p,p+vec2(0.,dy*14.)],egui::Stroke::new(2.,color));}
+    }}
+    if !busy&&self.dialog.is_none()&&self.mode==Mode::Setup{if let Some((a,b))=c.target_guide(){
+     let canvas=self.project.scene.canvas;
+     let origin=body.center()+self.camera.pan-vec2(canvas.width as f32,canvas.height as f32)*0.5*self.camera.zoom;
+     let screen=|v:GVec|origin+vec2(v.x,v.y)*self.camera.zoom;
+     let p=ui.painter().with_clip_rect(body);let a=screen(a);let b=screen(b);
+     let color=if self.dark{Color32::from_rgb(118,221,207)}else{Color32::from_rgb(21,111,104)};
+     let d=b-a;let length=d.length();let dir=d/length.max(0.001);
+     if length>24.{for k in 0..((length-24.)/12.).floor().min(250.) as usize{
+       let s=a+dir*(12.+12.*k as f32);p.line_segment([s,s+dir*5.],egui::Stroke::new(1.5,color));
+     }}
+     for (point,tag) in [(a,"1"),(b,"2")]{
+      p.circle_stroke(point,10.,egui::Stroke::new(4.,t.panel));p.circle_stroke(point,10.,egui::Stroke::new(2.,color));
+      p.circle_filled(point+vec2(15.,-15.),10.,t.panel);p.text(point+vec2(15.,-15.),egui::Align2::CENTER_CENTER,tag,bold(12.),color);
+     }
+    }}
+    self.learn=Some(c);
+    if let Some(a)=action{match a{course::Action::Close=>{self.learn_open=false;ctx.request_repaint();},course::Action::Open(exercise)=>{self.perform_pending(&ctx,Pending::CourseExercise(exercise));ctx.request_repaint();}}}
+   }
+  }
+
   if let Some(w)=&self.worker{let label=tr(w.label);ui.painter().text(pos2(full.right()-side-12.,head.bottom()+12.),egui::Align2::RIGHT_TOP,label,font(12.),t.dim);}
-  self.dialog(&ctx);
+  self.dialog(&ctx);self.popup_was_open=egui::Popup::is_any_open(&ctx);
   let title=format!("{}{} – Ply",self.project.name,if self.dirty(){" •"}else{""});if title!=self.last_title{ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));self.last_title=title;}
  }
 }

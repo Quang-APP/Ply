@@ -98,12 +98,13 @@ impl Project {
     pub fn id(&mut self,prefix:&str)->Id{
         loop{
             let id=format!("{prefix}:{}",self.next_id);self.next_id=self.next_id.wrapping_add(1).max(1);
-            let used=self.scene.bones.iter().any(|x|x.id==id)||self.scene.slots.iter().any(|x|x.id==id)||self.scene.attachments.iter().any(|x|x.id==id)||self.scene.animations.iter().any(|x|x.id==id)||self.scene.skins.iter().any(|x|x.id==id)||self.scene.constraints.iter().any(|x|x.id==id)||self.links.iter().any(|x|x.id==id)||self.textures.contains_key(&format!("textures/{id}.png"));
+            let used=self.scene.bones.iter().any(|x|x.id==id)||self.scene.slots.iter().any(|x|x.id==id)||self.scene.attachments.iter().any(|x|x.id==id)||self.scene.animations.iter().any(|x|x.id==id)||self.scene.skins.iter().any(|x|x.id==id)||self.scene.constraints.iter().any(|x|x.id==id)||self.scene.live_ik.iter().any(|x|x.id==id)||self.scene.transform_constraints.iter().any(|x|x.id==id)||self.scene.path_constraints.iter().any(|x|x.id==id)||self.scene.clipping.iter().any(|x|x.id==id)||self.scene.mixes.iter().any(|x|x.id==id)||self.scene.skin_sets.iter().any(|x|x.id==id)||self.links.iter().any(|x|x.id==id)||self.textures.contains_key(&format!("textures/{id}.png"));
             if !used{return id}
         }
     }
+    pub fn synchronize_version(&mut self){self.scene.synchronize_version();self.version=self.scene.version;}
     pub fn validate(&self)->Result<RigMap>{
-        if self.schema!=PROJECT_SCHEMA||self.version!=VERSION{return Err("Unsupported Ply project version.".into())}
+        if self.schema!=PROJECT_SCHEMA||!matches!(self.version,VERSION|ADVANCED_VERSION|COMPOSITION_VERSION)||self.scene.version!=self.version{return Err("Unsupported Ply project version.".into())}
         let rig=self.scene.validate()?;if self.textures.len()>MAX_ASSETS{return Err("Too many textures.".into())}
         let mut total=0usize;
         for (path,t) in &self.textures{
@@ -131,7 +132,7 @@ impl Project {
         if self.scene.bones[i].parent==parent{return Ok(())}
         let pi=parent.as_ref().map(|p|rig.by_id.get(p).copied().ok_or("Unknown parent")).transpose()?;
         if pi.is_some_and(|p|p==i||rig.is_descendant(p,i)){return Err("A bone cannot be its own ancestor.".into())}
-        if self.scene.constraints.iter().any(|c|c.upper==bone||c.lower==bone){return Err("Remove the IK constraint before changing its chain.".into())}
+        if self.scene.constraints.iter().any(|c|c.upper==bone||c.lower==bone)||self.scene.live_ik.iter().any(|c|c.upper==bone||c.lower.as_deref()==Some(bone)){return Err("Remove the IK constraint before changing its chain.".into())}
         if self.scene.animations.iter().any(|a|a.tracks.iter().any(|t|t.bone==bone&&!t.keys.is_empty())){return Err("Reparent in Setup before animating this bone. Existing animation keys would change meaning.".into())}
         let pose=rig.evaluate(&self.scene,None,0.,false);let m=pi.map(|p|pose.world[p]).unwrap_or(Affine2::IDENTITY);
         let rest=Transform::from_affine(m.inverse()*pose.world[i])?;
@@ -139,10 +140,11 @@ impl Project {
         // Stable topological reorder, preserving IDs and children.
         let mut ordered=Vec::with_capacity(bones.len());let mut done=HashSet::new();
         while !bones.is_empty(){let Some(k)=bones.iter().position(|b|b.parent.as_ref().is_none_or(|p|done.contains(p)))else{return Err("Bone cycle.".into())};let b=bones.remove(k);done.insert(b.id.clone());ordered.push(b)}
-        self.scene.bones=ordered;Ok(())
+        let old=std::mem::replace(&mut self.scene.bones,ordered);if let Err(e)=self.scene.validate(){self.scene.bones=old;return Err(e)}Ok(())
     }
     pub fn delete_bone(&mut self,id:&str)->Result<()>{
-        if self.scene.bones.iter().any(|b|b.parent.as_deref()==Some(id))||self.scene.slots.iter().any(|s|s.bone==id)||self.scene.constraints.iter().any(|c|c.upper==id||c.lower==id||c.target==id)||self.scene.attachments.iter().any(|a|a.mesh.as_ref().is_some_and(|m|m.vertices.iter().any(|v|v.weights.iter().any(|w|w.bone==id)))){return Err("Bone still has children, slots, mesh weights or IK references.".into())}
+        if self.scene.bones.iter().any(|b|b.parent.as_deref()==Some(id))||self.scene.slots.iter().any(|s|s.bone==id)||self.scene.constraints.iter().any(|c|c.upper==id||c.lower==id||c.target==id)||self.scene.live_ik.iter().any(|c|c.upper==id||c.lower.as_deref()==Some(id)||c.target==id)||self.scene.transform_constraints.iter().any(|c|c.bone==id||c.target==id)||self.scene.path_constraints.iter().any(|c|c.driver.as_deref()==Some(id)||c.points.iter().any(|p|p.bone==id||p.weights.iter().any(|w|w.bone==id))||c.followers.iter().any(|f|f.bone==id))||self.scene.clipping.iter().any(|c|c.bone==id)||self.scene.attachments.iter().any(|a|a.mesh.as_ref().is_some_and(|m|m.vertices.iter().any(|v|v.weights.iter().any(|w|w.bone==id)))){return Err("Bone still has children, slots, mesh weights or constraint references.".into())}
+        if self.scene.mixes.iter().any(|m|m.layers.iter().any(|l|l.mask.as_ref().is_some_and(|ids|ids.iter().any(|s|s==id)))){return Err("Remove bone from mix masks before deleting.".into())}
         if self.scene.bones.len()<=1{return Err("Keep at least one root bone.".into())}
         self.scene.bones.retain(|b|b.id!=id);for a in &mut self.scene.animations{a.tracks.retain(|t|t.bone!=id)}Ok(())
     }
@@ -150,7 +152,7 @@ impl Project {
         if self.scene.bone(bone).is_none()||self.scene.slots.len()>=MAX_ASSETS||self.scene.attachments.len()>=MAX_ASSETS{return Err("Invalid bone or attachment limit.".into())}
         let (w,h)=(texture.width,texture.height);let sid=self.id("slot");let aid=self.id("attachment");let path=format!("textures/{}.png",aid.replace(':',"-"));
         self.textures.insert(path.clone(),texture);self.scene.attachments.push(Attachment{id:aid.clone(),name:name.clone(),slot:sid.clone(),texture:path,width:w,height:h,transform,mesh:None});
-        self.scene.slots.push(Slot{id:sid.clone(),name,bone:bone.into(),attachment:Some(aid.clone()),visible,color:[1.;4]});Ok((sid,aid))
+        self.scene.slots.push(Slot{id:sid.clone(),name,bone:bone.into(),attachment:Some(aid.clone()),visible,color:[1.;4]});for a in &mut self.scene.animations{for key in &mut a.draw_order_keys{key.value.push(sid.clone())}}Ok((sid,aid))
     }
     pub fn rebind_slot(&mut self,slot:&str,bone:&str)->Result<()>{
         let rig=self.scene.validate()?;let pose=rig.evaluate(&self.scene,None,0.,false);let i=self.scene.slots.iter().position(|s|s.id==slot).ok_or("Unknown slot")?;
@@ -163,16 +165,19 @@ impl Project {
         self.scene.slots[i].bone=bone.into();Ok(())
     }
     pub fn delete_slot(&mut self,id:&str)->Result<()>{
+        if self.scene.clipping.iter().any(|c|c.start_slot==id||c.end_slot==id){return Err("Remove clipping window references before deleting this slot.".into())}
         let removed:HashSet<_>=self.scene.attachments.iter().filter(|a|a.slot==id).map(|a|a.id.clone()).collect();
         self.scene.slots.retain(|s|s.id!=id);self.scene.attachments.retain(|a|!removed.contains(&a.id));
         for s in &mut self.scene.skins{s.slots.remove(id);}
+        for a in &mut self.scene.animations{a.visibility_tracks.retain(|t|t.slot!=id);a.color_tracks.retain(|t|t.slot!=id);a.attachment_tracks.retain(|t|t.slot!=id);a.deform_tracks.retain(|t|!removed.contains(&t.attachment));for k in &mut a.draw_order_keys{k.value.retain(|s|s!=id);}}
+        self.synchronize_version();
         for l in &mut self.links{l.assets.retain(|a|!removed.contains(&a.attachment))}
         self.prune_textures();Ok(())
     }
     pub fn prune_textures(&mut self){let used:HashSet<_>=self.scene.attachments.iter().map(|a|a.texture.as_str()).collect();self.textures.retain(|k,_|used.contains(k.as_str()));}
     pub fn add_animation(&mut self,name:&str,duration:f32)->Result<Id>{
         if !duration.is_finite()||!(0.01..=3600.).contains(&duration){return Err("Invalid duration.".into())}
-        let id=self.id("animation");self.scene.animations.push(Animation{id:id.clone(),name:name.into(),duration,looping:true,tracks:vec![],events:vec![]});Ok(id)
+        let id=self.id("animation");self.scene.animations.push(Animation::new(id.clone(),name.into(),duration));Ok(id)
     }
     pub fn add_skin(&mut self,name:&str)->Id{let id=self.id("skin");self.scene.skins.push(Skin{id:id.clone(),name:name.into(),slots:BTreeMap::new()});if self.scene.default_skin.is_none(){self.scene.default_skin=Some(id.clone())}id}
     pub fn add_alternate(&mut self,slot:&str,name:String,texture:Texture)->Result<Id>{
@@ -307,29 +312,36 @@ pub fn export_atlas(dest:&Path,p:&Project)->Result<()>{
 pub struct RasterCache{pub decoded:BTreeMap<String,RgbaImage>}
 impl RasterCache{pub fn new(p:&Project)->Result<Self>{let mut decoded=BTreeMap::new();let mut total=0u64;for (n,t) in &p.textures{total+=(t.width as u64)*(t.height as u64);if total>64*1024*1024{return Err("Decoded texture pixel limit exceeded.".into())}decoded.insert(n.clone(),t.decode()?);}Ok(Self{decoded})}}
 pub fn render(p:&Project,rig:&RigMap,pose:&Pose,skin:Option<&str>,cache:&RasterCache)->Result<RgbaImage>{
+    let mut draw=DrawList::new(&p.scene,rig,skin);draw.deform(&p.scene,pose);render_draw(p,&draw,cache)
+}
+pub fn render_draw(p:&Project,draw:&DrawList,cache:&RasterCache)->Result<RgbaImage>{
     let w=p.scene.canvas.width;let h=p.scene.canvas.height;if !dimensions_ok(w,h){return Err("Render size limit.".into())}
     let mut dst=RgbaImage::new(w,h);
-    for s in &p.scene.slots{
-        if !s.visible||s.color[3]<=0.{continue}
-        let Some(a)=p.scene.attachment_for(s,skin)else{continue};
+    for d in &draw.items{
+        if !d.visible||d.color[3]<=0.{continue}
+        let a=&p.scene.attachments[d.attachment];
         let Some(tex)=cache.decoded.get(&a.texture)else{continue};
-        let Some((pos,uv,tri))=pose.vertices(rig,s,a)else{continue};
-        for q in tri.chunks_exact(3){
+        let (positions,uv,indices)=d.render_geometry();
+        for q in indices.chunks_exact(3){
             let (i,j,k)=(q[0]as usize,q[1]as usize,q[2]as usize);
-            triangle(&mut dst,tex,[pos[i],pos[j],pos[k]],[uv[i],uv[j],uv[k]],s.color);
+            triangle(&mut dst,tex,[positions[i],positions[j],positions[k]],[uv[i],uv[j],uv[k]],d.color);
         }
     }Ok(dst)
 }
-fn edge(a:Vec2,b:Vec2,p:Vec2)->f32{(b-a).perp_dot(p-a)}
-fn top_left(a:Vec2,b:Vec2)->bool{let d=b-a;d.y<0.||(d.y==0.&&d.x>0.)}
-fn triangle(dst:&mut RgbaImage,tex:&RgbaImage,mut p:[Vec2;3],mut uv:[Vec2;3],color:[f32;4]){
+fn edge(a:glam::DVec2,b:glam::DVec2,p:glam::DVec2)->f64{(b-a).perp_dot(p-a)}
+fn top_left(a:glam::DVec2,b:glam::DVec2)->bool{let d=b-a;d.y<0.||(d.y==0.&&d.x>0.)}
+fn triangle(dst:&mut RgbaImage,tex:&RgbaImage,p:[Vec2;3],mut uv:[Vec2;3],color:[f32;4]){
+    // Rasterize a common 1/256-pixel lattice in f64. Independently clipped
+    // neighbouring triangles share edge ownership rather than leaving pinholes
+    // or double compositing from f32 intersection roundoff. UV stays continuous.
+    let mut p=p.map(|v|(v.as_dvec2()*256.).round()/256.);
     let mut area=edge(p[0],p[1],p[2]);if !area.is_finite()||area.abs()<1e-6{return}if area<0.{p.swap(1,2);uv.swap(1,2);area=-area;}
     let min=p[0].min(p[1]).min(p[2]);let max=p[0].max(p[1]).max(p[2]);let x0=min.x.floor().max(0.)as u32;let y0=min.y.floor().max(0.)as u32;
-    let x1=max.x.ceil().min(dst.width()as f32).max(0.)as u32;let y1=max.y.ceil().min(dst.height()as f32).max(0.)as u32;
+    let x1=max.x.ceil().min(dst.width()as f64).max(0.)as u32;let y1=max.y.ceil().min(dst.height()as f64).max(0.)as u32;
     let tl=[top_left(p[1],p[2]),top_left(p[2],p[0]),top_left(p[0],p[1])];
-    for y in y0..y1{for x in x0..x1{let a=Vec2::new(x as f32+0.5,y as f32+0.5);let es=[edge(p[1],p[2],a),edge(p[2],p[0],a),edge(p[0],p[1],a)];
+    for y in y0..y1{for x in x0..x1{let a=glam::DVec2::new(x as f64+0.5,y as f64+0.5);let es=[edge(p[1],p[2],a),edge(p[2],p[0],a),edge(p[0],p[1],a)];
         if es.iter().zip(tl).any(|(e,tl)|*e<0.||(*e==0.&&!tl)){continue}
-        let v=(uv[0]*es[0]+uv[1]*es[1]+uv[2]*es[2])/area;let tx=(v.x*tex.width()as f32-0.5).clamp(0.,(tex.width()-1)as f32);let ty=(v.y*tex.height()as f32-0.5).clamp(0.,(tex.height()-1)as f32);
+        let v=uv[0]*(es[0]/area)as f32+uv[1]*(es[1]/area)as f32+uv[2]*(es[2]/area)as f32;let tx=(v.x*tex.width()as f32-0.5).clamp(0.,(tex.width()-1)as f32);let ty=(v.y*tex.height()as f32-0.5).clamp(0.,(tex.height()-1)as f32);
         let ix=tx.floor()as u32;let iy=ty.floor()as u32;let fx=tx-ix as f32;let fy=ty-iy as f32;
         let taps=[(ix,iy,(1.-fx)*(1.-fy)),((ix+1).min(tex.width()-1),iy,fx*(1.-fy)),(ix,(iy+1).min(tex.height()-1),(1.-fx)*fy),((ix+1).min(tex.width()-1),(iy+1).min(tex.height()-1),fx*fy)];
         let mut src=[0f32;4];for (tx,ty,weight) in taps{let c=tex.get_pixel(tx,ty).0;let a=c[3]as f32/255.;src[3]+=a*weight;for i in 0..3{src[i]+=c[i]as f32/255.*a*weight;}}
@@ -339,11 +351,13 @@ fn triangle(dst:&mut RgbaImage,tex:&RgbaImage,mut p:[Vec2;3],mut uv:[Vec2;3],col
     }}
 }
 pub fn export_sequence(dest:&Path,p:&Project,animation:&str,fps:u32,skin:Option<&str>)->Result<usize>{
-    let rig=p.validate()?;let a=p.scene.animation(animation).ok_or("Choose an animation first.")?;
+    let rig=p.validate()?;let a=p.scene.animation(animation);let mix=p.scene.mixes.iter().find(|m|m.id==animation);let (duration,name)=a.map(|a|(a.duration,a.name.as_str())).or_else(||mix.map(|m|(m.duration,m.name.as_str()))).ok_or("Choose an animation first.")?;
+    let plan=mix.map(|m|crate::mixing::MixPlan::new(&p.scene,&rig,m)).transpose()?;let mut scratch=crate::mixing::MixScratch::default();
     if !(1..=60).contains(&fps){return Err("FPS must be 1–60.".into())}
-    let n=(a.duration*fps as f32).ceil().max(1.)as usize;let pixels=n as u64*p.scene.canvas.width as u64*p.scene.canvas.height as u64;
+    let n=(duration*fps as f32).ceil().max(1.)as usize;let pixels=n as u64*p.scene.canvas.width as u64*p.scene.canvas.height as u64;
     if n>600||pixels>512*1024*1024{return Err("Sequence exceeds frame or pixel budget. Reduce duration, canvas size or FPS.".into())}
     let stage=stage_dir(dest)?;let cache=RasterCache::new(p)?;
-    for i in 0..n{let pose=rig.evaluate(&p.scene,Some(a),i as f32/fps as f32,false);let b=encode_png(render(p,&rig,&pose,skin,&cache)?)?;write_file(&stage.0.join(format!("frame-{i:04}.png")),&b)?}
-    write_file(&stage.0.join("sequence.json"),&serde_json::to_vec_pretty(&serde_json::json!({"schema":"ply.sequence","version":1,"animation":a.name,"fps":fps,"frames":n,"pattern":"frame-%04d.png"})).map_err(err)?)?;publish_dir(&stage,dest)?;Ok(n)
+    let mut pose=Pose::default();let mut draw=DrawList::new(&p.scene,&rig,skin);
+    for i in 0..n{let t=i as f32/fps as f32;if let (Some(m),Some(plan))=(mix,&plan){plan.evaluate_into(&p.scene,&rig,m,t,false,&mut pose,&mut scratch);}else{rig.evaluate_into(&p.scene,a,t,false,&mut pose);}draw.deform(&p.scene,&pose);let b=encode_png(render_draw(p,&draw,&cache)?)?;write_file(&stage.0.join(format!("frame-{i:04}.png")),&b)?}
+    write_file(&stage.0.join("sequence.json"),&serde_json::to_vec_pretty(&serde_json::json!({"schema":"ply.sequence","version":1,"animation":name,"fps":fps,"frames":n,"pattern":"frame-%04d.png"})).map_err(err)?)?;publish_dir(&stage,dest)?;Ok(n)
 }

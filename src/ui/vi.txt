@@ -180,3 +180,149 @@ First frame|Khung đầu
 Last frame|Khung cuối
 Previous key|Key trước
 Next key|Key sau
+
+Visibility|Hiển thị
+Key slot|Đặt keyframe lớp gắn
+Key draw order|Đặt keyframe thứ tự vẽ
+Back to front|Từ sau ra trước
+Hidden|Ẩn
+Advanced and multiple keys are edited in the dope sheet.|Keyframe nâng cao và nhiều keyframe được chỉnh trong bảng keyframe.
+Mesh deform|Biến dạng lưới
+Key deform|Đặt keyframe biến dạng
+Reset deform|Đặt lại biến dạng
+Create a mesh in Setup first.|Tạo lưới trong chế độ Thiết lập trước.
+Edit mesh pose|Chỉnh biến dạng lưới
+Keyframes|Keyframe
+Drag selected keys together.|Kéo các keyframe đã chọn cùng nhau.
+Delete keys|Xóa keyframe
+Shift-click to select multiple|Giữ Shift và nhấn để chọn nhiều keyframe
+Learn animation|Học animation
+Drag to resize · double-click to collapse|Kéo để đổi kích thước · nhấp đúp để thu gọn
+Drag to resize panels|Kéo để đổi kích thước bảng
+Expand timeline|Mở dòng thời gian
+Collapse timeline|Thu gọn dòng thời gian
+Timeline options|Tùy chọn dòng thời gian
+Playhead time|Thời gian đầu phát
+Edit mesh|Chỉnh lưới
+Exit mesh|Thoát chỉnh lưới
+Select an attachment to edit its mesh|Chọn ảnh gắn để chỉnh lưới
+Mesh updated|Đã cập nhật lưới
+Replace mesh?|Thay lưới?
+Replace mesh|Thay lưới
+Replacing this mesh discards its current topology, weights and deform keys. Undo can restore them.|Thay lưới sẽ xóa cấu trúc, trọng số và keyframe biến dạng cũ. Có thể hoàn tác.
+Auto-fit mesh|Khớp lưới tự động
+Draw outline|Vẽ viền
+Outline|Viền
+Move vertex|Di chuyển đỉnh
+Insert vertex|Thêm đỉnh
+Remove vertex|Xóa đỉnh
+Weights|Trọng số
+Paint weight|Tô trọng số
+Erase weight|Xóa trọng số
+Radius|Bán kính
+Strength|Cường độ
+Edit|Chỉnh sửa
+Finish outline|Hoàn tất viền
+Click around the artwork. Enter or click the first point to close.|Nhấn quanh hình. Enter hoặc nhấn điểm đầu để khép kín.
+Outline points must stay inside the attachment|Điểm viền phải nằm trong ảnh gắn
+Click inside a triangle, not directly on an edge.|Nhấn bên trong tam giác, không nhấn trên cạnh.
+Dense mesh: use slot binding or paint weights, or reduce the mesh density before automatic binding.|Lưới dày: gắn vào xương của lớp, tô trọng số hoặc giảm mật độ trước khi tự gắn.
+Setup · mesh workspace|Thiết lập · Chỉnh lưới
+M · Mesh   Esc · Exit|M · Lưới   Esc · Thoát
+Auto-fit used a regular grid to avoid poor triangles.|Khớp tự động dùng lưới đều để tránh tam giác xấu.
+Inspect weights|Kiểm tra trọng số
+Could not save language preference|Không thể lưu tùy chọn ngôn ngữ
+Add constraint|Thêm ràng buộc
+Constraints|Ràng buộc
+Transform constraint|Ràng buộc biến đổi
+Path constraint|Ràng buộc đường dẫn
+Clipping window|Khung cắt
+Driven bone|Xương bị điều khiển
+Follower|Xương đi theo
+Path anchor|Xương neo đường
+Position driver (optional)|Xương điều khiển vị trí (tùy chọn)
+Mask bone|Xương khung cắt
+First slot|Slot đầu
+Last slot|Slot cuối
+Choose slot|Chọn slot
+Choose all required references|Chọn đủ tham chiếu
+Use a separate bone’s X value to animate travel along the path.|Dùng giá trị X của một xương riêng để tạo chuyển động trên đường.
+Translation mix|Trộn vị trí
+Rotation mix|Trộn góc
+Scale mix|Trộn tỷ lệ
+Offset|Độ lệch
+Delete constraint|Xóa ràng buộc
+Drag the path points on the canvas in Setup.|Kéo các điểm đường dẫn trên canvas ở chế độ thiết lập.
+Closed path|Đường kín
+No driver|Không có xương điều khiển
+Path position|Vị trí trên đường
+Control points|Điểm điều khiển
+Anchor|Điểm neo
+Handle|Tay nắm
+Add segment|Thêm đoạn
+Remove last segment|Xóa đoạn cuối
+Followers|Xương đi theo
+Rotation offset (°)|Góc lệch (°)
+Add follower|Thêm xương
+Drag polygon vertices in Setup. Only the selected slot range is masked.|Kéo đỉnh đa giác ở chế độ thiết lập. Chỉ các slot được chọn bị cắt.
+Flexible IK|IK linh hoạt
+Single-bone IK|IK một xương
+Lower (optional)|Xương dưới (tùy chọn)
+Leave the lower bone empty for single-bone IK. Stretch is optional.|Để trống xương dưới cho IK một xương. Có thể bật kéo giãn.
+Stretch to target|Kéo giãn tới đích
+Max stretch|Giãn tối đa
+
+
+Create an animation first|Tạo một hoạt ảnh trước
+Animation mixer|Phối hoạt ảnh
+Mixer|Bộ phối
+Back to keyframes|Về khung khóa
+New mix|Tạo bản phối
+Delete mix|Xóa bản phối
+Create a mix to layer clips without changing their keys.|Tạo bản phối để kết hợp hoạt ảnh mà không đổi khung khóa.
+Layer|Lớp
+Clip|Đoạn
+2D blend|Phối 2D
+Override|Ghi đè
+Additive|Cộng thêm
+Layer weight|Trọng số lớp
+Bone mask|Mặt nạ xương
+All bones|Mọi xương
+Clear mask|Xóa mặt nạ
+Move layer earlier|Đưa lớp lên
+Move layer later|Đưa lớp xuống
+Remove layer|Xóa lớp
+Layer timing|Thời gian lớp
+Rate|Tốc độ
+Phase|Pha
+Use mix duration|Dùng độ dài bản phối
+Fade in|Tăng dần
+Fade out|Giảm dần
+Center|Về tâm
+Remove blend point|Xóa điểm phối
+Add blend point|Thêm điểm phối
+Mixer preview · edit source keys in Animate.|Xem bản phối · sửa khung khóa ở Hoạt ảnh.
+Skin set|Bộ skin
+Activate skin set|Dùng bộ skin
+Set default skin set|Bộ skin mặc định
+Components|Thành phần
+Skin component|Skin thành phần
+Move skin earlier|Đưa skin lên
+Move skin later|Đưa skin xuống
+Remove skin component|Bỏ skin thành phần
+Add skin component|Thêm skin thành phần
+Later skins override earlier ones.|Skin phía sau ghi đè skin phía trước.
+Delete skin set|Xóa bộ skin
+New skin|Tạo skin
+New skin set|Tạo bộ skin
+Skin sets|Bộ skin
+Skin|Skin
+Add layer|Thêm lớp
+Start|Bắt đầu
+End|Kết thúc
+Mixed pose|Tư thế phối
+Edit source clips to change keys.|Sửa hoạt ảnh nguồn để đổi khung khóa.
+Path influences|Ảnh hưởng đường dẫn
+No independent follower bone is available.|Không có xương đi theo độc lập phù hợp.
+Shared texture|Ảnh dùng chung
+attachments|ảnh gắn

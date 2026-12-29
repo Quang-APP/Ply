@@ -19,9 +19,18 @@ extends Resource
 @export_storage var skin_ids: PackedStringArray
 @export_storage var skins: Array[Dictionary] = []
 @export_storage var default_skin: int = -1
+@export_storage var skin_set_ids: PackedStringArray
+@export_storage var skin_sets: Array[Dictionary] = []
+@export_storage var default_skin_set: int = -1
+@export_storage var mix_ids: PackedStringArray
+@export_storage var mixes: Array[Dictionary] = []
 @export_storage var animation_ids: PackedStringArray
 @export_storage var animations: Array[Dictionary] = []
 @export_storage var constraints: Array[Dictionary] = []
+@export_storage var live_ik: Array[Dictionary] = []
+@export_storage var transform_constraints: Array[Dictionary] = []
+@export_storage var path_constraints: Array[Dictionary] = []
+@export_storage var clipping: Array[Dictionary] = []
 
 func animation_index(id_or_name: String) -> int:
 	var index := animation_ids.find(id_or_name)
@@ -38,5 +47,24 @@ func skin_index(id_or_name: String) -> int:
 		return index
 	for i in skins.size():
 		if skins[i].name == id_or_name:
+			return i
+	return -1
+
+
+func mix_index(id_or_name: String) -> int:
+	var index := mix_ids.find(id_or_name)
+	if index >= 0:
+		return index
+	for i in mixes.size():
+		if mixes[i].name == id_or_name:
+			return i
+	return -1
+
+func skin_set_index(id_or_name: String) -> int:
+	var index := skin_set_ids.find(id_or_name)
+	if index >= 0:
+		return index
+	for i in skin_sets.size():
+		if skin_sets[i].name == id_or_name:
 			return i
 	return -1

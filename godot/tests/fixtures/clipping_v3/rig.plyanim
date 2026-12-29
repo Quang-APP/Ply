@@ -1,0 +1,355 @@
+{
+  "schema": "ply.runtime",
+  "version": 3,
+  "canvas": {
+    "width": 64,
+    "height": 64
+  },
+  "bones": [
+    {
+      "id": "bone:1",
+      "name": "Root",
+      "parent": null,
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 0.0
+    },
+    {
+      "id": "bone:2",
+      "name": "Mask",
+      "parent": "bone:1",
+      "rest": {
+        "x": 0.0,
+        "y": 0.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "length": 1.0
+    }
+  ],
+  "slots": [
+    {
+      "id": "slot:3",
+      "name": "Clipped",
+      "bone": "bone:1",
+      "attachment": "attachment:4",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "slot:5",
+      "name": "Unaffected",
+      "bone": "bone:1",
+      "attachment": "attachment:6",
+      "visible": true,
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "attachments": [
+    {
+      "id": "attachment:4",
+      "name": "Clipped",
+      "slot": "slot:3",
+      "texture": "textures/attachment-4.png",
+      "width": 48,
+      "height": 48,
+      "transform": {
+        "x": 8.0,
+        "y": 8.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": {
+        "vertices": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "u": 0.0,
+            "v": 0.0,
+            "weights": []
+          },
+          {
+            "x": 16.0,
+            "y": 0.0,
+            "u": 0.33333334,
+            "v": 0.0,
+            "weights": []
+          },
+          {
+            "x": 32.0,
+            "y": 0.0,
+            "u": 0.6666667,
+            "v": 0.0,
+            "weights": []
+          },
+          {
+            "x": 48.0,
+            "y": 0.0,
+            "u": 1.0,
+            "v": 0.0,
+            "weights": []
+          },
+          {
+            "x": 0.0,
+            "y": 16.0,
+            "u": 0.0,
+            "v": 0.33333334,
+            "weights": []
+          },
+          {
+            "x": 16.0,
+            "y": 16.0,
+            "u": 0.33333334,
+            "v": 0.33333334,
+            "weights": []
+          },
+          {
+            "x": 32.0,
+            "y": 16.0,
+            "u": 0.6666667,
+            "v": 0.33333334,
+            "weights": []
+          },
+          {
+            "x": 48.0,
+            "y": 16.0,
+            "u": 1.0,
+            "v": 0.33333334,
+            "weights": []
+          },
+          {
+            "x": 0.0,
+            "y": 32.0,
+            "u": 0.0,
+            "v": 0.6666667,
+            "weights": []
+          },
+          {
+            "x": 16.0,
+            "y": 32.0,
+            "u": 0.33333334,
+            "v": 0.6666667,
+            "weights": []
+          },
+          {
+            "x": 32.0,
+            "y": 32.0,
+            "u": 0.6666667,
+            "v": 0.6666667,
+            "weights": []
+          },
+          {
+            "x": 48.0,
+            "y": 32.0,
+            "u": 1.0,
+            "v": 0.6666667,
+            "weights": []
+          },
+          {
+            "x": 0.0,
+            "y": 48.0,
+            "u": 0.0,
+            "v": 1.0,
+            "weights": []
+          },
+          {
+            "x": 16.0,
+            "y": 48.0,
+            "u": 0.33333334,
+            "v": 1.0,
+            "weights": []
+          },
+          {
+            "x": 32.0,
+            "y": 48.0,
+            "u": 0.6666667,
+            "v": 1.0,
+            "weights": []
+          },
+          {
+            "x": 48.0,
+            "y": 48.0,
+            "u": 1.0,
+            "v": 1.0,
+            "weights": []
+          }
+        ],
+        "triangles": [
+          0,
+          1,
+          5,
+          0,
+          5,
+          4,
+          1,
+          2,
+          6,
+          1,
+          6,
+          5,
+          2,
+          3,
+          7,
+          2,
+          7,
+          6,
+          4,
+          5,
+          9,
+          4,
+          9,
+          8,
+          5,
+          6,
+          10,
+          5,
+          10,
+          9,
+          6,
+          7,
+          11,
+          6,
+          11,
+          10,
+          8,
+          9,
+          13,
+          8,
+          13,
+          12,
+          9,
+          10,
+          14,
+          9,
+          14,
+          13,
+          10,
+          11,
+          15,
+          10,
+          15,
+          14
+        ]
+      }
+    },
+    {
+      "id": "attachment:6",
+      "name": "Unaffected",
+      "slot": "slot:5",
+      "texture": "textures/attachment-6.png",
+      "width": 4,
+      "height": 4,
+      "transform": {
+        "x": 52.0,
+        "y": 52.0,
+        "rotation": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0
+      },
+      "mesh": null
+    }
+  ],
+  "skins": [],
+  "default_skin": null,
+  "animations": [
+    {
+      "id": "animation:7",
+      "name": "Window travel",
+      "duration": 2.0,
+      "loop": true,
+      "tracks": [
+        {
+          "bone": "bone:2",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 0.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 1.0,
+              "value": 8.0,
+              "interpolation": "linear"
+            },
+            {
+              "time": 2.0,
+              "value": 8.0,
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ],
+      "events": [],
+      "draw_order_keys": [
+        {
+          "time": 0.0,
+          "value": [
+            "slot:3",
+            "slot:5"
+          ]
+        },
+        {
+          "time": 1.5,
+          "value": [
+            "slot:5",
+            "slot:3"
+          ]
+        }
+      ]
+    }
+  ],
+  "constraints": [],
+  "clipping": [
+    {
+      "id": "mask",
+      "name": "Window",
+      "bone": "bone:2",
+      "polygon": [
+        [
+          12.0,
+          12.0
+        ],
+        [
+          40.0,
+          12.0
+        ],
+        [
+          40.0,
+          24.0
+        ],
+        [
+          24.0,
+          24.0
+        ],
+        [
+          24.0,
+          40.0
+        ],
+        [
+          12.0,
+          40.0
+        ]
+      ],
+      "start_slot": "slot:3",
+      "end_slot": "slot:5"
+    }
+  ]
+}
