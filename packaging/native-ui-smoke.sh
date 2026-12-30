@@ -12,6 +12,9 @@ cleanup(){ if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/d
 trap cleanup EXIT
 capture(){
   local name="$1" lang="$2" w="$3" h="$4"; shift 4
+  # Independent screenshot profiles: persistent Learn visibility must not leak across fixtures.
+  export XDG_CONFIG_HOME="$home/config/$name"
+  mkdir -p "$XDG_CONFIG_HOME"
   "$app" "$lang" "$@" >"$out/$name.log" 2>&1 & pid=$!
   local window=""
   for attempt in $(seq 1 100); do

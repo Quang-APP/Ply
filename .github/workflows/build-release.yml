@@ -35,6 +35,9 @@ jobs:
       - name: Capture actual native editor and Learn layout
         shell: bash
         run: timeout 120s xvfb-run -a -s "-screen 0 1440x1000x24" bash packaging/native-ui-smoke.sh target/release/ply native-ui-qa
+      - name: Verify real workspace preferences across restart
+        shell: bash
+        run: timeout 90s xvfb-run -a -s "-screen 0 1440x1000x24" bash packaging/preferences-smoke.sh target/release/ply native-ui-qa
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,9 +50,14 @@ jobs:
           sh packaging/linux.sh
           check="$(mktemp -d)"
           tar -xzf dist/ply-*-linux-x86_64.tar.gz -C "$check"
-          mkdir -p "$check/home" "$check/data"
+          mkdir -p "$check/home" "$check/data" "$check/home/.config/ply"
+          cp native-ui-qa/preferences.json "$check/expected-preferences.json"
+          cp "$check/expected-preferences.json" "$check/home/.config/ply/preferences.json"
           cd "$check"/ply-*-linux-x86_64
-          HOME="$check/home" XDG_DATA_HOME="$check/data" sh install.sh
+          HOME="$check/home" XDG_DATA_HOME="$check/data" XDG_CONFIG_HOME="" sh install.sh
+          # A normal reinstall/upgrade must leave existing settings byte-identical.
+          HOME="$check/home" XDG_DATA_HOME="$check/data" XDG_CONFIG_HOME="" sh install.sh
+          cmp "$check/expected-preferences.json" "$check/home/.config/ply/preferences.json"
           cmp assets/course/Klea-LICENSE.md "$check/data/ply/assets/course/Klea-LICENSE.md"
           cmp assets/course/Klea-ATTRIBUTION.txt "$check/data/ply/assets/course/Klea-ATTRIBUTION.txt"
           for notice in Alien-LICENSE.txt Owl-LICENSE.txt Speedy-LICENSE.txt Goblins-LICENSE.txt Mix-and-match-LICENSE.txt Windmill-LICENSE.txt Vine-LICENSE.txt Coin-LICENSE.txt ATTRIBUTION.txt; do
@@ -61,7 +69,8 @@ jobs:
           cmp ply.svg "$check/data/icons/hicolor/scalable/apps/io.github.quangapp.Ply.svg"
           cmp ply-128.png "$check/data/icons/hicolor/128x128/apps/io.github.quangapp.Ply.png"
           "$check/home/.local/bin/ply" --version
-          HOME="$check/home" XDG_DATA_HOME="$check/data" sh uninstall.sh
+          HOME="$check/home" XDG_DATA_HOME="$check/data" XDG_CONFIG_HOME="" sh uninstall.sh
+          cmp "$check/expected-preferences.json" "$check/home/.config/ply/preferences.json"
           test ! -e "$check/data/ply/assets/course/Klea-LICENSE.md"
           test ! -e "$check/data/ply/assets/course/Klea-ATTRIBUTION.txt"
           for notice in Alien-LICENSE.txt Owl-LICENSE.txt Speedy-LICENSE.txt Goblins-LICENSE.txt Mix-and-match-LICENSE.txt Windmill-LICENSE.txt Vine-LICENSE.txt Coin-LICENSE.txt ATTRIBUTION.txt; do

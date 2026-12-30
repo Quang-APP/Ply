@@ -341,3 +341,5 @@ Open reference copy|Mở bản tham khảo
 Undo memory budget reached|Đạt giới hạn bộ nhớ hoàn tác
 Artwork preview unavailable|Không thể xem trước hình
 Loading artwork…|Đang tải hình…
+
+Could not save preferences|Không thể lưu tùy chọn

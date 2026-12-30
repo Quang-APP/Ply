@@ -69,7 +69,7 @@ pub struct Editor {
  preview_desired:std::collections::BTreeMap<String,[u32;2]>,preview_job:Option<PreviewJob>,preview_lru:VecDeque<String>,preview_failed:HashMap<String,(Arc<Vec<u8>>,[u32;2])>,
  pub mesh_op:MeshOp,pub mesh_outline:Vec<GVec>,pub mesh_preview:Option<(Id,u64,PreparedDraw)>,pub mesh_edges:Option<(Id,Arc<Vec<(u32,u32,bool)>>)>,pub mesh_reveal_asset:bool,pub brush_radius:f32,pub brush_strength:f32,pub brush_erase:bool,pub weight_select_only:bool,
  mesh_camera:Option<Camera>,pending_mesh:Option<(Id,Option<Mesh>)>,pending_mesh_fallback:bool,
- learn:Option<course::Course>,reference_return:Option<ParkedPractice>,learn_open:bool,learn_width:f32,course_doc_epoch:u64,course_export_epoch:u64,
+ preferences:super::preferences::Store,learn:Option<course::Course>,reference_return:Option<ParkedPractice>,learn_open:bool,learn_width:f32,course_doc_epoch:u64,course_export_epoch:u64,
  path:Option<PathBuf>,stamp:Option<FileStamp>,revision:u64,next_revision:u64,saved_revision:u64,undo:VecDeque<Snapshot>,redo:Vec<Snapshot>,gesture:Option<Snapshot>,worker:Option<Worker>,after_save:Option<Pending>,quit:bool,last_title:String,popup_was_open:bool,
 }
 fn open_source(path:&Path)->Result<(Project,Option<PathBuf>,Option<FileStamp>)>{
@@ -86,7 +86,16 @@ impl Editor{
   let rig=project.validate().expect("valid project");let pose=rig.evaluate(&project.scene,None,0.,false);let skin=mixing::active_skin(&project.scene).map(str::to_owned);let mut draw=DrawList::new(&project.scene,&rig,skin.as_deref());draw.deform(&project.scene,&pose);
   let selection=project.scene.bones.iter().find(|b|b.name=="Torso").or(project.scene.bones.first()).map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);
   let anim=project.scene.animations.iter().find(|a|a.name=="Wave").or(project.scene.animations.first()).map(|a|a.id.clone());
-  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,frame_time:Instant::now(),pose_dirty:false,selected_link:0,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,learn:None,reference_return:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false}
+  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,frame_time:Instant::now(),pose_dirty:false,selected_link:0,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,preferences:super::preferences::Store::memory(),learn:None,reference_return:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false}
+ }
+ fn with_preferences(mut self,store:super::preferences::Store)->Self{
+  let p=&store.value;self.timeline_h=p.timeline_h;self.timeline_collapsed=p.timeline_collapsed;self.inspector_split=p.inspector_split;self.learn_width=p.learn_width;self.learn_open=p.learn_open;self.show_bones=p.show_bones;self.show_grid=p.show_grid;self.snap=p.snap;self.fps=p.fps;
+  if self.learn_open{self.learn=Some(course::Course::new());}
+  self.preferences=store;self
+ }
+ fn sync_preferences(&mut self,force:bool){
+  let p=&mut self.preferences.value;p.timeline_h=self.timeline_h;p.timeline_collapsed=self.timeline_collapsed;p.inspector_split=self.inspector_split;p.learn_width=self.learn_width;p.learn_open=self.learn_open;p.show_bones=self.show_bones;p.show_grid=self.show_grid;p.snap=self.snap;p.fps=self.fps;
+  if let Err(e)=self.preferences.flush(force){self.say(format!("{}: {e}",tr("Could not save preferences")),true);}
  }
  pub(super) fn course_stamp(&self)->(u64,u64,u64){(self.course_doc_epoch,self.revision,self.course_export_epoch)}
  pub(super) fn course_edit_in_progress(&self)->bool{self.gesture.is_some()}
@@ -339,7 +348,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
     Reply::Open(open_source(&path))
   }),
   Pending::OpenAt(path)=>self.worker(ctx,"Open project",move||Reply::Open(open_source(&path))),
-  Pending::Quit=>{self.quit=true;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
+  Pending::Quit=>{self.sync_preferences(true);self.quit=true;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
  }}
  fn replace(&mut self,p:Project,path:Option<PathBuf>,stamp:Option<FileStamp>){
   self.project=p;self.path=path;self.stamp=stamp;self.revision=0;self.saved_revision=0;self.next_revision=1;self.undo.clear();self.redo.clear();self.gesture=None;self.camera.fit=true;self.textures.clear();self.alpha_masks.clear();self.preview_desired.clear();self.preview_lru.clear();self.preview_failed.clear();self.mode=Mode::Setup;self.mesh_preview=None;self.mesh_outline.clear();self.mesh_camera=None;self.tool=Tool::Select;self.time=0.;self.playing=false;self.skin=mixing::active_skin(&self.project.scene).map(str::to_owned);self.mix_open=false;self.mix_id=None;self.mix_plan=None;self.anim=self.project.scene.animations.first().map(|a|a.id.clone());self.selection=self.project.scene.bones.first().map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);self.reconcile();self.say("",false);self.course_doc_epoch=self.course_doc_epoch.wrapping_add(1);
@@ -589,8 +598,8 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
     if icon(ui,icons::X,false,32.,tr("Close"),"").clicked(){self.perform_pending(ctx,Pending::Quit)}
     let max=ctx.input(|i|i.viewport().maximized.unwrap_or(false));if icon(ui,icons::MAXIMIZE,false,29.,tr("Maximize"),"").clicked(){ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max));}
     if icon(ui,icons::MINUS,false,27.,tr("Minimize"),"").clicked(){ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));}
-    if ui.available_width()>42.&&icon(ui,if self.dark{icons::SUN}else{icons::MOON},false,28.,tr("Theme"),"").clicked(){self.dark=!self.dark;apply(ctx,self.dark)}
-    if ui.available_width()>32.&&icon(ui,icons::LANGUAGES,false,28.,tr("Language"),"").clicked(){self.vi=!self.vi;i18n::set_vi(self.vi);if !self.bad{self.status.clear();}if let Err(e)=i18n::persist_language(self.vi){self.say(format!("{}: {e}",tr("Could not save language preference")),true);}}
+    if ui.available_width()>42.&&icon(ui,if self.dark{icons::SUN}else{icons::MOON},false,28.,tr("Theme"),"").clicked(){self.dark=!self.dark;self.preferences.value.dark=self.dark;apply(ctx,self.dark)}
+    if ui.available_width()>32.&&icon(ui,icons::LANGUAGES,false,28.,tr("Language"),"").clicked(){self.vi=!self.vi;self.preferences.value.vi=self.vi;i18n::set_vi(self.vi);if !self.bad{self.status.clear();}}
    });
   });
  }
@@ -717,16 +726,18 @@ impl eframe::App for Editor{
 
   if let Some(w)=&self.worker{let label=tr(w.label);ui.painter().text(pos2(full.right()-side-12.,head.bottom()+12.),egui::Align2::RIGHT_TOP,label,font(12.),t.dim);}
   self.dialog(&ctx);self.popup_was_open=egui::Popup::is_any_open(&ctx);
+  if !ctx.input(|i|i.pointer.any_down()){self.sync_preferences(false);}
   let title=format!("{}{} – Ply",self.project.name,if self.dirty(){" •"}else{""});if title!=self.last_title{ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));self.last_title=title;}
  }
 }
-pub fn run(open:Option<PathBuf>,dark:bool,vi:bool)->Result<()>{
+pub fn run(open:Option<PathBuf>,dark:Option<bool>,vi:Option<bool>)->Result<()>{
+ let store=super::preferences::Store::open();let dark=dark.unwrap_or(store.value.dark);let vi=vi.unwrap_or(store.value.vi);
  // Match the installed .desktop ID exactly for Wayland and X11 window grouping.
  let pixels=image::load_from_memory(include_bytes!("../../packaging/ply-128.png")).map_err(|e|e.to_string())?.into_rgba8();
  let icon=egui::IconData{width:pixels.width(),height:pixels.height(),rgba:pixels.into_raw()};
  let v=egui::ViewportBuilder::default().with_app_id("io.github.quangapp.Ply").with_icon(icon).with_title("Ply").with_inner_size([1360.,850.]).with_min_inner_size([820.,560.]).with_decorations(false).with_drag_and_drop(true);
  let o=eframe::NativeOptions{viewport:v,renderer:eframe::Renderer::Glow,multisampling:0,persist_window:false,centered:true,..Default::default()};
- eframe::run_native("Ply",o,Box::new(move|cc|Ok(Box::new(Editor::new(cc,open,dark,vi))))).map_err(|e|e.to_string())
+ eframe::run_native("Ply",o,Box::new(move|cc|Ok(Box::new(Editor::new(cc,open,dark,vi).with_preferences(store))))).map_err(|e|e.to_string())
 }
 
 #[cfg(test)]
