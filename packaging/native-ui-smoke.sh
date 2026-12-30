@@ -46,15 +46,88 @@ capture(){
   rm -f "$out/$name-settling.png"
   # Reject an unpainted/blank window. Store actual frame for human visual review.
   test "$(identify -format '%k' "$out/$name.png")" -gt 50
+  if [[ "$name" == overlap-events ]]; then
+    local fixture="$home/overlap-events.ply"
+    xdotool mousemove --window "$window" 635 22 click 1;sleep 0.3
+    xdotool mousemove --window "$window" 778 730 click 1;sleep 0.35
+    import -window "$window" "$out/$name-chooser.png"
+    xdotool mousemove --window "$window" 850 662 click 1;sleep 0.25
+    xdotool mousemove --window "$window" 680 85;sleep 0.25
+    import -window "$window" "$out/$name-second-selected.png"
+    xdotool mousemove --window "$window" 1200 138 click 1 key ctrl+a type "Second edited";sleep 0.3
+    xdotool mousemove --window "$window" 1118 94 click 1;sleep 0.2;xdotool key ctrl+s;sleep 0.9
+    python3 - "$fixture" <<'PYTHON'
+import json,sys
+ev=json.load(open(sys.argv[1]))["scene"]["animations"][0]["events"]
+assert [e["name"] for e in ev]==["First marker","Second edited","Near marker"],ev
+PYTHON
+    cp "$fixture" "$home/overlap-before-delete.ply"
+    xdotool mousemove --window "$window" 778 730 click 1;sleep 0.35
+    xdotool mousemove --window "$window" 850 631 click 1;sleep 0.3
+    xdotool mousemove --window "$window" 1151 247 click 1;sleep 0.4
+    xdotool key ctrl+s;sleep 0.9
+    python3 - "$home/overlap-before-delete.ply" "$fixture" <<'PYTHON'
+import json,sys
+before,after=(json.load(open(f)) for f in sys.argv[1:])
+a,b=before["scene"],after["scene"]
+assert [e["name"] for e in b["animations"][0]["events"]]==["Second edited","Near marker"]
+assert a["bones"]==b["bones"] and a["slots"]==b["slots"] and a["animations"][0]["tracks"]==b["animations"][0]["tracks"]
+print("PASS: native overlapping identical/near-time events individually renamed/deleted; rig and tracks unchanged")
+PYTHON
+    xdotool mousemove --window "$window" 680 85;sleep 0.3
+    import -window "$window" "$out/$name-after-delete.png"
+    kill "$pid";wait "$pid" 2>/dev/null||:;pid="";return 0
+  fi
+  # Real grouped Dope Sheet controls on sparse and dense licensed samples.
+  if [[ "$name" == dope-* ]]; then
+    xdotool mousemove --window "$window" 635 22 click 1;sleep 0.3
+    xdotool mousemove --window "$window" 680 627 sleep 0.15 mousedown 1 sleep 0.20 mousemove --window "$window" 680 460 sleep 0.30 mouseup 1;sleep 0.4
+    local height summary_y ruler_y toolbar_y
+    height="$(python3 - "$XDG_CONFIG_HOME/ply/preferences.json" <<'PYTHON'
+import json,sys
+p=json.load(open(sys.argv[1]));h=p["timeline_h"]
+assert h>320,(h,p)
+print(round(h))
+PYTHON
+)"
+    summary_y=$((850-height+76));ruler_y=$((summary_y-24));toolbar_y=$((850-height+21))
+    xdotool mousemove --window "$window" 680 85;sleep 0.25
+    import -window "$window" "$out/$name-overview.png"
+    xdotool mousemove --window "$window" 19 "$((summary_y+48))" click 1 mousemove --window "$window" 680 85;sleep 0.3
+    import -window "$window" "$out/$name-expanded.png"
+    if cmp -s "$out/$name-overview.png" "$out/$name-expanded.png";then echo "Bone channel disclosure did not expand";return 1;fi
+    xdotool mousemove --window "$window" 188 "$ruler_y" click 1;sleep 0.35
+    import -window "$window" "$out/$name-filters.png"
+    xdotool key Escape;sleep 0.25
+    xdotool mousemove --window "$window" 204 "$((summary_y+55))" sleep 0.15 mousedown 1 sleep 0.20 mousemove --window "$window" 264 "$((summary_y+55))" sleep 0.30 mouseup 1;sleep 0.35
+    python3 - "$XDG_CONFIG_HOME/ply/preferences.json" <<'PYTHON'
+import json,sys
+p=json.load(open(sys.argv[1]));assert 250<p["timeline_label_width"]<265,p
+PYTHON
+    xdotool mousemove --window "$window" 680 85;sleep 0.25
+    import -window "$window" "$out/$name-width.png"
+    xdotool mousemove --window "$window" 1264 832 click --repeat 2 1 mousemove --window "$window" 680 85;sleep 0.35
+    import -window "$window" "$out/$name-zoom.png"
+    xdotool mousemove --window "$window" 410 "$ruler_y" keydown Shift_L sleep 0.15 mousedown 1 sleep 0.20 mousemove --window "$window" 810 "$ruler_y" sleep 0.30 mouseup 1 keyup Shift_L
+    xdotool mousemove --window "$window" 680 85;sleep 0.3
+    import -window "$window" "$out/$name-loop-range.png"
+    convert "$out/$name-zoom.png" -crop "780x23+280+$((ruler_y-11))" +repage "$home/$name-before-loop.png"
+    convert "$out/$name-loop-range.png" -crop "780x23+280+$((ruler_y-11))" +repage "$home/$name-after-loop.png"
+    if compare -metric AE "$home/$name-before-loop.png" "$home/$name-after-loop.png" null: 2>/dev/null;then echo "Preview loop range was not drawn";return 1;fi
+    xdotool mousemove --window "$window" 711 "$toolbar_y" click 1 mousemove --window "$window" 680 85;sleep 0.3
+    import -window "$window" "$out/$name-graph.png"
+    if cmp -s "$out/$name-loop-range.png" "$out/$name-graph.png";then echo "Curve graph did not open";return 1;fi
+    kill "$pid";wait "$pid" 2>/dev/null||:;pid="";return 0
+  fi
   # Compact logical 820x560 at 100/125/200 percent actual X11 scale, both themes.
   # Verify disabled and enabled raster bounds rather than assuming DPI from a flag.
   if [[ "$name" == alignment-* ]]; then
     cp "$out/$name.png" "$out/$name-setup.png"
-    python3 "$script_dir/check-transport-alignment.py" "$out/$name-setup.png" "$scale" 440.5 "$w" "$h"
+    python3 "$script_dir/check-transport-alignment.py" "$out/$name-setup.png" "$scale" 390.5 "$w" "$h"
     xdotool mousemove --window "$window" "$((558*percent/100))" "$((22*percent/100))" click 1 mousemove --window "$window" "$((w/2))" "$((h/4))"
     sleep 0.5
     import -window "$window" "$out/$name-animate.png"
-    python3 "$script_dir/check-transport-alignment.py" "$out/$name-animate.png" "$scale" 440.5 "$w" "$h"
+    python3 "$script_dir/check-transport-alignment.py" "$out/$name-animate.png" "$scale" 390.5 "$w" "$h"
     if cmp -s "$out/$name-setup.png" "$out/$name-animate.png"; then echo "Animate mode did not switch";return 1;fi
     kill "$pid";wait "$pid" 2>/dev/null || :;pid=""
     return 0
@@ -213,3 +286,17 @@ capture alignment-125-dark --en 1025 700 --dark
 capture alignment-125-light --en 1025 700 --light
 capture alignment-200-dark --en 1640 1120 --dark
 capture alignment-200-light --en 1640 1120 --light
+
+capture dope-dark --en 1360 850 --dark
+capture dope-dense-light --en 1360 850 --light "$(realpath assets/course/private-art/Owl.ply)"
+
+python3 - "$home/overlap-events.ply" <<'PYTHON'
+import json,sys
+d=json.load(open("assets/course/Klea.ply"));d["name"]="Klea · event overlap QA"
+d["scene"]["animations"][0]["events"]=[
+ {"time":.4,"name":"First marker","value":"one"},
+ {"time":.4,"name":"Second marker","value":"two"},
+ {"time":.4000002,"name":"Near marker","value":"three"}]
+json.dump(d,open(sys.argv[1],"w"),separators=(",",":"))
+PYTHON
+capture overlap-events --en 1360 850 --dark "$home/overlap-events.ply"

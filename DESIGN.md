@@ -224,3 +224,14 @@ when world-space anchors are unchanged.
 ### Mixer workspace
 
 F3 uses the existing timeline area, not a modal/window. Clip and blend mode dropdowns, mask and timing are anchored overlays; adjacent controls do not move. Actual layer span/fade bars and playhead when width permits. At small sizes scroll within timeline; canvas and hierarchy remain accessible. Preview is read-only for source keys with live pose values, not disabled fake edit fields. Selection, transport and skin preview remain functional.
+
+### Dope sheet (0.1.9)
+- A fixed Summary row aggregates exact-time bone and advanced channel keys throughout the clip, independent of filters. Events stay on their separate row. Click an exact pose to select, Shift-click to add/remove, drag in Animate to retime atomically; collisions leave every selected key untouched and one drag is one undo.
+- Bone rows collapse to pose summaries; expand to show existing Position X/Y, Rotation, Scale X/Y channels. A star pins a bone; pinned bones remain above unpinned bones and visible during selection focus. The channel toolbar exposes search, pinned-only and selection focus. The splitter changes only label width while dragging.
+- Frame-number ruler follows FPS. Shift-drag a preview loop or set endpoints through the channel popup. The preview range is clip-scoped, non-destructive and used only while Loop is enabled; exported clip length is unchanged. The graph toggle keeps time and key selection.
+- Blue translation, green rotation, violet scale, and amber advanced/event keys have separate dark/light contrast palettes. Hollow Step keys hold without a connector; interpolation segments use a subdued line. Dense overlapping timestamps are visibly clustered rather than accidentally retimed as unrelated poses. Click a cluster for an anchored, virtualized exact-item chooser (including simultaneous events); drag only an explicitly selected key or pose, or zoom in. Visible rows and key ranges are virtualized; cached indexes rebuild only for source changes or an accepted retime.
+
+### Settings
+Appearance, language, motion and editor display preferences live in one centered in-window Settings modal, opened from the File menu or Ctrl+,. Changes apply live and use the same durable preference store; the app never opens a second window or changes workspace geometry. Existing quick theme/language controls point to the same values. Escape or the close button dismisses preferences.
+
+The Properties/Hierarchy divider is draggable horizontally from the pane edge and double-click resets it. It stays within 202–540 pt with the remaining workspace clamped to a usable canvas width; a narrow viewport never overwrites the stored requested width. Channel and Properties widths persist independently.

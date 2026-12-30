@@ -45,7 +45,7 @@ fn preview_dimensions(width:u32,height:u32,scale:f64,max:u32)->[u32;2]{
 }
 #[derive(Clone,Debug)]pub enum TimelineDrag{Batch{keys:Vec<TimelineKey>,start_x:f32,anchor:f32,min:f32,max:f32,applied:f32},Curve{track:usize,key:usize,handle:usize}}
 #[derive(Clone,Debug)]pub enum Pending{New,Demo,CourseExercise(course::Exercise),CourseReference(course::Exercise),ResumePractice,ResumeThen(Box<Pending>),Open,OpenAt(PathBuf),Quit}
-#[derive(Clone,Debug)]pub enum Dialog{Confirm(Pending),Animation,Ik,LiveConstraint(u8),Event,FilePath,Help,RefreshResize(usize),MeshReplace}
+#[derive(Clone,Debug)]pub enum Dialog{Confirm(Pending),Animation,Ik,LiveConstraint(u8),Event,FilePath,Help,Settings,RefreshResize(usize),MeshReplace}
 enum Reply{
  Open(Result<(Project,Option<PathBuf>,Option<FileStamp>)>),CourseOpen(Result<Project>,bool),
  Save(Result<(PathBuf,FileStamp,u64)>),Import(Result<(String,Texture,Option<Id>,bool)>),
@@ -63,7 +63,7 @@ pub struct Editor {
  pub project:Project,pub rig:RigMap,pub pose:Pose,pub draw:DrawList,pub selection:Selection,pub tool:Tool,pub mode:Mode,
  pub camera:Camera,pub canvas_drag:Option<CanvasDrag>,pub timeline_drag:Option<TimelineDrag>,pub selected_vertex:Option<usize>,pub key:Option<KeySelect>,pub advanced_key:Option<AdvancedKeyRef>,pub selected_keys:Vec<TimelineKey>,
  pub anim:Option<Id>,pub skin:Option<Id>,pub mix_open:bool,pub mix_id:Option<Id>,mix_plan:Option<MixPlan>,mix_scratch:MixScratch,pub time:f32,pub playing:bool,pub snap:bool,pub fps:u32,pub graph:bool,pub only_selected:bool,pub onion:bool,pub show_bones:bool,pub show_grid:bool,
- pub timeline_h:f32,pub timeline_collapsed:bool,pub inspector_split:f32,pub tree:Tree,pub collapsed:HashSet<Id>,pub timeline_zoom:f32,pub timeline_offset:f32,pub status:String,pub bad:bool,pub dark:bool,pub vi:bool,
+ pub(super) timeline_view:super::timeline::TimelineView,pub timeline_h:f32,pub timeline_collapsed:bool,pub inspector_split:f32,pub inspector_width:f32,pub tree:Tree,pub collapsed:HashSet<Id>,pub timeline_zoom:f32,pub timeline_offset:f32,pub status:String,pub bad:bool,pub dark:bool,pub vi:bool,
  pub frame_time:Instant,pub pose_dirty:bool,pub selected_link:usize,pub dialog:Option<Dialog>,pub draft_name:String,pub draft_value:String,pub draft_duration:f32,pub draft_upper:Option<Id>,pub draft_lower:Option<Id>,pub draft_target:Option<Id>,pub constraint_point:usize,pub constraint_follower:usize,pub constraint_reveal:bool,pub constraint_weight_bone:Option<Id>,pub constraint_weight_value:f32,pub mesh_cols:u32,pub mesh_rows:u32,pub weight_bone:Option<Id>,pub weight_value:f32,pub path_action:u8,pub texture_dirty:bool,pub pose_epoch:u64,pub onion_cache:Option<(u64,DrawList,DrawList)>,
  pub textures:HashMap<String,(Arc<Vec<u8>>,egui::TextureHandle)>,pub alpha_masks:HashMap<String,mesh_edit::AlphaMask>,
  preview_desired:std::collections::BTreeMap<String,[u32;2]>,preview_job:Option<PreviewJob>,preview_lru:VecDeque<String>,preview_failed:HashMap<String,(Arc<Vec<u8>>,[u32;2])>,
@@ -86,15 +86,15 @@ impl Editor{
   let rig=project.validate().expect("valid project");let pose=rig.evaluate(&project.scene,None,0.,false);let skin=mixing::active_skin(&project.scene).map(str::to_owned);let mut draw=DrawList::new(&project.scene,&rig,skin.as_deref());draw.deform(&project.scene,&pose);
   let selection=project.scene.bones.iter().find(|b|b.name=="Torso").or(project.scene.bones.first()).map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);
   let anim=project.scene.animations.iter().find(|a|a.name=="Wave").or(project.scene.animations.first()).map(|a|a.id.clone());
-  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,frame_time:Instant::now(),pose_dirty:false,selected_link:0,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,preferences:super::preferences::Store::memory(),learn:None,reference_return:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false}
+  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_view:Default::default(),timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,inspector_width:264.,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,frame_time:Instant::now(),pose_dirty:false,selected_link:0,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,preferences:super::preferences::Store::memory(),learn:None,reference_return:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false}
  }
  fn with_preferences(mut self,store:super::preferences::Store)->Self{
-  let p=&store.value;self.timeline_h=p.timeline_h;self.timeline_collapsed=p.timeline_collapsed;self.inspector_split=p.inspector_split;self.learn_width=p.learn_width;self.learn_open=p.learn_open;self.show_bones=p.show_bones;self.show_grid=p.show_grid;self.snap=p.snap;self.fps=p.fps;
+  let p=&store.value;self.timeline_h=p.timeline_h;self.timeline_collapsed=p.timeline_collapsed;self.inspector_split=p.inspector_split;self.inspector_width=p.inspector_width;self.timeline_view.set_width(p.timeline_label_width);self.learn_width=p.learn_width;self.learn_open=p.learn_open;self.show_bones=p.show_bones;self.show_grid=p.show_grid;self.snap=p.snap;self.fps=p.fps;
   if self.learn_open{self.learn=Some(course::Course::new());}
   self.preferences=store;self
  }
  fn sync_preferences(&mut self,force:bool){
-  let p=&mut self.preferences.value;p.timeline_h=self.timeline_h;p.timeline_collapsed=self.timeline_collapsed;p.inspector_split=self.inspector_split;p.learn_width=self.learn_width;p.learn_open=self.learn_open;p.show_bones=self.show_bones;p.show_grid=self.show_grid;p.snap=self.snap;p.fps=self.fps;
+  let p=&mut self.preferences.value;p.timeline_h=self.timeline_h;p.timeline_collapsed=self.timeline_collapsed;p.inspector_split=self.inspector_split;p.inspector_width=self.inspector_width;p.timeline_label_width=self.timeline_view.requested_width();p.learn_width=self.learn_width;p.learn_open=self.learn_open;p.show_bones=self.show_bones;p.show_grid=self.show_grid;p.snap=self.snap;p.fps=self.fps;
   if let Err(e)=self.preferences.flush(force){self.say(format!("{}: {e}",tr("Could not save preferences")),true);}
  }
  pub(super) fn course_stamp(&self)->(u64,u64,u64){(self.course_doc_epoch,self.revision,self.course_export_epoch)}
@@ -118,6 +118,26 @@ impl Editor{
   let Some(a)=self.current_animation()else{return};let Some(anchor)=a.timeline_key_time(k)else{return};
   let (min,max)=self.selected_keys.iter().filter_map(|k|a.timeline_key_time(*k)).fold((anchor,anchor),|(lo,hi),v|(lo.min(v),hi.max(v)));
   let keys=self.selected_keys.clone();self.begin_gesture();self.playing=false;self.timeline_drag=Some(TimelineDrag::Batch{keys,start_x:x,anchor,min,max,applied:0.});
+ }
+ /// Group selection is exact-time, can span normal and advanced tracks, and
+ /// reuses the existing atomic retime + gesture undo path.
+ pub(super) fn timeline_select_group(&mut self,keys:&[TimelineKey],target:Selection,additive:bool){
+  let Some(first)=keys.first().copied()else{return};
+  let Some(time)=self.current_animation().and_then(|a|a.timeline_key_time(first))else{return};
+  self.selection=target;self.selected_vertex=None;
+  if additive{
+   let group:HashSet<_>=keys.iter().copied().collect();
+   let mut selected:HashSet<_>=self.selected_keys.iter().copied().collect();
+   if keys.iter().all(|k|selected.contains(k)){self.selected_keys.retain(|k|!group.contains(k));}
+   else{self.selected_keys.extend(keys.iter().copied().filter(|k|selected.insert(*k)));}
+  }else{self.selected_keys=keys.to_vec();}
+  self.timeline_primary(self.selected_keys.last().copied());self.playing=false;self.set_time(time);
+ }
+ pub(super) fn timeline_begin_group_drag(&mut self,keys:&[TimelineKey],target:Selection,x:f32){
+  let Some(first)=keys.first().copied()else{return};
+  let selected:HashSet<_>=self.selected_keys.iter().copied().collect();
+  if !keys.iter().all(|k|selected.contains(k)){self.timeline_select_group(keys,target.clone(),false);}
+  self.timeline_begin_drag(first,target,x);
  }
  pub fn set_selection(&mut self,s:Selection){if self.selection!=s{self.selection=s;self.selected_vertex=None;self.mesh_outline.clear();self.mesh_preview=None;self.mesh_edges=None;if self.tool==Tool::Mesh&&self.mode==Mode::Setup{self.camera.fit=true;self.texture_dirty=true;self.mesh_reveal_asset=true;if !self.bad{self.status.clear();}}}self.clear_timeline_selection();}
  pub fn mesh_active(&self)->bool{self.tool==Tool::Mesh&&self.mode==Mode::Setup&&self.selected_attachment().is_some()}
@@ -351,7 +371,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
   Pending::Quit=>{self.sync_preferences(true);self.quit=true;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
  }}
  fn replace(&mut self,p:Project,path:Option<PathBuf>,stamp:Option<FileStamp>){
-  self.project=p;self.path=path;self.stamp=stamp;self.revision=0;self.saved_revision=0;self.next_revision=1;self.undo.clear();self.redo.clear();self.gesture=None;self.camera.fit=true;self.textures.clear();self.alpha_masks.clear();self.preview_desired.clear();self.preview_lru.clear();self.preview_failed.clear();self.mode=Mode::Setup;self.mesh_preview=None;self.mesh_outline.clear();self.mesh_camera=None;self.tool=Tool::Select;self.time=0.;self.playing=false;self.skin=mixing::active_skin(&self.project.scene).map(str::to_owned);self.mix_open=false;self.mix_id=None;self.mix_plan=None;self.anim=self.project.scene.animations.first().map(|a|a.id.clone());self.selection=self.project.scene.bones.first().map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);self.reconcile();self.say("",false);self.course_doc_epoch=self.course_doc_epoch.wrapping_add(1);
+  self.timeline_view.reset_document();self.project=p;self.path=path;self.stamp=stamp;self.revision=0;self.saved_revision=0;self.next_revision=1;self.undo.clear();self.redo.clear();self.gesture=None;self.camera.fit=true;self.textures.clear();self.alpha_masks.clear();self.preview_desired.clear();self.preview_lru.clear();self.preview_failed.clear();self.mode=Mode::Setup;self.mesh_preview=None;self.mesh_outline.clear();self.mesh_camera=None;self.tool=Tool::Select;self.time=0.;self.playing=false;self.skin=mixing::active_skin(&self.project.scene).map(str::to_owned);self.mix_open=false;self.mix_id=None;self.mix_plan=None;self.anim=self.project.scene.animations.first().map(|a|a.id.clone());self.selection=self.project.scene.bones.first().map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);self.reconcile();self.say("",false);self.course_doc_epoch=self.course_doc_epoch.wrapping_add(1);
  }
  fn worker(&mut self,ctx:&Context,label:&'static str,f:impl FnOnce()->Reply+Send+'static){
   if self.worker.is_some(){return}self.finish_gesture();self.playing=false;let (tx,rx)=mpsc::channel();let c=ctx.clone();
@@ -436,6 +456,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
  }
  pub fn delete(&mut self){
   if self.mix_open{return}
+  if self.mode==Mode::Setup&&(!self.selected_keys.is_empty()||self.key.is_some()||self.advanced_key.is_some()){self.say(tr("Switch to Animate to edit keys"),true);return}
   if self.mesh_active(){if self.mesh_op==MeshOp::Outline{self.mesh_outline.pop();}else{self.delete_mesh_vertex();}return}
   let selected=self.selection.clone();
   if self.mode==Mode::Animate{if !self.selected_keys.is_empty(){let keys=std::mem::take(&mut self.selected_keys);self.timeline_primary(None);if let Some(id)=self.anim.clone(){self.edit(false,|p|p.scene.animation_mut(&id).ok_or("No animation")?.remove_keys(&keys));return}}if let Some(k)=self.advanced_key.take(){if let Some(id)=self.anim.clone(){self.edit(false,|p|p.scene.animation_mut(&id).ok_or("No animation")?.remove_advanced_key(k));return}}if let Some(k)=self.key.take(){if let Some(id)=self.anim.clone(){self.edit(false,|p|{let a=p.scene.animation_mut(&id).ok_or("No animation")?;let t=a.tracks.get_mut(k.track).ok_or("No track")?;if k.key<t.keys.len(){t.keys.remove(k.key);}Ok(())});return}}}
@@ -462,6 +483,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
   if self.dialog.is_some()||text_edit||self.busy()||self.popup_was_open||egui::Popup::is_any_open(ctx){return}
   let chord=|wanted:egui::Key,command:bool,shift:bool|ctx.input(|input|input.events.iter().any(|e|matches!(e,egui::Event::Key{key,pressed:true,repeat:false,modifiers,..}if *key==wanted&&(modifiers.command||modifiers.ctrl)==command&&modifiers.shift==shift&&!modifiers.alt)));
   let key=|k|chord(k,false,false);
+  if chord(egui::Key::Comma,true,false){self.playing=false;self.dialog=Some(Dialog::Settings);return}
   if chord(egui::Key::Z,true,true)||chord(egui::Key::Y,true,false){self.redo()}
   else if chord(egui::Key::Z,true,false){self.undo()}
   if chord(egui::Key::S,true,true){self.save(ctx,true)}else if chord(egui::Key::S,true,false){self.save(ctx,false)}
@@ -488,11 +510,13 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
      }else{p.last_event(&self.project.scene,m,prev,next,false)}).map(|(i,e)|format!("{} {} · {} · {}",tr("Layer"),i+1,e.name,e.value));
     if finished{self.playing=false}self.time=next;self.pose_dirty=true;if let Some(event)=event{self.say(event,false)}
    }else{self.playing=false;}}
-   else if let Some(a)=self.current_animation(){let duration=a.duration;let looping=a.looping;let mut next=prev+dt;
-    if next>=duration{if looping{next=next.rem_euclid(duration)}else{next=duration;self.playing=false;}}
-    let event=self.current_animation().and_then(|a|{let last=if looping&&prev+dt>=duration{
-      crossed_events(a,-0.001,next,false).last().copied().or_else(||crossed_events(a,if dt>=duration{-0.001}else{prev},duration,false).last().copied())
-     }else{crossed_events(a,prev,next,false).last().copied()};last.map(|e|format!("{} · {}",e.name,e.value))});self.time=next;self.pose_dirty=true;if let Some(e)=event{self.say(e,false)}
+   else if let Some(a)=self.current_animation(){let duration=a.duration;let looping=a.looping;
+    let range=self.timeline_view.playback_range(&a.id,duration).filter(|_|looping);let (start,end)=range.unwrap_or((0.,duration));
+    let entering=range.is_some()&&(prev<start||prev>=end);let prev=if entering{start}else{prev};let mut next=prev+dt;
+    if next>=end{if looping{next=start+(next-start).rem_euclid(end-start)}else{next=end;self.playing=false;}}
+    let event=self.current_animation().and_then(|a|{let last=if looping&&prev+dt>=end{
+      crossed_events(a,if range.is_none(){-0.001}else{start-0.001},next,false).last().copied().filter(|ev|ev.time>=start).or_else(||crossed_events(a,if dt>=end-start{start-0.001}else{prev},end,false).into_iter().rev().find(|ev|ev.time>=start))
+     }else if entering{crossed_events(a,start-0.001,next,false).into_iter().rev().find(|ev|ev.time>=start)}else{crossed_events(a,prev,next,false).last().copied()};last.map(|e|format!("{} · {}",e.name,e.value))});self.time=next;self.pose_dirty=true;if let Some(e)=event{self.say(e,false)}
    }else{self.playing=false}ctx.request_repaint_after(Duration::from_millis(16));
   }else{self.frame_time=Instant::now()}
   self.ensure_pose();
@@ -581,7 +605,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
     if menu_row(ui,tr("Animation mixer"),"F3",Some(icons::BLEND)).clicked(){ui.close();self.toggle_mixer();}
     if menu_row(ui,tr("Learn animation"),"F2",Some(icons::FIGURE)).clicked(){ui.close();self.toggle_learn();}
     if menu_row(ui,tr("Keyboard shortcuts"),"F1",Some(icons::KEYBOARD)).clicked(){ui.close();self.dialog=Some(Dialog::Help)}
-    if ui.checkbox(&mut self.preferences.value.reduce_motion,tr("Reduce motion")).on_hover_text(tr("Disable interface animations")).changed(){set_reduced_motion(ctx,self.preferences.value.reduce_motion);}
+    rule(ui);if menu_row(ui,tr("Settings"),"Ctrl+,",Some(icons::SETTINGS)).clicked(){ui.close();self.playing=false;self.dialog=Some(Dialog::Settings);}
    });
    let title=format!("{}{}",self.project.name,if self.dirty(){" •"}else{""});
    let max=(ui.available_width()*0.24).clamp(75.,260.);
@@ -611,14 +635,36 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
   if icon(ui,icons::EYE,self.show_bones,size,tr("Show bones"),"").clicked(){self.show_bones=!self.show_bones}
   if icon(ui,icons::GRID,self.show_grid,size,tr("Show grid"),"").clicked(){self.show_grid=!self.show_grid}
  }
+ fn settings(&mut self,ui:&mut Ui)->(bool,bool,bool){
+  let (mut dark,mut vi,mut calm)=(self.dark,self.vi,self.preferences.value.reduce_motion);
+  settings_section(ui,tr("Appearance"),icons::SUN);
+  settings_row(ui,tr("Theme"),|ui|{if let Some(light)=segment(ui,tr("Dark"),tr("Light"),!dark){dark=!light;}});
+  settings_row(ui,tr("Language"),|ui|{if let Some(v)=segment(ui,"English","Tiếng Việt",vi){vi=v;}});
+  settings_switch(ui,tr("Reduce motion"),tr("Disable interface animations"),&mut calm);
+  rule(ui);
+  settings_section(ui,tr("Editor"),icons::TUNE);
+  settings_switch(ui,tr("Show bones"),tr("Show bones"),&mut self.show_bones);
+  settings_switch(ui,tr("Show grid"),tr("Show grid"),&mut self.show_grid);
+  settings_switch(ui,tr("Snap frames"),tr("Snap frames"),&mut self.snap);
+  settings_row(ui,tr("Frame rate"),|ui|{let values=[12,24,30,60].map(|f|(f,format!("{f} fps")));combo(ui,"settings-fps",&mut self.fps,&values,184.);});
+  rule(ui);
+  (dark,vi,calm)
+ }
+ fn apply_settings(&mut self,ctx:&Context,dark:bool,vi:bool,calm:bool){
+  // Apply only after the complete old frame was painted; the next frame is
+  // entirely in the new theme/language, including modal chrome and buttons.
+  if self.dark!=dark{self.dark=dark;self.preferences.value.dark=dark;apply(ctx,dark);ctx.request_repaint();}
+  if self.vi!=vi{self.vi=vi;self.preferences.value.vi=vi;i18n::set_vi(vi);ctx.request_repaint();}
+  if self.preferences.value.reduce_motion!=calm{self.preferences.value.reduce_motion=calm;set_reduced_motion(ctx,calm);}
+ }
  fn dialog(&mut self,ctx:&Context){
-  let Some(d)=self.dialog.clone()else{return};let mut close=false;
-  let name=match d{Dialog::Confirm(_)=>tr("Unsaved changes"),Dialog::Animation=>tr("New animation"),Dialog::Ik=>tr("Two-bone IK"),Dialog::LiveConstraint(0)=>tr("Transform constraint"),Dialog::LiveConstraint(1)=>tr("Path constraint"),Dialog::LiveConstraint(2)=>tr("Clipping window"),Dialog::LiveConstraint(_)=>tr("Flexible IK"),Dialog::Event=>tr("New event"),Dialog::Help=>tr("Keyboard shortcuts"),Dialog::FilePath=>tr("File path…"),Dialog::RefreshResize(_)=>tr("Accept resized textures?"),Dialog::MeshReplace=>tr("Replace mesh?")};
+  let Some(d)=self.dialog.clone()else{return};let mut close=false;let mut settings_changes=None;
+  let name=match d{Dialog::Confirm(_)=>tr("Unsaved changes"),Dialog::Animation=>tr("New animation"),Dialog::Ik=>tr("Two-bone IK"),Dialog::LiveConstraint(0)=>tr("Transform constraint"),Dialog::LiveConstraint(1)=>tr("Path constraint"),Dialog::LiveConstraint(2)=>tr("Clipping window"),Dialog::LiveConstraint(_)=>tr("Flexible IK"),Dialog::Event=>tr("New event"),Dialog::Help=>tr("Keyboard shortcuts"),Dialog::Settings=>tr("Settings"),Dialog::FilePath=>tr("File path…"),Dialog::RefreshResize(_)=>tr("Accept resized textures?"),Dialog::MeshReplace=>tr("Replace mesh?")};
   let t=theme();
   let w=egui::Modal::new(egui::Id::unique("ply-dialog")).frame(egui::Frame::new().fill(t.panel).corner_radius(14).stroke(egui::Stroke::new(1.,t.line)).inner_margin(18).shadow(shadow())).backdrop_color(Color32::from_black_alpha(if self.dark{100}else{45}));
   let resp=w.show(ctx,|ui|{
-   ui.set_width(350f32.min((ctx.content_rect().width()-72.).max(240.)));
-   ui.horizontal(|ui|{ui.label(egui::RichText::new(name).font(bold(17.)).color(t.text));ui.with_layout(Layout::right_to_left(Align::Center),|ui|{if icon(ui,icons::X,false,28.,tr("Cancel"),"Esc").clicked(){close=true;}});});
+   ui.set_width((if matches!(d,Dialog::Settings){440f32}else{350f32}).min((ctx.content_rect().width()-72.).max(240.)));
+   ui.horizontal(|ui|{ui.label(egui::RichText::new(name).font(bold(17.)).color(t.text));ui.with_layout(Layout::right_to_left(Align::Center),|ui|{if icon(ui,icons::X,false,28.,if matches!(d,Dialog::Settings){tr("Close")}else{tr("Cancel")},"Esc").clicked(){close=true;}});});
    rule(ui);
    match d{
     Dialog::Confirm(a)=>{note(ui,tr("Save changes before continuing?"));ui.horizontal(|ui|{if button(ui,tr("Save"),true).clicked(){self.after_save=Some(a.clone());self.save(ctx,false);close=true}if button(ui,tr("Discard"),false).clicked(){self.dialog=None;self.do_pending(ctx,a.clone());close=self.dialog.is_none()}if button(ui,tr("Cancel"),false).clicked(){close=true}});}
@@ -648,12 +694,43 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
     Dialog::RefreshResize(i)=>{note(ui,tr("Resized images replace texture pixels but keep existing geometry and weights. Crop-origin changes retain the current rig anchor."));if button(ui,tr("Accept resized textures"),true).clicked(){self.refresh_link(ctx,i,true);close=true}}
     Dialog::MeshReplace=>{note(ui,tr("Replacing this mesh discards its current topology, weights and deform keys. Undo can restore them."));ui.horizontal(|ui|{if button(ui,tr("Replace mesh"),true).clicked(){if let Some((id,mesh))=self.pending_mesh.take(){self.apply_mesh(id,mesh,true);if self.pending_mesh_fallback{self.say(tr("Auto-fit used a regular grid to avoid poor triangles."),false);self.pending_mesh_fallback=false;}}close=true}if button(ui,tr("Cancel"),false).clicked(){self.pending_mesh=None;self.pending_mesh_fallback=false;close=true}});}
     Dialog::FilePath=>{let choices=[(0,tr("Open project or Smock manifest").into()),(1,tr("Save As").into()),(2,tr("Export runtime").into()),(3,tr("Export texture atlas").into()),(4,tr("Export animation sequence").into())];combo(ui,"path-action",&mut self.path_action,&choices,280.);note(ui,tr("Enter a local file path or new export folder."));let r=ui.text_edit_singleline(&mut self.draft_value);if button(ui,tr("Continue"),true).clicked()||(r.lost_focus()&&ctx.input(|i|i.key_pressed(egui::Key::Enter))){let path=PathBuf::from(self.draft_value.trim());if !path.as_os_str().is_empty(){let action=self.path_action;close=true;self.dialog=None;match action{0=>{self.perform_pending(ctx,Pending::OpenAt(path));if self.dialog.is_some(){close=false;}},1=>self.save_to_path(ctx,path),k=>self.export_to_path(ctx,path,k-2)}}}}
-    Dialog::Help=>{for(k,v)in [("Ctrl+N",tr("New project")),("Ctrl+O",tr("Open project or Smock manifest")),("Ctrl+S",tr("Save project")),("Ctrl+Z",tr("Undo")),("Ctrl+Shift+Z",tr("Redo")),("V / B / G / R",tr("Select / Bone / Move / Rotate")),("A / M / H",tr("Attachment / Mesh / Pan")),("F",tr("Fit canvas")),("K",tr("Key pose")),("Space",tr("Play / pause")),("Delete",tr("Delete selection")),("F2",tr("Learn animation")),("F11",tr("Fullscreen"))]{ui.horizontal(|ui|{ui.label(egui::RichText::new(k).font(bold(12.)).color(theme().dim));ui.label(v);});}}
+    Dialog::Settings=>{settings_changes=Some(self.settings(ui));ui.with_layout(Layout::right_to_left(Align::Center),|ui|{if button(ui,tr("Done"),true).clicked(){close=true;}});}
+    Dialog::Help=>{for(k,v)in [("Ctrl+N",tr("New project")),("Ctrl+O",tr("Open project or Smock manifest")),("Ctrl+S",tr("Save project")),("Ctrl+Z",tr("Undo")),("Ctrl+Shift+Z",tr("Redo")),("Ctrl+,",tr("Settings")),("V / B / G / R",tr("Select / Bone / Move / Rotate")),("A / M / H",tr("Attachment / Mesh / Pan")),("F",tr("Fit canvas")),("K",tr("Key pose")),("Space",tr("Play / pause")),("Delete",tr("Delete selection")),("F2",tr("Learn animation")),("F11",tr("Fullscreen"))]{ui.horizontal(|ui|{ui.label(egui::RichText::new(k).font(bold(12.)).color(theme().dim));ui.label(v);});}}
    }
    if self.bad&&!self.status.is_empty(){ui.label(egui::RichText::new(&self.status).color(theme().bad).size(12.));}
   });
+  if let Some((dark,vi,calm))=settings_changes{self.apply_settings(ctx,dark,vi,calm);}
   if close||resp.should_close(){if matches!(self.dialog,Some(Dialog::MeshReplace)){self.pending_mesh=None;self.pending_mesh_fallback=false;}self.dialog=None}
  }
+}
+fn settings_section(ui:&mut Ui,label:&str,ico:super::motion::Icon){
+ let t=theme();let (r,_)=ui.allocate_exact_size(vec2(ui.available_width(),25.),egui::Sense::hover());
+ ico.paint(ui.painter(),r.left_center()+vec2(9.,0.),16.,false,t.icon);
+ ui.painter().text(r.left_center()+vec2(24.,0.),egui::Align2::LEFT_CENTER,label,bold(13.),t.text);
+}
+fn settings_row(ui:&mut Ui,label:&str,right:impl FnOnce(&mut Ui)){
+ let t=theme();let (r,_)=ui.allocate_exact_size(vec2(ui.available_width(),32.),egui::Sense::hover());
+ let q=Rect::from_min_max(pos2(r.right()-184.,r.top()+2.),pos2(r.right(),r.bottom()));
+ let text=Rect::from_min_max(r.min,pos2(q.left()-8.,r.bottom()));
+ ui.painter().with_clip_rect(text).text(text.left_center()+vec2(2.,0.),egui::Align2::LEFT_CENTER,label,font(13.),t.text);
+ let mut c=child(ui,("settings-row",label),q);right(&mut c);
+}
+fn settings_switch(ui:&mut Ui,label:&str,help:&str,on:&mut bool){
+ let t=theme();let (r,resp)=ui.allocate_exact_size(vec2(ui.available_width(),32.),egui::Sense::click());
+ if resp.clicked(){*on=!*on;}
+ resp.widget_info(||egui::WidgetInfo::selected(egui::Role::CheckBox,resp.enabled(),*on,label));
+ let m=super::motion::interaction(&resp,*on,reduced_motion(ui.ctx()));
+ if m.hover>0.{ui.painter().rect_filled(r,6.,t.hover.gamma_multiply(m.hover*0.48));}
+ let switch=Rect::from_center_size(r.right_center()-vec2(19.,0.),vec2(36.,20.));
+ let track=if *on{t.on}else{t.raised};let knob=if *on{t.on_text}else{t.dim};
+ ui.painter().rect_filled(switch,10.,track);
+ if !*on{ui.painter().rect_stroke(switch,10.,egui::Stroke::new(1.,t.dim),egui::StrokeKind::Inside);}
+ let x=if *on{1.-m.settling}else{m.settling};
+ ui.painter().circle_filled(pos2(switch.left()+10.+16.*x,switch.center().y),6.5,knob);
+ let text=Rect::from_min_max(r.min,pos2(switch.left()-8.,r.bottom()));
+ ui.painter().with_clip_rect(text).text(text.left_center()+vec2(2.,0.),egui::Align2::LEFT_CENTER,label,font(13.),t.text);
+ if resp.has_focus(){ui.painter().rect_stroke(r.shrink(1.),6.,egui::Stroke::new(1.,t.icon),egui::StrokeKind::Inside);}
+ if label!=help{resp.on_hover_text(help);}
 }
 fn safe_name(s:&str)->String{let n=s.chars().map(|c|if c.is_alphanumeric()||c=='-'||c=='_'{c}else{'-'}).take(64).collect::<String>();if n.is_empty(){"ply".into()}else{n}}
 impl eframe::App for Editor{
@@ -665,8 +742,8 @@ impl eframe::App for Editor{
   let dock_width=if self.learn_open{self.learn_width.clamp(218.,(w-570.).clamp(218.,360.))}else{0.};
   let work_left=full.left()+if self.learn_open{dock_width+5.}else{0.};
   let work_width=full.right()-work_left;
-  let side=264f32.min((work_width*0.36).max(202.));let mesh_workspace=self.tool==Tool::Mesh&&self.mode==Mode::Setup;
-  let th=if mesh_workspace{30.}else if self.timeline_collapsed{42.}else{let desired=if self.mix_open&&self.timeline_h==220.{220.}else{self.timeline_h.min(if h<720.&&self.timeline_h==220.{h*0.25}else{self.timeline_h})};desired.clamp(110.,(h-325.).max(110.))};let main_bottom=full.bottom()-th-5.;
+  let side_max=(work_width-rail-260.).clamp(202.,540.);let preferred=if self.inspector_width==264.{264f32.min((work_width*0.36).max(202.))}else{self.inspector_width};let side=preferred.clamp(202.,side_max);let mesh_workspace=self.tool==Tool::Mesh&&self.mode==Mode::Setup;
+  let th=if mesh_workspace{30.}else if self.timeline_collapsed{42.}else{let desired=if self.mix_open&&self.timeline_h==220.{220.}else{self.timeline_h.min(if h<720.&&self.timeline_h==220.{190.}else{self.timeline_h})};desired.clamp(110.,(h-325.).max(110.))};let main_bottom=full.bottom()-th-5.;
   let head=Rect::from_min_max(full.min,pos2(full.right(),full.top()+top));
   let body=Rect::from_min_max(pos2(work_left+rail,head.bottom()),pos2(full.right()-side,main_bottom));
   let tools=Rect::from_min_max(pos2(work_left,head.bottom()),pos2(work_left+rail,main_bottom));
@@ -680,6 +757,18 @@ impl eframe::App for Editor{
   {let mut child=child(ui,"rail",tools.shrink2(vec2(5.,7.)));if busy{child.disable();}self.rail(&mut child);}
   {let mut child=child(ui,"canvas",body);if busy{child.disable();}canvas::show(self,&mut child,body);}
   {let mut child=child(ui,"inspector",right.shrink2(vec2(10.,7.)));if busy{child.disable();}inspector::show(self,&mut child,right.shrink2(vec2(10.,7.)),&ctx);}
+  // The resize hit area is inside the Properties column, never over the
+  // canvas. Preserve the user's requested width when a small window clamps it.
+  let side_grip=Rect::from_min_max(pos2(right.left(),right.top()),pos2(right.left()+7.,right.bottom()));
+  let side_response=ui.interact(side_grip,egui::Id::unique("inspector-width"),egui::Sense::click_and_drag()).on_hover_text(tr("Drag to resize properties · double-click to reset"));
+  let side_drag=egui::Id::unique("inspector-width-grab");
+  if !busy&&self.dialog.is_none(){
+   if side_response.drag_started(){let press=ctx.input(|i|i.pointer.press_origin()).map_or(side_grip.center().x,|p|p.x);ctx.data_mut(|d|d.insert_temp(side_drag,(press,side)));}
+   if side_response.dragged(){if let (Some(pos),Some((x,w)))=(side_response.interact_pointer_pos(),ctx.data(|d|d.get_temp::<(f32,f32)>(side_drag))){self.inspector_width=(w+x-pos.x).clamp(202.,side_max);ctx.request_repaint();}}
+   if side_response.double_clicked(){self.inspector_width=264.;ctx.request_repaint();}
+   if side_response.hovered()||side_response.dragged(){ctx.set_cursor_icon(egui::CursorIcon::ResizeHorizontal);ui.painter().vline(right.left()+1.,right.y_range(),egui::Stroke::new(2.,t.icon));}
+  }
+  if side_response.drag_stopped(){ctx.data_mut(|d|d.remove::<(f32,f32)>(side_drag));}
   let grip=Rect::from_min_max(pos2(work_left,main_bottom),pos2(full.right(),main_bottom+5.));
   if mesh_workspace{ui.painter().rect_filled(grip,0.,t.line);let text=if self.status.is_empty(){tr("Setup · mesh workspace")}else{&self.status};ui.painter().with_clip_rect(Rect::from_min_max(timeline.min,pos2((timeline.right()-170.).max(timeline.left()+100.),timeline.bottom()))).text(timeline.left_center()+vec2(9.,0.),egui::Align2::LEFT_CENTER,text,font(12.),if self.bad{t.bad}else{t.dim});ui.painter().text(timeline.right_center()-vec2(9.,0.),egui::Align2::RIGHT_CENTER,tr("M · Mesh   Esc · Exit"),font(11.),t.dim);}
   else{
@@ -784,6 +873,97 @@ mod hardening_tests {
   e.tree=Tree::Assets;frame(&ctx,&mut e,&mut f,size,vec![]);
   for _ in 0..120{if e.preview_status().is_none(){break}std::thread::sleep(Duration::from_millis(5));frame(&ctx,&mut e,&mut f,size,vec![]);}
   assert!(e.preview_status().is_none());assert_eq!(e.textures.len(),2);assert_eq!(e.alpha_masks.len(),2);
+ }
+ #[test]fn summary_click_drag_undo_and_collision_use_real_editor(){
+  let (ctx,mut e,mut f)=test_editor();let size=vec2(1360.,850.);let root=e.project.scene.bones[0].id.clone();let slot=e.project.scene.slots[0].id.clone();let aid=e.anim.clone().unwrap();
+  assert!(e.edit(false,|p|{let a=p.scene.animation_mut(&aid).unwrap();a.set_key(&root,Property::X,0.5,10.)?;a.set_key(&root,Property::X,1.,20.)?;a.set_key(&root,Property::Rotation,0.5,0.25)?;a.set_visibility(&slot,0.5,false)?;a.events.push(Event{time:0.5,name:"marker".into(),value:String::new()});Ok(())}));
+  e.set_mode(Mode::Animate);e.timeline_h=320.;
+  let bounds=frame(&ctx,&mut e,&mut f,size,vec![]);
+  let left=bounds.left()+7.+197.+12.;let right=bounds.right()-7.-14.;
+  let y=bounds.bottom()-320.+4.+34.+3.+23.+12.;
+  let point=|time:f32|pos2(left+(right-left)*time/2.,y);
+  click(&ctx,&mut e,&mut f,size,point(0.5));
+  assert_eq!(e.selected_keys.len(),3,"global summary selected normal and advanced pose keys, not events");
+  assert!((e.time-0.5).abs()<0.001);
+  let before=e.project.clone();let undo=e.undo.len();
+  let drag=|ctx:&Context,e:&mut Editor,f:&mut eframe::Frame,from:Pos2,to:Pos2|{
+   frame(ctx,e,f,size,vec![egui::Event::PointerMoved(from),egui::Event::PointerButton{pos:from,button:egui::PointerButton::Primary,pressed:true,modifiers:egui::Modifiers::NONE}]);
+   frame(ctx,e,f,size,vec![egui::Event::PointerMoved(to)]);
+   frame(ctx,e,f,size,vec![egui::Event::PointerButton{pos:to,button:egui::PointerButton::Primary,pressed:false,modifiers:egui::Modifiers::NONE}]);
+  };
+  drag(&ctx,&mut e,&mut f,point(0.5),point(0.8));
+  assert_eq!(e.undo.len(),undo+1);assert_eq!(e.selected_keys.len(),3);
+  let a=e.current_animation().unwrap();for k in &e.selected_keys{assert!((a.timeline_key_time(*k).unwrap()-0.8).abs()<0.001);}
+  assert_eq!(a.events[0].time,0.5);
+  let after=e.project.clone();
+  drag(&ctx,&mut e,&mut f,point(0.8),point(1.));
+  assert_eq!(e.project,after,"collision must not partially move advanced or bone keys");
+  assert_eq!(e.undo.len(),undo+1);
+  e.undo();assert_eq!(e.project,before);e.redo();assert_eq!(e.project,after);
+ }
+ #[test]fn grouped_selection_additive_toggle_keeps_distinct_times(){
+  let (_,mut e,_)=test_editor();let root=e.project.scene.bones[0].id.clone();let slot=e.project.scene.slots[0].id.clone();let aid=e.anim.clone().unwrap();
+  assert!(e.edit(false,|p|{let a=p.scene.animation_mut(&aid).unwrap();a.set_key(&root,Property::X,0.5,2.)?;a.set_key(&root,Property::Rotation,0.5,0.1)?;a.set_color(&slot,0.5,[1.,0.,0.,1.])?;Ok(())}));
+  let a=e.current_animation().unwrap();let mut group=Vec::new();
+  for (i,t) in a.tracks.iter().enumerate(){for (j,k) in t.keys.iter().enumerate(){if k.time==0.5{group.push(TimelineKey{track:TimelineTrack::Bone(i),key:j});}}}
+  group.push(TimelineKey{track:TimelineTrack::Advanced(AdvancedTrackRef{property:AdvancedProperty::Color,track:0}),key:0});
+  let first=TimelineKey{track:TimelineTrack::Bone(0),key:0};
+  e.timeline_select(first,Selection::Bone(root.clone()),false);
+  e.timeline_select_group(&group,Selection::Bone(root.clone()),true);assert_eq!(e.selected_keys.len(),4);
+  e.timeline_select_group(&group,Selection::Bone(root),true);assert_eq!(e.selected_keys,vec![first]);assert_eq!(e.key.unwrap().key,0);
+ }
+ #[test]fn actual_inspector_width_drag_and_settings_shortcut(){
+  let (ctx,mut e,mut f)=test_editor();let size=vec2(1360.,850.);let bounds=frame(&ctx,&mut e,&mut f,size,vec![]);
+  let original=e.project.clone();let from=pos2(bounds.right()-264.+3.,200.);let to=from-vec2(80.,0.);
+  frame(&ctx,&mut e,&mut f,size,vec![egui::Event::PointerMoved(from),egui::Event::PointerButton{pos:from,button:egui::PointerButton::Primary,pressed:true,modifiers:egui::Modifiers::NONE}]);
+  frame(&ctx,&mut e,&mut f,size,vec![egui::Event::PointerMoved(to)]);
+  frame(&ctx,&mut e,&mut f,size,vec![egui::Event::PointerButton{pos:to,button:egui::PointerButton::Primary,pressed:false,modifiers:egui::Modifiers::NONE}]);
+  assert!((e.inspector_width-344.).abs()<2., "actual Properties splitter drag: {}",e.inspector_width);
+  assert_eq!(e.project,original);assert_eq!(e.preferences.value.inspector_width,e.inspector_width);
+  let ctrl=egui::Modifiers{ctrl:true,..Default::default()};
+  frame(&ctx,&mut e,&mut f,size,vec![egui::Event::Key{key:egui::Key::Comma,physical_key:None,pressed:true,repeat:false,modifiers:ctrl}]);
+  assert!(matches!(e.dialog,Some(Dialog::Settings)));
+  frame(&ctx,&mut e,&mut f,vec2(820.,560.),vec![]);
+  assert!((e.inspector_width-344.).abs()<2.,"compact clamp must preserve requested width");
+  frame(&ctx,&mut e,&mut f,size,vec![egui::Event::Key{key:egui::Key::Escape,physical_key:None,pressed:true,repeat:false,modifiers:egui::Modifiers::NONE}]);
+  assert!(e.dialog.is_none());assert_eq!(e.project,original);
+ }
+ #[test]fn actual_overlapping_event_chooser_edits_and_deletes_only_chosen_event(){
+  let (ctx,mut e,mut f)=test_editor();let size=vec2(1360.,850.);let aid=e.anim.clone().unwrap();
+  assert!(e.edit(false,|p|{let a=p.scene.animation_mut(&aid).unwrap();a.events=vec![
+   Event{time:0.5,name:"First marker".into(),value:"one".into()},
+   Event{time:0.5,name:"Second marker".into(),value:"two".into()},
+   Event{time:0.5000002,name:"Near marker".into(),value:"three".into()},
+  ];Ok(())}));
+  e.set_mode(Mode::Animate);let bounds=frame(&ctx,&mut e,&mut f,size,vec![]);
+  let left=bounds.left()+7.+197.+12.;let right=bounds.right()-7.-14.;
+  let x=left+(right-left)*0.25;let y=bounds.bottom()-220.+4.+34.+3.+23.+12.+24.;
+  click(&ctx,&mut e,&mut f,size,pos2(x,y));frame(&ctx,&mut e,&mut f,size,vec![]);
+  // The real anchored list flips above this near-bottom event marker.
+  click(&ctx,&mut e,&mut f,size,pos2(x+72.,y-68.));
+  assert_eq!(e.selection,Selection::Event(1),"same-time #2 must be independently selectable");
+  let before=e.project.clone();
+  assert!(e.edit(false,|p|{p.scene.animation_mut(&aid).unwrap().events[1].name="Second edited".into();Ok(())}));
+  assert_eq!(e.current_animation().unwrap().events[0].name,"First marker");
+  click(&ctx,&mut e,&mut f,size,pos2(x,y));frame(&ctx,&mut e,&mut f,size,vec![]);
+  click(&ctx,&mut e,&mut f,size,pos2(x+72.,y-99.));
+  assert_eq!(e.selection,Selection::Event(0));e.delete();
+  let a=e.current_animation().unwrap();assert_eq!(a.events.iter().map(|v|v.name.as_str()).collect::<Vec<_>>(),vec!["Second edited","Near marker"]);
+  assert_eq!(e.project.scene.bones,before.scene.bones);assert_eq!(a.tracks,before.scene.animation(&aid).unwrap().tracks);
+ }
+ #[test]fn setup_key_selection_delete_does_not_delete_the_rig(){
+  let (_,mut e,_)=test_editor();let root=e.project.scene.bones[0].id.clone();
+  let key=TimelineKey{track:TimelineTrack::Bone(0),key:0};
+  e.timeline_select_group(&[key],Selection::Bone(root),false);
+  let before=e.project.clone();e.delete();assert_eq!(e.project,before);assert!(e.bad);
+ }
+ #[test]fn preview_loop_wraps_inside_range_and_leaves_clip_untouched(){
+  let (ctx,mut e,_)=test_editor();let aid=e.anim.clone().unwrap();e.set_mode(Mode::Animate);
+  assert!(e.edit(false,|p|{let a=p.scene.animation_mut(&aid).unwrap();a.events.push(Event{time:0.1,name:"outside".into(),value:String::new()});a.events.push(Event{time:0.5,name:"in-range".into(),value:String::new()});Ok(())}));
+  let project=e.project.clone();e.timeline_view.range_set(&aid,2.,0.5,true,30);e.timeline_view.range_set(&aid,2.,1.5,false,30);
+  e.set_time(1.4);e.playing=true;e.frame_time=Instant::now()-Duration::from_millis(250);e.tick(&ctx);
+  assert!(e.time>=0.5&&e.time<1.5);assert!(e.status.contains("in-range"));assert_eq!(e.project,project);
+  e.say("",false);e.set_time(0.1);e.frame_time=Instant::now()-Duration::from_millis(100);e.tick(&ctx);assert!(e.status.contains("in-range"),"initial range entry fires the exact start marker");assert_eq!(e.project,project);
  }
  #[test]fn preview_and_shared_history_budgets_are_bounded(){
   let (_,mut e,_)=test_editor();

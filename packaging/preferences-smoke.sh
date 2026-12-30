@@ -36,11 +36,19 @@ quit_clean(){
 }
 launch "$scratch/first" preferences-first
 capture preferences-before
-# Toggle the same toolbar controls a user uses, then a durable display option
-# and the Learn dock. The neutral pointer prevents tooltip artifacts.
-xdotool mousemove --window "$window" 1232 22 click 1;sleep 0.2
-xdotool mousemove --window "$window" 1199 22 click 1;sleep 0.2
-xdotool mousemove --window "$window" 23 460 click 1;sleep 0.2
+# Canonical Settings surface: open via a real File menu row, switch theme,
+# language and display option. The in-window modal has stable geometry.
+xdotool mousemove --window "$window" 23 22 click 1;sleep 0.25
+capture preferences-settings-menu
+xdotool mousemove --window "$window" 100 532 click 1;sleep 0.25
+capture preferences-settings-before
+xdotool mousemove --window "$window" 854 303 click 1;sleep 0.3
+xdotool mousemove --window "$window" 760 342 click 1;sleep 0.3
+xdotool mousemove --window "$window" 880 499 click 1;sleep 0.3
+capture preferences-settings-changed
+xdotool key Escape;sleep 0.3
+# Resize Properties using its actual left-edge target.
+xdotool mousemove --window "$window" 1099 200 sleep 0.15 mousedown 1 sleep 0.2 mousemove --window "$window" 1019 200 sleep 0.25 mouseup 1;sleep 0.3
 xdotool key F2;sleep 0.5
 capture preferences-changed
 python3 - "$pref" <<'PY'
@@ -48,6 +56,7 @@ import json,sys
 p=json.load(open(sys.argv[1]))
 assert p["version"]==1 and p["dark"] is False and p["vi"] is False,p
 assert p["show_grid"] is False and p["learn_open"] is True,p
+assert abs(p["inspector_width"]-344)<3,p
 PY
 cp "$pref" "$out/preferences.json"
 quit_clean
@@ -74,14 +83,12 @@ launch "$scratch/first" preferences-override --dark --vi
 capture preferences-override
 quit_clean
 cmp "$pref" "$out/preferences.json"
-# Use the actual File menu checkbox (last row, after the four command groups).
-# At the fixed native 1360x850 test size its label is at x80,y518.
+# Open the same Settings panel through the real Ctrl+, shortcut.
 launch "$scratch/first" preferences-reduced-motion-toggle
 capture preferences-motion-before
-xdotool mousemove --window "$window" 23 22 click 1
-sleep 0.25
+xdotool key ctrl+comma;sleep 0.3
 capture preferences-motion-menu-before
-xdotool mousemove --window "$window" 80 518 click 1
+xdotool mousemove --window "$window" 880 379 click 1
 sleep 0.35
 python3 - "$pref" <<'PYTHON'
 import json,sys
@@ -105,10 +112,10 @@ for frame in reduced-motion calm-hover-first calm-hover-settled; do
 done
 compare -metric AE "$scratch/calm-hover-first-save.png" "$scratch/calm-hover-settled-save.png" null: 2>/dev/null
 if compare -metric AE "$scratch/reduced-motion-save.png" "$scratch/calm-hover-settled-save.png" null: 2>/dev/null; then echo "Reduced motion removed hover feedback";exit 1;fi
-xdotool mousemove --window "$window" 23 22 click 1
+xdotool key ctrl+comma
 sleep 0.3
 capture preferences-reduced-motion-menu
 xdotool key Escape;sleep 0.2
 quit_clean
 cmp "$pref" "$scratch/calm.json"
-echo "PASS: real theme/language + grid/Learn controls, graceful quit/restart from a different CWD, invalid XDG fallback, nonpersistent CLI overrides, and durable reduced motion."
+echo "PASS: actual Settings theme/language/grid/motion controls, persisted Properties width, Learn dock, graceful quit/restart from a different CWD, invalid XDG fallback, nonpersistent CLI overrides, and durable reduced motion."

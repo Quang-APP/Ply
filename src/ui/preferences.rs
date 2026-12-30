@@ -9,17 +9,19 @@ const VERSION:u32=1;
 #[serde(default)]
 pub struct Preferences{
  pub version:u32,pub dark:bool,pub vi:bool,pub reduce_motion:bool,
- pub timeline_h:f32,pub timeline_collapsed:bool,pub inspector_split:f32,pub learn_width:f32,
+ pub timeline_h:f32,pub timeline_collapsed:bool,pub inspector_split:f32,pub inspector_width:f32,pub timeline_label_width:f32,pub learn_width:f32,
  pub learn_open:bool,pub show_bones:bool,pub show_grid:bool,pub snap:bool,pub fps:u32,
 }
 impl Default for Preferences{
- fn default()->Self{Self{version:VERSION,dark:true,vi:false,reduce_motion:false,timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,learn_width:230.,learn_open:false,show_bones:true,show_grid:true,snap:true,fps:30}}
+ fn default()->Self{Self{version:VERSION,dark:true,vi:false,reduce_motion:false,timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,inspector_width:264.,timeline_label_width:197.,learn_width:230.,learn_open:false,show_bones:true,show_grid:true,snap:true,fps:30}}
 }
 impl Preferences{
  fn normalize(mut self)->Self{
   let d=Self::default();self.version=VERSION;
   self.timeline_h=if self.timeline_h.is_finite(){self.timeline_h.clamp(110.,1800.)}else{d.timeline_h};
   self.inspector_split=if self.inspector_split.is_finite(){self.inspector_split.clamp(0.25,0.75)}else{d.inspector_split};
+  self.inspector_width=if self.inspector_width.is_finite(){self.inspector_width.clamp(202.,540.)}else{d.inspector_width};
+  self.timeline_label_width=if self.timeline_label_width.is_finite(){self.timeline_label_width.clamp(112.,600.)}else{d.timeline_label_width};
   self.learn_width=if self.learn_width.is_finite(){self.learn_width.clamp(218.,360.)}else{d.learn_width};
   if ![12,24,30,60].contains(&self.fps){self.fps=d.fps}self
  }
@@ -56,7 +58,7 @@ fn load_preferences(path:&Path)->Preferences{
  if let Some(dir)=path.parent(){if let Ok(b)=read_small(&dir.join("language.txt"),5){p.vi=matches!(b.as_slice(),b"vi"|b"vi\n"|b"vi\r\n");}}
  if let Ok(Some(f))=read_fields(path){
   macro_rules! field{($name:ident)=>{if let Some(v)=f.get(stringify!($name)){if let Ok(x)=serde_json::from_value(v.clone()){p.$name=x;}}};}
-  field!(dark);field!(vi);field!(reduce_motion);field!(timeline_h);field!(timeline_collapsed);field!(inspector_split);field!(learn_width);field!(learn_open);field!(show_bones);field!(show_grid);field!(snap);field!(fps);
+  field!(dark);field!(vi);field!(reduce_motion);field!(timeline_h);field!(timeline_collapsed);field!(inspector_split);field!(inspector_width);field!(timeline_label_width);field!(learn_width);field!(learn_open);field!(show_bones);field!(show_grid);field!(snap);field!(fps);
  }
  p.normalize()
 }
@@ -112,7 +114,7 @@ mod tests{
  #[test]fn upgrades_legacy_language_and_roundtrips_all_prefs(){
   let dir=scratch();let path=dir.join("preferences.json");fs::write(dir.join("language.txt"),"vi\n").unwrap();
   let mut s=Store::at(Some(path.clone()),false);assert!(s.value.vi&&s.value.dark);s.flush(false).unwrap();assert!(!path.exists());
-  s.value.dark=false;s.value.vi=false;s.value.reduce_motion=true;s.value.timeline_h=360.;s.value.inspector_split=0.67;s.value.learn_width=300.;s.value.learn_open=true;s.value.show_bones=false;s.value.show_grid=false;s.value.snap=false;s.value.fps=60;s.value.timeline_collapsed=true;
+  s.value.dark=false;s.value.vi=false;s.value.reduce_motion=true;s.value.timeline_h=360.;s.value.inspector_split=0.67;s.value.inspector_width=360.;s.value.timeline_label_width=244.;s.value.learn_width=300.;s.value.learn_open=true;s.value.show_bones=false;s.value.show_grid=false;s.value.snap=false;s.value.fps=60;s.value.timeline_collapsed=true;
   s.flush(false).unwrap();let expected=s.value.clone();let reopened=Store::at(Some(path.clone()),false);assert_eq!(reopened.value,expected);
   let untouched=fs::read(&path).unwrap();s.flush(false).unwrap();assert_eq!(fs::read(&path).unwrap(),untouched);
   assert_eq!(fs::read_dir(&dir).unwrap().count(),3);fs::remove_dir_all(dir).unwrap();
@@ -120,7 +122,7 @@ mod tests{
  #[test]fn invalid_and_partial_preferences_are_safe(){
   let dir=scratch();let p=dir.join("preferences.json");
   fs::write(&p,r#"{"version":1,"dark":false,"vi":true,"timeline_h":-999,"inspector_split":123,"learn_width":2,"fps":999}"#).unwrap();
-  let v=load_preferences(&p);assert!(!v.dark&&v.vi);assert_eq!(v.timeline_h,110.);assert_eq!(v.inspector_split,0.75);assert_eq!(v.learn_width,218.);assert_eq!(v.fps,30);
+  let v=load_preferences(&p);assert!(!v.dark&&v.vi);assert_eq!(v.timeline_h,110.);assert_eq!(v.inspector_split,0.75);assert_eq!(v.inspector_width,264.);assert_eq!(v.timeline_label_width,197.);assert_eq!(v.learn_width,218.);assert_eq!(v.fps,30);
   fs::write(&p,r#"{"dark":false}"#).unwrap();assert!(!load_preferences(&p).dark);assert_eq!(load_preferences(&p).timeline_h,220.);
   fs::write(&p,"broken").unwrap();assert_eq!(load_preferences(&p),Preferences::default());
   fs::write(&p,vec![b' ';MAX_BYTES as usize+1]).unwrap();assert_eq!(load_preferences(&p),Preferences::default());

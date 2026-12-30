@@ -346,3 +346,43 @@ Could not save preferences|Không thể lưu tùy chọn
 
 Reduce motion|Giảm chuyển động
 Disable interface animations|Tắt chuyển động giao diện
+Position X|Vị trí X
+Position Y|Vị trí Y
+Frame ruler · Shift-drag to set preview loop|Thước khung hình · Shift-kéo để đặt vùng lặp xem trước
+Summary|Tổng hợp
+All pose keys · click or drag a pose · events are separate|Mọi key pose · nhấn hoặc kéo pose · sự kiện tách riêng
+Overlapping poses · zoom in to edit|Pose chồng nhau · phóng to để sửa
+keys|key
+Expand channels|Mở các kênh
+Collapse channels|Thu gọn các kênh
+Pin bone|Ghim bone
+Unpin bone|Bỏ ghim bone
+Timeline filters and loop range|Bộ lọc và vùng lặp
+Channels|Kênh
+Find a bone or channel|Tìm bone hoặc kênh
+Pinned bones only|Chỉ bone được ghim
+Clear channel filters|Xóa bộ lọc kênh
+Collapse all channels|Thu gọn mọi kênh
+Expand all channels|Mở mọi kênh
+Preview loop|Lặp xem trước
+Set start at playhead|Đặt đầu vùng tại playhead
+Set end at playhead|Đặt cuối vùng tại playhead
+Clear preview loop|Xóa vùng lặp xem trước
+Used only when Loop is enabled. Does not change the clip.|Chỉ dùng khi bật lặp. Không đổi clip.
+Drag to resize channels · double-click to reset|Kéo để đổi độ rộng kênh · nhấp đúp để đặt lại
+Selected keys would collide with another key.|Các key đã chọn sẽ đụng key khác.
+Settings|Cài đặt
+Appearance|Giao diện
+Editor|Trình chỉnh sửa
+Dark|Tối
+Light|Sáng
+Frame rate|Tốc độ khung hình
+Done|Xong
+Drag to resize properties · double-click to reset|Kéo để đổi độ rộng bảng thuộc tính · nhấp đúp để đặt lại
+Channels matching search|Kênh khớp tìm kiếm
+Overlapping keys · click to choose|Key chồng nhau · nhấn để chọn
+Overlapping events · click to choose|Sự kiện chồng nhau · nhấn để chọn
+Choose event|Chọn sự kiện
+Choose key|Chọn key
+Choose pose|Chọn pose
+Switch to Animate to edit keys|Chuyển sang Hoạt ảnh để sửa key
