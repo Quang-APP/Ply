@@ -2,6 +2,7 @@
 set -euo pipefail
 app="$(realpath "${1:-target/release/ply}")"
 out="$(realpath -m "${2:-native-ui-qa}")"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "$out"
 home="$(mktemp -d)"
 export XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache"
@@ -15,7 +16,9 @@ capture(){
   # Independent screenshot profiles: persistent Learn visibility must not leak across fixtures.
   export XDG_CONFIG_HOME="$home/config/$name"
   mkdir -p "$XDG_CONFIG_HOME"
-  "$app" "$lang" "$@" >"$out/$name.log" 2>&1 & pid=$!
+  local scale=1 percent=100
+  case "$name" in alignment-125-*) scale=1.25;percent=125;; alignment-200-*) scale=2;percent=200;; esac
+  WINIT_X11_SCALE_FACTOR="$scale" "$app" "$lang" "$@" >"$out/$name.log" 2>&1 & pid=$!
   local window=""
   for attempt in $(seq 1 100); do
     if ! kill -0 "$pid" 2>/dev/null; then cat "$out/$name.log"; return 1; fi
@@ -26,6 +29,7 @@ capture(){
   test -n "$window"
   xdotool windowsize "$window" "$w" "$h"
   xdotool windowfocus "$window"
+  xdotool mousemove --window "$window" "$((w/2))" "$((h/4))"
   sleep 3
   # X11 must advertise the desktop ID and the embedded 128px icon.
   xprop -id "$window" WM_CLASS _NET_WM_ICON >"$out/$name-window-properties.txt"
@@ -42,6 +46,19 @@ capture(){
   rm -f "$out/$name-settling.png"
   # Reject an unpainted/blank window. Store actual frame for human visual review.
   test "$(identify -format '%k' "$out/$name.png")" -gt 50
+  # Compact logical 820x560 at 100/125/200 percent actual X11 scale, both themes.
+  # Verify disabled and enabled raster bounds rather than assuming DPI from a flag.
+  if [[ "$name" == alignment-* ]]; then
+    cp "$out/$name.png" "$out/$name-setup.png"
+    python3 "$script_dir/check-transport-alignment.py" "$out/$name-setup.png" "$scale" 440.5 "$w" "$h"
+    xdotool mousemove --window "$window" "$((558*percent/100))" "$((22*percent/100))" click 1 mousemove --window "$window" "$((w/2))" "$((h/4))"
+    sleep 0.5
+    import -window "$window" "$out/$name-animate.png"
+    python3 "$script_dir/check-transport-alignment.py" "$out/$name-animate.png" "$scale" 440.5 "$w" "$h"
+    if cmp -s "$out/$name-setup.png" "$out/$name-animate.png"; then echo "Animate mode did not switch";return 1;fi
+    kill "$pid";wait "$pid" 2>/dev/null || :;pid=""
+    return 0
+  fi
   # Verify actual glyph pixels at fixed hit-target positions; no mockups. We
   # capture the same Loop states in both Setup/Animate and both themes.
   if [[ "$name" == contrast-* ]]; then
@@ -52,6 +69,14 @@ capture(){
     xdotool mousemove --window "$window" 443 651 click 1 mousemove --window "$window" "$((w/2))" 85
     sleep 0.5
     import -window "$window" "$out/$name-setup-off.png"
+    # Disabled transport hover cannot alter its paint or baseline.
+    xdotool mousemove --window "$window" 84 651;sleep 0.18
+    import -window "$window" "$out/$name-play-disabled-hover.png"
+    xdotool mousemove --window "$window" "$((w/2))" 85;sleep 0.2
+    for frame in setup-off play-disabled-hover; do
+      convert "$out/$name-$frame.png" -crop 24x24+72+639 +repage "$home/$name-$frame-play.png"
+    done
+    compare -metric AE "$home/$name-setup-off-play.png" "$home/$name-play-disabled-hover-play.png" null: 2>/dev/null
     # Capture actual temporary hover/press paint. The hit target, glyph anchor
     # and adjacent toolbar never reflow. A cancelled press restores the exact
     # settled Loop crop without changing the clip.
@@ -80,6 +105,32 @@ capture(){
     xdotool mousemove --window "$window" 443 651 click 1 mousemove --window "$window" "$((w/2))" 85
     sleep 0.5
     import -window "$window" "$out/$name-animate-on.png"
+    # Actual Play hover, press, canceled press, and playing Pause glyph, while
+    # retaining the exact neighboring transport positions and hit widths.
+    xdotool mousemove --window "$window" 84 651;sleep 0.18
+    import -window "$window" "$out/$name-play-hover.png"
+    xdotool mousedown 1;sleep 0.08
+    import -window "$window" "$out/$name-play-pressed.png"
+    xdotool mousemove --window "$window" "$((w/2))" 85 mouseup 1;sleep 0.25
+    import -window "$window" "$out/$name-play-rest.png"
+    for frame in animate-on play-hover play-pressed play-rest; do
+      convert "$out/$name-$frame.png" -crop 28x28+70+637 +repage "$home/$name-$frame-transport-play.png"
+      convert "$out/$name-$frame.png" -crop 66x30+0+636 +repage "$home/$name-$frame-transport-left.png"
+      convert "$out/$name-$frame.png" -crop 62x30+101+636 +repage "$home/$name-$frame-transport-right.png"
+    done
+    for frame in play-hover play-pressed play-rest; do
+      compare -metric AE "$home/$name-animate-on-transport-left.png" "$home/$name-$frame-transport-left.png" null: 2>/dev/null
+      compare -metric AE "$home/$name-animate-on-transport-right.png" "$home/$name-$frame-transport-right.png" null: 2>/dev/null
+    done
+    compare -metric AE "$home/$name-animate-on-transport-play.png" "$home/$name-play-rest-transport-play.png" null: 2>/dev/null
+    if compare -metric AE "$home/$name-animate-on-transport-play.png" "$home/$name-play-hover-transport-play.png" null: 2>/dev/null; then echo "Play hover unchanged";return 1;fi
+    if compare -metric AE "$home/$name-play-hover-transport-play.png" "$home/$name-play-pressed-transport-play.png" null: 2>/dev/null; then echo "Play press unchanged";return 1;fi
+    xdotool mousemove --window "$window" 84 651 click 1 mousemove --window "$window" "$((w/2))" 85;sleep 0.25
+    import -window "$window" "$out/$name-pause-on.png"
+    xdotool key space;sleep 0.2
+    for frame in setup-on setup-off play-disabled-hover animate-on animate-off play-hover play-pressed play-rest pause-on; do
+      python3 "$script_dir/check-transport-alignment.py" "$out/$name-$frame.png" 1 650.5 "$w" "$h"
+    done
     python3 - "$out" "$name" <<'PYTHON'
 import collections, pathlib, subprocess, sys
 out,name=pathlib.Path(sys.argv[1]),sys.argv[2]
@@ -109,6 +160,11 @@ setup=metrics('setup-off',84,650);animate=metrics('animate-off',84,650)
 assert animate[1]>=8 and animate[2]>setup[2],(name,setup,animate)
 print(f'{name}: enabled Play={animate[1]} pixels >=3:1; Setup disabled={setup[1]}')
 PYTHON
+    # The other mixed-height row is the mixer header. Capture the actual
+    # native surface after switching modes for independent visual review.
+    xdotool key F3;sleep 0.5
+    import -window "$window" "$out/$name-mixer.png"
+    if cmp -s "$out/$name-animate-on.png" "$out/$name-mixer.png"; then echo "Mixer did not visibly open";return 1;fi
     kill "$pid"; wait "$pid" 2>/dev/null || :; pid=""
     return 0
   fi
@@ -150,3 +206,10 @@ capture outfits-en --en 1360 850 "$(realpath assets/course/private-art/Mix-and-m
 
 capture contrast-dark --en 1360 850 --dark
 capture contrast-light --en 1360 850 --light
+
+capture alignment-100-dark --en 820 560 --dark
+capture alignment-100-light --en 820 560 --light
+capture alignment-125-dark --en 1025 700 --dark
+capture alignment-125-light --en 1025 700 --light
+capture alignment-200-dark --en 1640 1120 --dark
+capture alignment-200-light --en 1640 1120 --light

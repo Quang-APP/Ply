@@ -19,16 +19,24 @@ fn jump(e:&mut Editor,dir:i8){
 }
 fn divider(ui:&mut Ui){let(r,_)=ui.allocate_exact_size(vec2(7.,25.),egui::Sense::hover());ui.painter().vline(r.center().x,r.y_range(),Stroke::new(1.,theme().line));}
 fn remove_animation(e:&mut Editor){if let Some(id)=e.anim.clone(){e.edit(true,|p|{if p.scene.mixes.iter().any(|m|m.layers.iter().any(|l|l.references(&id))){return Err("Remove animation from its mixes first.".into());}p.scene.animations.retain(|a|a.id!=id);Ok(())});e.anim=e.project.scene.animations.first().map(|a|a.id.clone());e.time=0.;e.pose_dirty=true;e.clear_timeline_selection();}}
+// All neighboring transport controls share one baseline, paint size and glyph
+// scale. The wider central Play target keeps its existing horizontal hit width.
+const TRANSPORT_HEIGHT:f32=33.;
+const TRANSPORT_PAINT:f32=27.;
+const TRANSPORT_GLYPH:f32=16.;
+fn transport_icon(ui:&mut Ui,ico:super::motion::Icon,on:bool,primary:bool,name:&str,key:&str)->egui::Response{
+ icon_slot(ui,ico,on,vec2(if primary{33.}else{27.},TRANSPORT_HEIGHT),TRANSPORT_PAINT,TRANSPORT_GLYPH,name,key)
+}
 fn header(e:&mut Editor,ui:&mut Ui,ctx:&Context,r:Rect){
  let width=r.width();let compact=width<1110.;let narrow=width<720.;ui.horizontal(|ui|{
   ui.spacing_mut().item_spacing.x=3.;
   let can=e.mode==Mode::Animate&&e.anim.is_some();
   ui.add_enabled_ui(can,|ui|{
-   if !narrow&&icon(ui,icons::START,false,27.,tr("First frame"),"").clicked(){jump(e,-2)}
-   if icon(ui,icons::PREV_KEY,false,27.,tr("Previous key"),"").clicked(){jump(e,-1)}
-   if icon(ui,if e.playing{icons::PAUSE}else{icons::PLAY},e.playing,33.,tr("Play / pause"),"Space").clicked(){e.playing=!e.playing;e.frame_time=std::time::Instant::now()}
-   if icon(ui,icons::NEXT_KEY,false,27.,tr("Next key"),"").clicked(){jump(e,1)}
-   if !narrow&&icon(ui,icons::END,false,27.,tr("Last frame"),"").clicked(){jump(e,2)}
+   if !narrow&&transport_icon(ui,icons::START,false,false,tr("First frame"),"").clicked(){jump(e,-2)}
+   if transport_icon(ui,icons::PREV_KEY,false,false,tr("Previous key"),"").clicked(){jump(e,-1)}
+   if transport_icon(ui,if e.playing{icons::PAUSE}else{icons::PLAY},e.playing,true,tr("Play / pause"),"Space").clicked(){e.playing=!e.playing;e.frame_time=std::time::Instant::now()}
+   if transport_icon(ui,icons::NEXT_KEY,false,false,tr("Next key"),"").clicked(){jump(e,1)}
+   if !narrow&&transport_icon(ui,icons::END,false,false,tr("Last frame"),"").clicked(){jump(e,2)}
   });divider(ui);
   let mut anim=e.anim.clone();let mut opts=vec![(None,tr("No animation").into())];opts.extend(e.project.scene.animations.iter().map(|a|(Some(a.id.clone()),a.name.clone())));
   if combo(ui,"animation-clip",&mut anim,&opts,if compact{96.}else{112.}){e.anim=anim;e.time=0.;e.playing=false;e.pose_dirty=true;e.texture_dirty=true;e.clear_timeline_selection();e.timeline_offset=0.;}
@@ -279,4 +287,21 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect,ctx:&Context){
   if icon(ui,icons::FIT,false,22.,tr("Fit entire timeline"),"").clicked(){e.timeline_zoom=1.;e.timeline_offset=0.;}
   ui.add_sized([44.,22.],egui::Label::new(egui::RichText::new(format!("{}%",(e.timeline_zoom*100.)as i32)).size(11.).color(t.dim)).truncate());
  });
+}
+
+#[cfg(test)]mod transport_layout_tests{
+ use super::*;
+ #[test]fn fixed_transport_baseline_and_width_at_common_scales(){
+  for scale in [1.,1.25,1.5,2.]{for enabled in [false,true]{for playing in [false,true]{
+   let ctx=Context::default();ctx.set_pixels_per_point(scale);let mut rects=Vec::new();
+   let _=ctx.run_ui(egui::RawInput{screen_rect:Some(Rect::from_min_size(pos2(0.,0.),vec2(820.,560.))),..Default::default()},|ui|{
+    rects.clear();assert!((ui.ctx().pixels_per_point()-scale).abs()<0.01);
+    ui.horizontal(|ui|{ui.spacing_mut().item_spacing.x=3.;ui.add_enabled_ui(enabled,|ui|{
+     for (i,ico) in [icons::START,icons::PREV_KEY,if playing{icons::PAUSE}else{icons::PLAY},icons::NEXT_KEY,icons::END].into_iter().enumerate(){rects.push(transport_icon(ui,ico,i==2&&playing,i==2,"Transport","").rect);}
+    });});
+   });
+   assert_eq!(rects.len(),5);let expected=[27.,27.,33.,27.,27.];let y=rects[0].center().y;
+   for (i,r) in rects.iter().enumerate(){assert!((r.height()-TRANSPORT_HEIGHT).abs()<0.01);assert!((r.width()-expected[i]).abs()<0.01);assert!((r.center().y-y).abs()<0.01,"transport {i} at scale {scale}: {r:?}");if i>0{assert!((r.left()-rects[i-1].right()-3.).abs()<0.01);}}
+  }}}
+ }
 }

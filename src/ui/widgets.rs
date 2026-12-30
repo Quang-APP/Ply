@@ -25,11 +25,18 @@ fn icon_paint(t:Theme,on:bool,enabled:bool,m:Motion,calm:bool)->(Color32,Color32
  (bg,fg,inset)
 }
 pub fn icon(ui:&mut Ui,i:Icon,on:bool,size:f32,name:&str,key:&str)->Response{
-    let t=theme();let(r,resp)=ui.allocate_exact_size(vec2(size,size),Sense::click());let calm=ui.style().animation_time==0.;
+    icon_slot(ui,i,on,vec2(size,size),size,size*0.56,name,key)
+}
+/// A fixed-height slot separates row geometry, painted background and optical
+/// glyph size. Mixed-width toolbars must reserve their complete row height
+/// from the first item, rather than let a later taller item shift its baseline.
+pub fn icon_slot(ui:&mut Ui,i:Icon,on:bool,target:egui::Vec2,paint_size:f32,glyph_size:f32,name:&str,key:&str)->Response{
+    let t=theme();let(r,resp)=ui.allocate_exact_size(target,Sense::click());let calm=ui.style().animation_time==0.;
     let m=motion::interaction(&resp,on,calm);let(bg,fg,inset)=icon_paint(t,on,resp.enabled(),m,calm);
-    ui.painter().rect_filled(r.shrink(inset),size*0.24,bg);
+    let paint=Rect::from_center_size(r.center(),vec2(paint_size,paint_size));
+    ui.painter().rect_filled(paint.shrink(inset),paint_size*0.24,bg);
     // The SVG stays at the same snapped physical pixel size throughout motion.
-    i.paint(ui.painter(),r.center(),size*0.56,on,fg);tip(resp,name,key)
+    i.paint(ui.painter(),r.center(),glyph_size,on,fg);tip(resp,name,key)
 }
 pub fn button(ui:&mut Ui,name:&str,primary:bool)->Response{button_with_key(ui,name,primary,"")}
 pub fn button_with_key(ui:&mut Ui,name:&str,primary:bool,key:&str)->Response{

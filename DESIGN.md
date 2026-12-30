@@ -33,7 +33,9 @@ replaces Properties content, never moves the hierarchy or footer.
   unnecessary animation or animation freeze. Switch Setup/Animate, selected
   objects and panels within the same established window. Short restrained 120 ms ease-out hover, press and toggle feedback occurs
   inside fixed hit targets; glyphs remain pixel-snapped and cached at the
-  same physical size. Selected foreground/fill polarity switches together
+  same physical size. Mixed-width transport controls reserve the complete
+  row height from the first item, with common optical glyph size and baseline;
+  button hit widths are independent of visual size. Selected foreground/fill polarity switches together
   to retain contrast. The File menu's Reduce motion preference persists and
   makes interface transitions immediate. Animation playback and file operations must not spin
   a background loop when idle. On-demand workers keep the editor visible.

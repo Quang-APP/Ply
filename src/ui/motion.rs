@@ -107,6 +107,20 @@ fn interaction_channels(r:&Response,on:bool,calm:bool,full:bool)->Motion{
   assert_eq!(PATHS.len(),122);
   for id in 0..PATHS.len(){for px in [12,16,24,48,112]{let p=raster(Icon(id as u16),px);let visible=p.pixels().iter().filter(|p|p.alpha()>64).count();assert!(visible>=4,"icon {id} at {px}");assert!(visible<(px*px)as usize,"solid icon {id}");}}
  }
+ #[test]fn symmetric_transport_masks_share_optical_baseline_and_height(){
+  use super::super::icons;
+  for px in [16,20,24,32]{
+   let mut centers=Vec::new();let mut heights=Vec::new();
+   for icon in [icons::START,icons::PREV_KEY,icons::PLAY,icons::PAUSE,icons::NEXT_KEY,icons::END]{
+    let pix=raster(icon,px);let mut n=0f64;let mut sy=0f64;let mut lo=px;let mut hi=0;
+    for (i,p) in pix.pixels().iter().enumerate(){let a=p.alpha();if a>20{let y=(i as u32)/px;n+=a as f64;sy+=y as f64*a as f64;lo=lo.min(y);hi=hi.max(y);}}
+    assert!(n>0.);centers.push(sy/n);heights.push(hi-lo+1);
+   }
+   let min=centers.iter().copied().fold(f64::INFINITY,f64::min);let max=centers.iter().copied().fold(f64::NEG_INFINITY,f64::max);
+   assert!(max-min<=0.75,"physical mask centers at {px}: {centers:?}");
+   assert!(heights.iter().max().unwrap()-heights.iter().min().unwrap()<=((px as f32/16.)*2.).ceil()as u32,"physical mask heights at {px}: {heights:?}");
+  }
+ }
  #[test]fn ease_is_monotone_interruptible_and_stops(){
   let mut t=Tween::new(false,0.);assert_eq!(t.update(false,1.,false),(0.,false));assert_eq!(t.update(true,2.,false),(0.,true));
   let(a,b)=t.update(true,2.06,false);assert!(b&&a>0.&&a<1.);assert_eq!(t.update(true,2.13,false),(1.,false));

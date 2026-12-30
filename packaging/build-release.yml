@@ -34,7 +34,7 @@ jobs:
           cargo build --release --locked -j 2
       - name: Capture actual native editor and Learn layout
         shell: bash
-        run: timeout 120s xvfb-run -a -s "-screen 0 1440x1000x24" bash packaging/native-ui-smoke.sh target/release/ply native-ui-qa
+        run: timeout 180s xvfb-run -a -s "-screen 0 1920x1400x24" bash packaging/native-ui-smoke.sh target/release/ply native-ui-qa
       - name: Verify real workspace preferences across restart
         shell: bash
         run: timeout 90s xvfb-run -a -s "-screen 0 1440x1000x24" bash packaging/preferences-smoke.sh target/release/ply native-ui-qa

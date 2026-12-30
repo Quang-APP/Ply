@@ -42,13 +42,13 @@ fn directional(ui:&mut Ui,points:&mut Vec<DirectionPoint>,x:&mut f32,y:&mut f32,
 }
 pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
  let t=theme();ui.horizontal(|ui|{
-  if icon(ui,icons::LEFT,false,29.,tr("Back to keyframes"),"Esc").clicked(){e.toggle_mixer();return}
+  if icon_slot(ui,icons::LEFT,false,vec2(29.,31.),29.,16.,tr("Back to keyframes"),"Esc").clicked(){e.toggle_mixer();return}
   glyph(ui,icons::BLEND,tr("Animation mixer"));title(ui,tr("Mixer"));
-  ui.add_enabled_ui(e.selected_mix().is_some(),|ui|{if icon(ui,if e.playing{icons::PAUSE}else{icons::PLAY},e.playing,31.,tr("Play / pause"),"Space").clicked(){e.playing=!e.playing;e.frame_time=std::time::Instant::now();}});
+  ui.add_enabled_ui(e.selected_mix().is_some(),|ui|{if icon_slot(ui,if e.playing{icons::PAUSE}else{icons::PLAY},e.playing,vec2(31.,31.),29.,16.,tr("Play / pause"),"Space").clicked(){e.playing=!e.playing;e.frame_time=std::time::Instant::now();}});
   let mut id=e.mix_id.clone();let choices=e.project.scene.mixes.iter().map(|m|(Some(m.id.clone()),m.name.clone())).collect::<Vec<_>>();
   if combo(ui,"mix-select",&mut id,&choices,110.){e.mix_id=id;e.time=0.;e.pose_dirty=true;e.texture_dirty=true;}
-  if icon(ui,icons::PLUS,false,26.,tr("New mix"),"").clicked(){e.add_mix();}
-  ui.add_enabled_ui(e.selected_mix().is_some(),|ui|{if icon(ui,icons::TRASH,false,26.,tr("Delete mix"),"").clicked(){e.remove_mix();}});
+  if icon_slot(ui,icons::PLUS,false,vec2(26.,31.),26.,16.,tr("New mix"),"").clicked(){e.add_mix();}
+  ui.add_enabled_ui(e.selected_mix().is_some(),|ui|{if icon_slot(ui,icons::TRASH,false,vec2(26.,31.),26.,16.,tr("Delete mix"),"").clicked(){e.remove_mix();}});
   let mut time=e.time;let d=e.duration();let width=(ui.available_width()-78.).clamp(45.,280.);
   if ui.add_sized([width,25.],egui::Slider::new(&mut time,0.0..=d).show_value(false)).on_hover_text(tr("Playhead time")).changed(){e.playing=false;e.set_time(time);}
   ui.label(egui::RichText::new(format!("{:.2} s",e.time)).font(font(12.)).color(t.dim));

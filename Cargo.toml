@@ -1,6 +1,6 @@
 [package]
 name = "ply"
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 rust-version = "1.95"
 description = "Ply, a native 2D skeletal animation editor for game art"
