@@ -7,7 +7,7 @@ turn into a dashboard or a separate AI-designed kit.
 ## Shared visual language
 
 Use Smock's exact Bricolage 400/600 fonts, dark/light neutral surfaces and
-monoline icon geometry. Source of truth: `src/ui/theme.rs`, `icons.rs`,
+pinned Lucide monoline SVG geometry. Source of truth: `src/ui/theme.rs`, `icons.rs`,
 `motion.rs` and `widgets.rs`. Keep selected controls paper white/dark; do not
 invent a brand accent for decorative chrome. Teal rig lines, amber IK/events,
 and semantic status colors represent actual editor state. Text is 12–13
@@ -31,9 +31,11 @@ replaces Properties content, never moves the hierarchy or footer.
   controls or the dialog. Menus show the real current selected state.
 - No transient blank, flash, recreated window, intermediate layout shift,
   unnecessary animation or animation freeze. Switch Setup/Animate, selected
-  objects and panels within the same established window. Short restrained
-  state transitions (120–200 ms at most) only when intentional; static cached
-  icons are preferred. Animation playback and file operations must not spin
+  objects and panels within the same established window. Short restrained 120 ms ease-out hover, press and toggle feedback occurs
+  inside fixed hit targets; glyphs remain pixel-snapped and cached at the
+  same physical size. Selected foreground/fill polarity switches together
+  to retain contrast. The File menu's Reduce motion preference persists and
+  makes interface transitions immediate. Animation playback and file operations must not spin
   a background loop when idle. On-demand workers keep the editor visible.
 - Preserve all rig and animation state across a view change. Undo coalesces
   pointer drags, no unrelated side effect. Confirm destructive project

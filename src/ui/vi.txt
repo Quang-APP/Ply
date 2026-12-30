@@ -343,3 +343,6 @@ Artwork preview unavailable|Không thể xem trước hình
 Loading artwork…|Đang tải hình…
 
 Could not save preferences|Không thể lưu tùy chọn
+
+Reduce motion|Giảm chuyển động
+Disable interface animations|Tắt chuyển động giao diện

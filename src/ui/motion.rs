@@ -1,62 +1,115 @@
-//! Cached Smock monoline icons. Stationary on purpose: no per-frame rasterization or layout shifts.
-use super::icons::LINES;
-use egui::{Color32, Painter, Pos2, Rect, TextureHandle, TextureOptions, vec2};
-use glam::{Vec2,vec2 as v2};
-use std::{cell::RefCell,collections::HashMap,sync::OnceLock};
+//! Pinned Lucide SVG paths, rasterized as real curves at the display's physical
+//! pixel size. One bounded texture cache per egui Context; no per-frame
+//! rasterization, scaling, or layout changes during interaction.
+use super::icons::PATHS;
+use egui::{Color32,Id,Painter,Pos2,Rect,Response,TextureHandle,TextureOptions,vec2};
+use std::collections::{HashMap,VecDeque};
 use tiny_skia as sk;
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+
+#[derive(Clone,Copy,PartialEq,Eq,Hash,Debug)]
 pub struct Icon(pub u16);
-struct Run { p: Vec<Vec2>, closed: bool, len: f32 }
-type Part = Vec<Run>;
+#[derive(Clone,Copy)]
+pub enum Cmd{M(f32,f32),L(f32,f32),Q(f32,f32,f32,f32),C(f32,f32,f32,f32,f32,f32),Z,S,F}
 
-fn lines() -> &'static Vec<Vec<Part>> {
-    static L: OnceLock<Vec<Vec<Part>>> = OnceLock::new();
-    L.get_or_init(|| LINES.iter().map(|i| i.iter().map(|d| parse(d)).collect()).collect())
+const MAX_TEXTURES:usize=512;
+const MAX_PIXELS:usize=1024*1024;
+#[derive(Clone,Default)]
+struct TextureCache{items:HashMap<(Icon,u32),TextureHandle>,order:VecDeque<(Icon,u32)>,pixels:usize}
+impl TextureCache{
+ fn insert(&mut self,key:(Icon,u32),texture:TextureHandle){
+  if self.items.contains_key(&key){return}
+  let cost=(key.1*key.1)as usize;
+  while self.items.len()>=MAX_TEXTURES || self.pixels+cost>MAX_PIXELS{
+   let Some(old)=self.order.pop_front()else{break};
+   if self.items.remove(&old).is_some(){self.pixels-=(old.1*old.1)as usize;}
+  }
+  self.pixels+=cost;self.order.push_back(key);self.items.insert(key,texture);
+ }
 }
-fn parse(d: &str) -> Part {
-    let mut out: Part = vec![];
-    let mut at = 0;
-    let b = d.as_bytes();
-    while at < b.len() {
-        let op = b[at];
-        let end = b[at + 1..].iter().position(|c| c.is_ascii_uppercase()).map_or(b.len(), |n| at + 1 + n);
-        let v: Vec<f32> = d[at + 1..end].split_ascii_whitespace().filter_map(|n| n.parse().ok()).collect();
-        let q = |i: usize| v2(v[i * 2], v[i * 2 + 1]);
-        match op {
-            b'M' => out.push(Run { p: vec![q(0)], closed: false, len: 0.0 }),
-            b'L' => out.last_mut().unwrap().p.push(q(0)),
-            b'C' => { let r = &mut out.last_mut().unwrap().p; let a = *r.last().unwrap(); let (c, d, e) = (q(0), q(1), q(2)); let n = ((a.distance(c) + c.distance(d) + d.distance(e)) * 1.4).ceil().clamp(2.0, 24.0) as i32; for i in 1..=n { let t = i as f32 / n as f32; let s = 1.0 - t; r.push(a * s * s * s + c * 3.0 * s * s * t + d * 3.0 * s * t * t + e * t * t * t); } }
-            _ => out.last_mut().unwrap().closed = true,
-        }
-        at = end;
-    }
-    for r in &mut out { r.len = r.p.windows(2).map(|w| w[0].distance(w[1])).sum::<f32>() + if r.closed { r.p[0].distance(*r.p.last().unwrap()) } else { 0.0 }; }
-    out
+fn stroke_px(scale:f32)->f32{(scale*2.).max(1.35)}
+fn raster(icon:Icon,px:u32)->sk::Pixmap{
+ let mut pix=sk::Pixmap::new(px,px).expect("bounded icon texture");
+ let scale=px as f32/24.;let mut b=sk::PathBuilder::new();
+ let mut paint=sk::Paint{anti_alias:true,..Default::default()};paint.set_color_rgba8(255,255,255,255);
+ let stroke=sk::Stroke{width:stroke_px(scale),line_cap:sk::LineCap::Round,line_join:sk::LineJoin::Round,..Default::default()};
+ for c in PATHS[icon.0 as usize]{match *c{
+  Cmd::M(x,y)=>b.move_to(x*scale,y*scale),Cmd::L(x,y)=>b.line_to(x*scale,y*scale),
+  Cmd::Q(x1,y1,x,y)=>b.quad_to(x1*scale,y1*scale,x*scale,y*scale),
+  Cmd::C(x1,y1,x2,y2,x,y)=>b.cubic_to(x1*scale,y1*scale,x2*scale,y2*scale,x*scale,y*scale),
+  Cmd::Z=>b.close(),
+  Cmd::S|Cmd::F=>{if let Some(path)=std::mem::replace(&mut b,sk::PathBuilder::new()).finish(){
+   if matches!(c,Cmd::F){pix.fill_path(&path,&paint,sk::FillRule::Winding,sk::Transform::identity(),None);}
+   pix.stroke_path(&path,&paint,&stroke,sk::Transform::identity(),None);
+  }},
+ }}
+ pix
 }
-
-
-thread_local!{static CACHE:RefCell<HashMap<(Icon,u32,bool),TextureHandle>>=RefCell::new(HashMap::new());}
-// Keep the smallest 22pt targets legible at 1× without increasing their hit
-// boxes. At larger sizes the same monoline proportions remain consistent.
-fn stroke_px(scale:f32,on:bool)->f32{(scale*if on{2.55}else{2.35}).max(1.35)}
-impl Icon {
- pub fn paint(self,p:&Painter,at:Pos2,size:f32,on:bool,color:Color32){
-    let k=p.pixels_per_point();let px=((size*28.0/24.0*k).round() as u32).clamp(12,112);
-    let tex=CACHE.with_borrow_mut(|cache|cache.entry((self,px,on)).or_insert_with(||{
-       let mut pix=sk::Pixmap::new(px,px).unwrap();let scale=px as f32/28.;
-       let mut paint=sk::Paint{anti_alias:true,..Default::default()};paint.set_color_rgba8(255,255,255,255);
-       for part in &lines()[self.0 as usize]{for run in part{
-         let mut b=sk::PathBuilder::new();let mut points=run.p.iter();if let Some(a)=points.next(){b.move_to((a.x+2.)*scale,(a.y+2.)*scale);}for a in points{b.line_to((a.x+2.)*scale,(a.y+2.)*scale)}if run.closed{b.close()}if let Some(path)=b.finish(){pix.stroke_path(&path,&paint,&sk::Stroke{width:stroke_px(scale,on),line_cap:sk::LineCap::Round,line_join:sk::LineJoin::Round,..Default::default()},sk::Transform::identity(),None)}
-       }}
-       let pixels=pix.pixels().iter().map(|p|Color32::from_white_alpha(p.alpha())).collect();
-       p.ctx().load_texture(format!("ply-icon-{}-{px}-{on}",self.0),egui::ColorImage::new([px as usize,px as usize],pixels),TextureOptions::LINEAR)
-    }).clone());
-    let side=px as f32/k;
-    // Align the raster one-to-one to physical pixels. Half-pixel texture
-    // placement would otherwise blur already anti-aliased narrow strokes.
-    let min=at-vec2(side,side)*0.5;let min=egui::pos2((min.x*k).round()/k,(min.y*k).round()/k);
-    p.image(tex.id(),Rect::from_min_size(min,vec2(side,side)),Rect::from_min_max(egui::pos2(0.,0.),egui::pos2(1.,1.)),color);
+impl Icon{
+ pub fn paint(self,p:&Painter,at:Pos2,size:f32,_on:bool,color:Color32){
+  let k=p.pixels_per_point();let px=(size*k).round().clamp(12.,112.)as u32;let key=(self,px);let ctx=p.ctx();let id=Id::new("ply-lucide-textures-v1");
+  let cached=ctx.data_mut(|d|d.get_temp_mut_or_default::<TextureCache>(id).items.get(&key).cloned());
+  let tex=cached.unwrap_or_else(||{
+   let pix=raster(self,px);let pixels=pix.pixels().iter().map(|p|Color32::from_white_alpha(p.alpha())).collect();
+   let texture=ctx.load_texture(format!("ply-lucide-{}-{px}",self.0),egui::ColorImage::new([px as usize,px as usize],pixels),TextureOptions::LINEAR);
+   ctx.data_mut(|d|d.get_temp_mut_or_default::<TextureCache>(id).insert(key,texture.clone()));texture
+  });
+  let side=px as f32/k;let min=at-vec2(side,side)*0.5;
+  let min=egui::pos2((min.x*k).round()/k,(min.y*k).round()/k);
+  p.image(tex.id(),Rect::from_min_size(min,vec2(side,side)),Rect::from_min_max(egui::pos2(0.,0.),egui::pos2(1.,1.)),color);
  }
 }
 
-#[cfg(test)]mod tests{use super::*;#[test]fn icon_stroke_has_a_minimum_physical_width_and_constant_scale(){for px in [12.,14.,18.,24.,48.,112.]{let scale=px/28.;assert!(stroke_px(scale,false)>=1.35);assert!(stroke_px(scale,true)>=stroke_px(scale,false));assert!(stroke_px(scale,true)<=px/8.);}assert!((stroke_px(2.,false)-2.*stroke_px(1.,false)).abs()<1e-6);}}
+const DURATION:f64=0.12;
+#[derive(Clone,Copy)]
+struct Tween{from:f32,to:f32,start:f64}
+impl Tween{
+ fn new(on:bool,now:f64)->Self{let v=if on{1.}else{0.};Self{from:v,to:v,start:now}}
+ fn value(self,now:f64)->f32{
+  if self.from==self.to{return self.to}
+  let t=((now-self.start)/DURATION).clamp(0.,1.)as f32;
+  if t>=1.{self.to}else{self.from+(self.to-self.from)*(1.-(1.-t).powi(3))}
+ }
+ fn update(&mut self,on:bool,now:f64,calm:bool)->(f32,bool){
+  let to=if on{1.}else{0.};if calm{*self=Self::new(on,now);return(to,false)}
+  if to!=self.to{let from=self.value(now);*self=Self{from,to,start:now};}
+  let value=self.value(now);let pending=value!=self.to;
+  if !pending{self.from=self.to;}
+  (value,pending)
+ }
+}
+#[derive(Clone,Copy)]
+struct Interaction{hover:Tween,press:Tween,toggle:Tween}
+impl Interaction{fn new(hover:bool,press:bool,on:bool,now:f64)->Self{Self{hover:Tween::new(hover,now),press:Tween::new(press,now),toggle:Tween::new(on,now)}}}
+#[derive(Default,Clone)]struct MotionCache{items:HashMap<Id,Interaction>,order:VecDeque<Id>}
+#[derive(Clone,Copy,Default)]pub struct Motion{pub hover:f32,pub press:f32,pub settling:f32}
+/// Animate only paint inside the existing hit target. Polarity of the glyph
+/// changes atomically with the selected fill; only inset/tonal feedback eases.
+/// The renderer requests frames just while a transition is in flight.
+pub fn interaction(r:&Response,on:bool,calm:bool)->Motion{interaction_channels(r,on,calm,true)}
+/// Rows and menu items only paint hover, so do not create press/toggle animation work.
+pub fn hover(r:&Response,calm:bool)->Motion{interaction_channels(r,false,calm,false)}
+fn interaction_channels(r:&Response,on:bool,calm:bool,full:bool)->Motion{
+ let ctx=&r.ctx;let now=ctx.input(|i|i.time);let id=r.id;let disabled=!r.enabled();
+ let hover=!disabled&&r.hovered();let press=full&&!disabled&&r.is_pointer_button_down_on();
+ let (motion,pending)=ctx.data_mut(|d|{
+  let c=d.get_temp_mut_or_default::<MotionCache>(Id::new("ply-icon-interactions-v1"));
+  if !c.items.contains_key(&id){if c.items.len()>=512{if let Some(old)=c.order.pop_front(){c.items.remove(&old);}}c.order.push_back(id);c.items.insert(id,Interaction::new(hover,press,on,now));}
+  let state=c.items.get_mut(&id).expect("interaction cached");
+  let (h,a)=state.hover.update(hover,now,calm||disabled);let(p,b)=state.press.update(press,now,calm||disabled||!full);let(t,c)=state.toggle.update(on,now,calm||disabled||!full);
+  (Motion{hover:h,press:p,settling:if on{1.-t}else{t}},a||b||c)
+ });
+ if pending{ctx.request_repaint();}motion
+}
+
+#[cfg(test)]mod tests{
+ use super::*;
+ #[test]fn all_pinned_icons_have_pixels_at_standard_and_high_dpi(){
+  assert_eq!(PATHS.len(),122);
+  for id in 0..PATHS.len(){for px in [12,16,24,48,112]{let p=raster(Icon(id as u16),px);let visible=p.pixels().iter().filter(|p|p.alpha()>64).count();assert!(visible>=4,"icon {id} at {px}");assert!(visible<(px*px)as usize,"solid icon {id}");}}
+ }
+ #[test]fn ease_is_monotone_interruptible_and_stops(){
+  let mut t=Tween::new(false,0.);assert_eq!(t.update(false,1.,false),(0.,false));assert_eq!(t.update(true,2.,false),(0.,true));
+  let(a,b)=t.update(true,2.06,false);assert!(b&&a>0.&&a<1.);assert_eq!(t.update(true,2.13,false),(1.,false));
+  assert_eq!(t.update(false,3.,false),(1.,true));let(v,_)=t.update(false,3.03,false);let(u,b)=t.update(true,3.03,false);assert_eq!(v,u);assert!(b);assert_eq!(t.update(false,3.04,true),(0.,false));assert_eq!(t.update(false,90.,false),(0.,false));
+ }
+}

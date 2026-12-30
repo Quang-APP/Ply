@@ -8,12 +8,12 @@ const VERSION:u32=1;
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(default)]
 pub struct Preferences{
- pub version:u32,pub dark:bool,pub vi:bool,
+ pub version:u32,pub dark:bool,pub vi:bool,pub reduce_motion:bool,
  pub timeline_h:f32,pub timeline_collapsed:bool,pub inspector_split:f32,pub learn_width:f32,
  pub learn_open:bool,pub show_bones:bool,pub show_grid:bool,pub snap:bool,pub fps:u32,
 }
 impl Default for Preferences{
- fn default()->Self{Self{version:VERSION,dark:true,vi:false,timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,learn_width:230.,learn_open:false,show_bones:true,show_grid:true,snap:true,fps:30}}
+ fn default()->Self{Self{version:VERSION,dark:true,vi:false,reduce_motion:false,timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,learn_width:230.,learn_open:false,show_bones:true,show_grid:true,snap:true,fps:30}}
 }
 impl Preferences{
  fn normalize(mut self)->Self{
@@ -56,7 +56,7 @@ fn load_preferences(path:&Path)->Preferences{
  if let Some(dir)=path.parent(){if let Ok(b)=read_small(&dir.join("language.txt"),5){p.vi=matches!(b.as_slice(),b"vi"|b"vi\n"|b"vi\r\n");}}
  if let Ok(Some(f))=read_fields(path){
   macro_rules! field{($name:ident)=>{if let Some(v)=f.get(stringify!($name)){if let Ok(x)=serde_json::from_value(v.clone()){p.$name=x;}}};}
-  field!(dark);field!(vi);field!(timeline_h);field!(timeline_collapsed);field!(inspector_split);field!(learn_width);field!(learn_open);field!(show_bones);field!(show_grid);field!(snap);field!(fps);
+  field!(dark);field!(vi);field!(reduce_motion);field!(timeline_h);field!(timeline_collapsed);field!(inspector_split);field!(learn_width);field!(learn_open);field!(show_bones);field!(show_grid);field!(snap);field!(fps);
  }
  p.normalize()
 }
@@ -112,7 +112,7 @@ mod tests{
  #[test]fn upgrades_legacy_language_and_roundtrips_all_prefs(){
   let dir=scratch();let path=dir.join("preferences.json");fs::write(dir.join("language.txt"),"vi\n").unwrap();
   let mut s=Store::at(Some(path.clone()),false);assert!(s.value.vi&&s.value.dark);s.flush(false).unwrap();assert!(!path.exists());
-  s.value.dark=false;s.value.vi=false;s.value.timeline_h=360.;s.value.inspector_split=0.67;s.value.learn_width=300.;s.value.learn_open=true;s.value.show_bones=false;s.value.show_grid=false;s.value.snap=false;s.value.fps=60;s.value.timeline_collapsed=true;
+  s.value.dark=false;s.value.vi=false;s.value.reduce_motion=true;s.value.timeline_h=360.;s.value.inspector_split=0.67;s.value.learn_width=300.;s.value.learn_open=true;s.value.show_bones=false;s.value.show_grid=false;s.value.snap=false;s.value.fps=60;s.value.timeline_collapsed=true;
   s.flush(false).unwrap();let expected=s.value.clone();let reopened=Store::at(Some(path.clone()),false);assert_eq!(reopened.value,expected);
   let untouched=fs::read(&path).unwrap();s.flush(false).unwrap();assert_eq!(fs::read(&path).unwrap(),untouched);
   assert_eq!(fs::read_dir(&dir).unwrap().count(),3);fs::remove_dir_all(dir).unwrap();

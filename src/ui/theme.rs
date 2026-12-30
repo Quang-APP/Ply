@@ -47,7 +47,11 @@ pub fn setup(ctx: &egui::Context, dark: bool) {
     apply(ctx, dark);
 }
 
+const MOTION_ID:&str="ply-reduced-motion";
+pub fn reduced_motion(ctx:&egui::Context)->bool{ctx.data(|d|d.get_temp::<bool>(egui::Id::new(MOTION_ID)).unwrap_or(false))}
+pub fn set_reduced_motion(ctx:&egui::Context,value:bool){ctx.data_mut(|d|d.insert_temp(egui::Id::new(MOTION_ID),value));ctx.all_styles_mut(|s|s.animation_time=if value{0.}else{0.12});ctx.request_repaint();}
 pub fn apply(ctx: &egui::Context, dark: bool) {
+    let calm=reduced_motion(ctx);
     let t = if dark { DARK } else { LIGHT };
     NOW.set(t);
     ctx.set_theme(if dark { egui::Theme::Dark } else { egui::Theme::Light });
@@ -59,7 +63,7 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
         s.spacing.scroll.bar_width = 6.0;
         s.interaction.selectable_labels = false;
         s.interaction.tooltip_delay = 0.45;
-        s.animation_time = 0.12;
+        s.animation_time = if calm{0.}else{0.12};
         let v = &mut s.visuals;
         v.dark_mode = dark;
         v.override_text_color = Some(t.text);

@@ -52,6 +52,28 @@ capture(){
     xdotool mousemove --window "$window" 443 651 click 1 mousemove --window "$window" "$((w/2))" 85
     sleep 0.5
     import -window "$window" "$out/$name-setup-off.png"
+    # Capture actual temporary hover/press paint. The hit target, glyph anchor
+    # and adjacent toolbar never reflow. A cancelled press restores the exact
+    # settled Loop crop without changing the clip.
+    xdotool mousemove --window "$window" 443 651
+    import -window "$window" "$out/$name-hover-start.png"
+    sleep 0.18
+    import -window "$window" "$out/$name-hover-settled.png"
+    xdotool mousedown 1
+    sleep 0.08
+    import -window "$window" "$out/$name-pressed.png"
+    xdotool mousemove --window "$window" "$((w/2))" 85 mouseup 1
+    sleep 0.25
+    import -window "$window" "$out/$name-motion-rest.png"
+    for frame in setup-off hover-settled pressed motion-rest; do
+      convert "$out/$name-$frame.png" -crop 28x28+429+637 +repage "$home/$name-$frame-loop.png"
+      convert "$out/$name-$frame.png" -crop 400x30+0+636 +repage "$home/$name-$frame-neighbors.png"
+    done
+    compare -metric AE "$home/$name-setup-off-loop.png" "$home/$name-motion-rest-loop.png" null: 2>/dev/null
+    compare -metric AE "$home/$name-setup-off-neighbors.png" "$home/$name-motion-rest-neighbors.png" null: 2>/dev/null
+    compare -metric AE "$home/$name-setup-off-neighbors.png" "$home/$name-hover-settled-neighbors.png" null: 2>/dev/null
+    if compare -metric AE "$home/$name-setup-off-loop.png" "$home/$name-hover-settled-loop.png" null: 2>/dev/null; then echo "Hover feedback was not painted"; return 1; fi
+    if compare -metric AE "$home/$name-hover-settled-loop.png" "$home/$name-pressed-loop.png" null: 2>/dev/null; then echo "Press feedback was not painted"; return 1; fi
     xdotool mousemove --window "$window" 635 22 click 1 mousemove --window "$window" "$((w/2))" 85
     sleep 0.5
     import -window "$window" "$out/$name-animate-off.png"

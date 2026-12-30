@@ -74,4 +74,41 @@ launch "$scratch/first" preferences-override --dark --vi
 capture preferences-override
 quit_clean
 cmp "$pref" "$out/preferences.json"
-echo "PASS: real theme/language + grid/Learn controls, graceful quit/restart from a different CWD, invalid XDG fallback, and nonpersistent CLI overrides."
+# Use the actual File menu checkbox (last row, after the four command groups).
+# At the fixed native 1360x850 test size its label is at x80,y518.
+launch "$scratch/first" preferences-reduced-motion-toggle
+capture preferences-motion-before
+xdotool mousemove --window "$window" 23 22 click 1
+sleep 0.25
+capture preferences-motion-menu-before
+xdotool mousemove --window "$window" 80 518 click 1
+sleep 0.35
+python3 - "$pref" <<'PYTHON'
+import json,sys
+p=json.load(open(sys.argv[1]));assert p.get('reduce_motion') is True,p
+PYTHON
+capture preferences-motion-menu-after
+xdotool key Escape;sleep 0.2
+quit_clean
+cp "$pref" "$scratch/calm.json"
+launch "$scratch/second" preferences-reduced-motion
+capture preferences-reduced-motion
+# With reduced motion selected, the Save glyph's hover tone is immediate.
+# The pure Tween test separately verifies zero duration, including reversal.
+xdotool mousemove --window "$window" 404 22
+sleep 0.06
+import -window "$window" "$out/preferences-calm-hover-first.png"
+sleep 0.18
+import -window "$window" "$out/preferences-calm-hover-settled.png"
+for frame in reduced-motion calm-hover-first calm-hover-settled; do
+  convert "$out/preferences-$frame.png" -crop 30x30+389+7 +repage "$scratch/$frame-save.png"
+done
+compare -metric AE "$scratch/calm-hover-first-save.png" "$scratch/calm-hover-settled-save.png" null: 2>/dev/null
+if compare -metric AE "$scratch/reduced-motion-save.png" "$scratch/calm-hover-settled-save.png" null: 2>/dev/null; then echo "Reduced motion removed hover feedback";exit 1;fi
+xdotool mousemove --window "$window" 23 22 click 1
+sleep 0.3
+capture preferences-reduced-motion-menu
+xdotool key Escape;sleep 0.2
+quit_clean
+cmp "$pref" "$scratch/calm.json"
+echo "PASS: real theme/language + grid/Learn controls, graceful quit/restart from a different CWD, invalid XDG fallback, nonpersistent CLI overrides, and durable reduced motion."

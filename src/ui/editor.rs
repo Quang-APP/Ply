@@ -581,6 +581,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
     if menu_row(ui,tr("Animation mixer"),"F3",Some(icons::BLEND)).clicked(){ui.close();self.toggle_mixer();}
     if menu_row(ui,tr("Learn animation"),"F2",Some(icons::FIGURE)).clicked(){ui.close();self.toggle_learn();}
     if menu_row(ui,tr("Keyboard shortcuts"),"F1",Some(icons::KEYBOARD)).clicked(){ui.close();self.dialog=Some(Dialog::Help)}
+    if ui.checkbox(&mut self.preferences.value.reduce_motion,tr("Reduce motion")).on_hover_text(tr("Disable interface animations")).changed(){set_reduced_motion(ctx,self.preferences.value.reduce_motion);}
    });
    let title=format!("{}{}",self.project.name,if self.dirty(){" •"}else{""});
    let max=(ui.available_width()*0.24).clamp(75.,260.);
@@ -737,7 +738,7 @@ pub fn run(open:Option<PathBuf>,dark:Option<bool>,vi:Option<bool>)->Result<()>{
  let icon=egui::IconData{width:pixels.width(),height:pixels.height(),rgba:pixels.into_raw()};
  let v=egui::ViewportBuilder::default().with_app_id("io.github.quangapp.Ply").with_icon(icon).with_title("Ply").with_inner_size([1360.,850.]).with_min_inner_size([820.,560.]).with_decorations(false).with_drag_and_drop(true);
  let o=eframe::NativeOptions{viewport:v,renderer:eframe::Renderer::Glow,multisampling:0,persist_window:false,centered:true,..Default::default()};
- eframe::run_native("Ply",o,Box::new(move|cc|Ok(Box::new(Editor::new(cc,open,dark,vi).with_preferences(store))))).map_err(|e|e.to_string())
+ eframe::run_native("Ply",o,Box::new(move|cc|{set_reduced_motion(&cc.egui_ctx,store.value.reduce_motion);Ok(Box::new(Editor::new(cc,open,dark,vi).with_preferences(store)))})).map_err(|e|e.to_string())
 }
 
 #[cfg(test)]

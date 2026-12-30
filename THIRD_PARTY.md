@@ -5,9 +5,12 @@ notice. Klea is the licensed default sample; the legacy original technical puppe
 
 - Bricolage Grotesque typefaces: SIL Open Font License 1.1, see
   `assets/fonts/OFL-Bricolage.txt`. Font files match the Smock design assets.
-- Monoline icon geometry shared with Smock includes Lucide (ISC) and Feather
-  derived icons (MIT): see `assets/licenses/LUCIDE.txt` for the upstream
-  notices. Smock's original icon geometry remains the owner's work.
+- Lucide outline icons (ISC) and Feather-derived icons (MIT), pinned to
+  [2be8263e72a5ec3b8ca07b4b64ed5385a5a545b5](https://github.com/lucide-icons/lucide/tree/2be8263e72a5ec3b8ca07b4b64ed5385a5a545b5/icons).
+  See `assets/licenses/LUCIDE.txt` for the exact upstream notices and
+  `assets/icons/lucide-sources.json` for original SVGs, checksums and semantic
+  mapping. `tools/generate_lucide.py` emits true path curves; no third-party
+  runtime dependency is added for SVG parsing.
 - Rust libraries are recorded in Cargo.lock and carry their own upstream
   licenses (egui/eframe, glam, serde, image, rfd, tiny-skia and dependencies).
   Their license terms are unaffected by Ply's private source status.
