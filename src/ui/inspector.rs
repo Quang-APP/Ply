@@ -38,7 +38,7 @@ fn bone(e:&mut Editor,ui:&mut Ui,id:Id){
   else if icon(ui,icons::TRASH,false,25.,tr("Delete bone"),"Delete").clicked(){e.delete();}
  });});
  if e.mode==Mode::Setup{
-  let mut name=b.name.clone();let r=ui.add(egui::TextEdit::singleline(&mut name).desired_width(ui.available_width()).hint_text(tr("Name")));if r.changed(){e.edit(false,|p|{p.scene.bones.iter_mut().find(|b|b.id==id).unwrap().name=name;Ok(())});}
+  let mut name=b.name.clone();let r=ui.add(egui::TextEdit::singleline(&mut name).desired_width(ui.available_width()).hint_text(tr("Name")));if e.course_located{r.scroll_to_me(Some(egui::Align::Center));e.course_located=false;}if r.changed(){e.edit(false,|p|{p.scene.bones.iter_mut().find(|b|b.id==id).unwrap().name=name;Ok(())});}
   let mut parent=b.parent.clone();let bi=e.rig.by_id[&id];let mut opts=vec![(None,tr("No parent").into())];opts.extend(e.project.scene.bones.iter().enumerate().filter(|(i,_)|*i!=bi&&!e.rig.is_descendant(*i,bi)).map(|(_,b)|(Some(b.id.clone()),b.name.clone())));
   ui.horizontal(|ui|{glyph(ui,icons::LINK,tr("Parent"));if combo(ui,"bone-parent",&mut parent,&opts,ui.available_width()){e.edit(true,|p|p.reparent(&id,parent));}});
   let mut len=b.length;let r=ui.horizontal(|ui|{glyph(ui,icons::BONE,tr("Length"));ui.label(egui::RichText::new(tr("Length")).color(theme().dim).font(font(12.)));ui.add_sized([ui.available_width(),25.],egui::DragValue::new(&mut len).range(0.0..=100000.0).speed(0.5).max_decimals(2))}).inner;edit_result(e,&r,false,|p|{p.scene.bones.iter_mut().find(|b|b.id==id).unwrap().length=len;Ok(())});rule(ui);
@@ -46,6 +46,7 @@ fn bone(e:&mut Editor,ui:&mut Ui,id:Id){
  title(ui,if e.mode==Mode::Animate{tr("Pose")}else{tr("Rest transform")});
  let mut t=e.bone_transform(&id).unwrap_or(b.rest);
  for (prop,v,r) in compact_transform(ui,t){
+  if e.course_located&&prop==Property::Rotation{r.scroll_to_me(Some(egui::Align::Center));e.course_located=false;}
   if r.changed(){e.begin_gesture();t.set(prop,v);e.set_bone_transform(&id,t,&[prop]);if !r.dragged()&&!r.drag_started(){e.finish_gesture();}}
  }
 }
@@ -67,7 +68,7 @@ fn slot(e:&mut Editor,ui:&mut Ui,ctx:&Context,id:Id){
   return
  }
  let mut name=s.name.clone();let r=text_field(ui,tr("Name"),&mut name);if r.changed(){e.edit(false,|p|{p.scene.slots.iter_mut().find(|s|s.id==id).unwrap().name=name;Ok(())});}
- let mut bone=s.bone.clone();let opts:Vec<_>=e.project.scene.bones.iter().map(|b|(b.id.clone(),b.name.clone())).collect();ui.horizontal(|ui|{glyph(ui,icons::BONE,tr("Bind to bone"));if combo(ui,"slot-bone",&mut bone,&opts,ui.available_width()){e.edit(true,|p|p.rebind_slot(&id,&bone));}});
+ let mut bone=s.bone.clone();let opts:Vec<_>=e.project.scene.bones.iter().map(|b|(b.id.clone(),b.name.clone())).collect();let r=ui.horizontal(|ui|{glyph(ui,icons::BONE,tr("Bind to bone"));if combo(ui,"slot-bone",&mut bone,&opts,ui.available_width()){e.edit(true,|p|p.rebind_slot(&id,&bone));}}).response;if e.course_located{r.scroll_to_me(Some(egui::Align::Center));e.course_located=false;}
  let mut selected=s.attachment.clone();let mut opts=vec![(None,tr("No attachment").into())];opts.extend(e.project.scene.attachments.iter().filter(|a|a.slot==id).map(|a|(Some(a.id.clone()),a.name.clone())));
  ui.horizontal(|ui|{glyph(ui,icons::IMAGE,tr("Base attachment"));if combo(ui,"slot-base",&mut selected,&opts,ui.available_width()){e.edit(true,|p|{p.scene.slots.iter_mut().find(|s|s.id==id).unwrap().attachment=selected;Ok(())});}});
  if let Some(skin)=e.skin.clone(){
@@ -97,7 +98,7 @@ fn weights_for_vertex(project:&mut Project,aid:&str,vertex:usize,bone:&str,value
  }
  let v=&mut project.scene.attachments[ai].mesh.as_mut().unwrap().vertices[vertex];bind_vertex(v,world,&rig,&pose,&weights)
 }
-fn auto_weights(p:&mut Project,aid:&str,only_slot:bool)->Result<()>{
+pub(super) fn auto_weights(p:&mut Project,aid:&str,only_slot:bool)->Result<()>{
  let rig=p.scene.validate()?;let pose=rig.evaluate(&p.scene,None,0.,false);let ai=p.scene.attachments.iter().position(|a|a.id==aid).ok_or("Missing attachment")?;
  let a=&p.scene.attachments[ai];let s=p.scene.slot(&a.slot).unwrap();let world=pose.slot_transform(&rig,s,a).unwrap();let slot_bone=s.bone.clone();
  let mut mesh=a.mesh.clone().ok_or("Create a mesh first")?;

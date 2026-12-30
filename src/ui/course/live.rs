@@ -8,9 +8,9 @@ use std::{collections::{BTreeMap,BTreeSet},hash::{Hash,Hasher,DefaultHasher}};
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Focus { Canvas, Inspector, Timeline, Header }
 pub fn focus(id:&str)->Focus{match id{
- "parts"|"bind"|"skin"|"mesh"|"weights"|"smock"|"swap"|"skinset"|"path"|"clip"|"transform"|"reuse"|"closedpath"=>Focus::Inspector,
- "walk"|"keys"|"curve"|"timing"|"idle"|"flight"|"event"|"deform"|"transition"|"layer"|"additive"=>Focus::Timeline,
- "export"=>Focus::Header,_=>Focus::Canvas,
+ "parts"|"bind"|"skin"|"mesh"|"weights"|"smock"|"swap"|"skinset"|"path"|"clip"|"transform"|"reuse"|"closedpath"|"smock-refresh"|"mesh-create"|"mesh-outline"|"weight-paint"|"skin-create"|"path-clip-create"|"slot-motion"=>Focus::Inspector,
+ "walk"|"keys"|"curve"|"timing"|"idle"|"flight"|"event"|"deform"|"transition"|"layer"|"additive"|"sheet-edit"|"sheet-focus"|"mix-create"=>Focus::Timeline,
+ "export"|"outputs"|"workspace-preferences"|"image-import"=>Focus::Header,_=>Focus::Canvas,
 }}
 fn hash_f(h:&mut DefaultHasher,v:f32){v.to_bits().hash(h)}
 fn signature(e:&Editor,id:&str)->u64{signature_scene(&e.project.scene,id)}
@@ -112,6 +112,14 @@ fn artist_three_keys(p:&Runtime,a:&Animation,bone:&str)->bool{
   t.keys.len()>=3&&t.keys.iter().any(|k|k.time.abs()<0.04)&&t.keys.iter().any(|k|(k.time-1.).abs()<0.08&&(k.value-t.keys[0].value).abs()>0.02)&&t.keys.iter().any(|k|(k.time-2.).abs()<0.04)
  })
 }
+fn sparse_phase(p:&Runtime,a:Option<&Animation>,bone:&str,name:&str,looping:bool)->u8{
+ let Some(a)=a.filter(|a|a.name==name&&(a.duration-2.).abs()<0.05) else{return 0};
+ let Some(t)=artist_rotation(p,a,bone)else{return 1};
+ let Some(first)=t.keys.iter().find(|k|k.time.abs()<0.04)else{return 1};
+ if !t.keys.iter().any(|k|(k.time-1.).abs()<0.08&&(k.value-first.value).abs()>0.02){return 2}
+ if !t.keys.iter().any(|k|(k.time-2.).abs()<0.04&&(!looping||(k.value-first.value).abs()<0.01)){return 3}
+ if looping&&(!a.looping||!loop_matches_animation(a)){return 4}5
+}
 fn timing_ready(p:&Runtime,a:&Animation)->bool{
  let Some(t)=artist_rotation(p,a,"upper-back-arm")else{return false};
  let Some(b)=p.bones.iter().find(|b|b.name=="upper-back-arm")else{return false};
@@ -133,7 +141,7 @@ pub struct Live{
  export:u64,bindings:BTreeMap<Id,Id>,changed_bindings:usize,known_bones:BTreeSet<Id>,goal:Option<JointGoal>,
  zoom:f32,pan:egui::Vec2,camera_moved:bool,fit_seen:bool,setup:bool,animate:bool,
  low:bool,high:bool,authored_deform:bool,changed:bool,graph:bool,weight:Option<(Id,usize,u64)>,
- strike:ActionProgress,mechanical:bool,artist:bool,mesh_goal:Option<Mesh>,event_goal:Option<EventGoal>,event_seen:bool,advanced:super::advanced::Advanced,pub passed:bool,
+ strike:ActionProgress,mechanical:bool,artist:bool,mesh_goal:Option<Mesh>,event_goal:Option<EventGoal>,event_seen:bool,advanced:super::advanced::Advanced,specific_phase:u8,workshop:super::workshop::State,pub passed:bool,
 }
 impl Live {
  pub fn new(e:&Editor,id:&str,fixture:bool)->Self{
@@ -145,29 +153,31 @@ impl Live {
    zoom:e.camera.zoom,pan:e.camera.pan,camera_moved:false,fit_seen:false,setup:e.mode==Mode::Setup,animate:e.mode==Mode::Animate,
    low:false,high:false,authored_deform:false,changed:false,graph:false,weight:None,
    strike:ActionProgress::default(),mechanical,artist,mesh_goal:if artist&&id=="mesh"{artist_body(&e.project.scene).cloned()}else{None},
-   event_goal:if id=="event"&&artist{EventGoal::alien(&e.project.scene)}else if mechanical&&id=="event"{EventGoal::new(&e.project.scene)}else{None},event_seen:false,advanced:super::advanced::Advanced::new(e,id),passed:false}
+   event_goal:if id=="event"&&artist{EventGoal::alien(&e.project.scene)}else if mechanical&&id=="event"{EventGoal::new(&e.project.scene)}else{None},event_seen:false,advanced:super::advanced::Advanced::new(e,id),specific_phase:0,workshop:super::workshop::State::new(e,id),passed:false}
  }
  #[cfg(test)]
  pub(super) fn completed_for_test()->Self{
   Self{doc:1,revision:1,initial:0,sig:1,number:0,now_number:1,export:0,bindings:BTreeMap::new(),changed_bindings:0,known_bones:BTreeSet::new(),goal:None,
    zoom:1.,pan:egui::Vec2::ZERO,camera_moved:false,fit_seen:false,setup:true,animate:false,low:false,high:false,authored_deform:false,
-   changed:true,graph:false,weight:None,strike:ActionProgress::default(),mechanical:false,artist:false,mesh_goal:None,event_goal:None,event_seen:false,advanced:super::advanced::Advanced::default(),passed:true}
+   changed:true,graph:false,weight:None,strike:ActionProgress::default(),mechanical:false,artist:false,mesh_goal:None,event_goal:None,event_seen:false,advanced:super::advanced::Advanced::default(),specific_phase:0,workshop:super::workshop::State::default(),passed:true}
  }
- pub fn phase(&self,id:&str)->u8{match id{
+ pub fn phase(&self,id:&str)->u8{if super::workshop::is_workshop(id){return self.workshop.phase()}match id{
   "view"=>if !self.camera_moved{0}else if !self.fit_seen{1}else if !self.animate{2}else{3},
   "parts"=>u8::from(self.changed),
   "pivot"|"parent"=>u8::from(self.now_number>self.number),
   "walk"=>u8::from(self.low),
   "deform"=>if !self.low{0}else if !self.high{1}else if !self.authored_deform{2}else{3},
   "flight"=>self.strike.phase,
+  "keys"|"idle"|"curve" if self.artist=>self.specific_phase,
   _=>self.advanced.phase()
  }}
  pub fn mechanical_fixture(&self)->bool{self.mechanical}
- pub fn guide(&self)->Option<(glam::Vec2,glam::Vec2)>{if self.passed{None}else{self.goal.as_ref().map(|g|(g.start,g.end))}}
+ pub fn guide(&self)->Option<(glam::Vec2,glam::Vec2)>{if self.passed{None}else{self.workshop.guide().or_else(||self.goal.as_ref().map(|g|(g.start,g.end)))}}
  pub fn rebind_doc(&mut self,e:&Editor){self.doc=e.course_stamp().0;}
  pub fn same_doc(&self,e:&Editor)->bool{self.doc==e.course_stamp().0}
  pub fn update(&mut self,e:&Editor,id:&str){
-  if self.passed||!self.same_doc(e)||e.canvas_drag.is_some()||e.timeline_drag.is_some()||e.course_edit_in_progress(){return}
+  if !self.same_doc(e)||e.canvas_drag.is_some()||e.timeline_drag.is_some()||e.course_edit_in_progress(){return}
+  if super::workshop::is_workshop(id){self.passed=self.workshop.update(e,id);return}
   if super::advanced::is_advanced(id){self.passed=self.advanced.update(e,id);return}
   let (_,rev,export)=e.course_stamp();
   if self.revision!=rev{
@@ -197,15 +207,15 @@ impl Live {
     self.authored_deform=e.current_animation().is_some_and(|a|deform_practice_ready(&e.project.scene,a,if self.artist{"body"}else{"Ribbon art"}));
    }
    if id=="flight"&&e.mode==Mode::Animate&&!e.pose_dirty{if self.artist{self.strike.alien_update(clip,e.time)}else{self.strike.update(clip,e.time,self.mechanical);}}
-  self.graph|=e.graph;
+  self.graph=e.graph;
+  if self.artist{self.specific_phase=match id{"keys"=>sparse_phase(&e.project.scene,clip,"upper-back-arm","Arm study",false),"idle"=>sparse_phase(&e.project.scene,clip,"tail-feathers","Tail idle",true),"curve"=>u8::from(clip.is_some_and(|a|artist_curve(&e.project.scene,a))),_=>self.specific_phase};}
   let selected=if matches!(id,"pivot"|"parent"){e.selected_bone().and_then(|b|e.project.scene.bone(&b))}else{None};
   self.passed=match id{
    "view"=>self.camera_moved&&self.fit_seen&&self.setup&&self.animate&&e.mode==Mode::Setup,
    "parts"=>self.changed&&self.sig==self.initial,
    "smock"=>!e.project.links.is_empty()&&e.tree==Tree::Assets,
    "pivot"|"parent"=>self.now_number>self.number&&selected.is_some_and(|b|!self.known_bones.contains(&b.id)&&b.parent.is_some()&&b.length>1.&&(id=="pivot"||b.parent.as_ref().and_then(|id|e.project.scene.bone(id)).is_some_and(|p|p.parent.is_some()))&&self.goal.as_ref().is_none_or(|g|e.mode==Mode::Setup&&e.rig.by_id.get(&b.id).and_then(|&i|e.pose.world.get(i)).is_some_and(|m|g.matches(b.parent.as_ref(),m.translation,m.transform_point2(glam::Vec2::new(b.length,0.)))))),
-   "bind"=>self.changed_bindings>=2,
-   "skin"=>self.sig!=self.initial&&e.skin.as_ref().is_some_and(|id|e.project.scene.skins.iter().any(|s|&s.id==id&&!s.slots.is_empty())),
+   "bind"=>if self.mechanical{let p=&e.project.scene;[("Upper arm plate","Upper arm"),("Forearm plate","Forearm")].iter().all(|(slot,bone)|p.slots.iter().find(|s|s.name==*slot).zip(p.bones.iter().find(|b|b.name==*bone)).is_some_and(|(s,b)|s.bone==b.id))}else{self.changed_bindings>=2},
    "fk"=>self.sig!=self.initial&&(!self.artist||e.mode==Mode::Setup),
    "ik"=>self.sig!=self.initial&&!e.pose_dirty&&e.mode==Mode::Animate&&e.project.scene.constraints.iter().any(|c|{let Some(lower)=e.project.scene.bone(&c.lower)else{return false};let (Some(&li),Some(&ti))=(e.rig.by_id.get(&c.lower),e.rig.by_id.get(&c.target))else{return false};e.pose.world[li].transform_point2(glam::Vec2::new(lower.length,0.)).distance(e.pose.world[ti].translation)<4.}),
    "walk"=>self.low&&self.high,
@@ -213,13 +223,13 @@ impl Live {
    "mesh"=>if self.artist{e.mode==Mode::Setup&&e.tool==Tool::Mesh&&e.selected_attachment().and_then(|id|e.project.scene.attachment(&id)).is_some_and(|a|a.name=="body")&&self.mesh_goal.as_ref().zip(artist_body(&e.project.scene)).is_some_and(|(old,new)|body_split(old,new))}else{self.now_number>self.number&&e.tool==Tool::Mesh},
    "weights"=>self.weight_changed(e),
    "deform"=>self.low&&self.high&&self.authored_deform&&e.mode==Mode::Animate&&!e.pose_dirty&&e.time>=1.8,
-   "keys"=>self.sig!=self.initial&&clip.is_some_and(|a|if self.artist{artist_three_keys(&e.project.scene,a,"upper-back-arm")}else{a.tracks.iter().any(|t|t.keys.len()>=3)}),
+   "keys"=>self.sig!=self.initial&&clip.is_some_and(|a|if self.artist{self.specific_phase==5&&artist_three_keys(&e.project.scene,a,"upper-back-arm")}else{a.tracks.iter().any(|t|t.keys.len()>=3)}),
    "curve"=>self.sig!=self.initial&&self.now_number==self.number&&self.graph&&(!self.artist||clip.is_some_and(|a|artist_curve(&e.project.scene,a))),
    "timing"=>self.sig!=self.initial&&self.now_number==self.number&&(!self.artist||clip.is_some_and(|a|timing_ready(&e.project.scene,a))),
-   "idle"=>self.sig!=self.initial&&loop_matches(e)&&(!self.artist||clip.is_some_and(|a|artist_three_keys(&e.project.scene,a,"tail-feathers"))),
+   "idle"=>self.sig!=self.initial&&loop_matches(e)&&(!self.artist||self.specific_phase==5&&clip.is_some_and(|a|artist_three_keys(&e.project.scene,a,"tail-feathers"))),
    "event"=>if self.mechanical||self.artist{self.event_seen}else{self.now_number>self.number},
    "export"=>export!=self.export,
-   "finish"=>self.setup&&self.animate&&self.low&&self.high,
+   "finish"=>export!=self.export&&clip.is_some(),
    _=>false
   };
  }
@@ -237,6 +247,22 @@ impl Live {
 
 #[cfg(test)]
 mod tests {
+ #[test]fn sparse_authoring_phases_validate_specific_clip_and_revalidate_keys(){
+  use crate::ui::course::practice::{Exercise,PRIVATE_ART};
+  if !PRIVATE_ART{return}
+  let mut p=Exercise::AlienKeys.project().unwrap();
+  let bone=p.scene.bones.iter().find(|b|b.name=="upper-back-arm").unwrap().clone();
+  let id=p.add_animation("Arm study",2.).unwrap();
+  assert_eq!(sparse_phase(&p.scene,p.scene.animation(&id),"upper-back-arm","Arm study",false),1);
+  p.scene.animation_mut(&id).unwrap().set_key(&bone.id,Property::Rotation,0.,bone.rest.rotation).unwrap();
+  assert_eq!(sparse_phase(&p.scene,p.scene.animation(&id),"upper-back-arm","Arm study",false),2);
+  p.scene.animation_mut(&id).unwrap().set_key(&bone.id,Property::Rotation,1.,bone.rest.rotation+0.2).unwrap();
+  assert_eq!(sparse_phase(&p.scene,p.scene.animation(&id),"upper-back-arm","Arm study",false),3);
+  p.scene.animation_mut(&id).unwrap().set_key(&bone.id,Property::Rotation,2.,bone.rest.rotation).unwrap();
+  assert_eq!(sparse_phase(&p.scene,p.scene.animation(&id),"upper-back-arm","Arm study",false),5);
+  p.scene.animation_mut(&id).unwrap().tracks[0].keys.remove(1);
+  assert_eq!(sparse_phase(&p.scene,p.scene.animation(&id),"upper-back-arm","Arm study",false),2);
+ }
  #[test]fn sparse_deform_practice_requires_midpoint_and_neutral_endpoints(){
   use crate::ui::course::practice::Exercise;
   let mut p=Exercise::RibbonDeform.project().unwrap();

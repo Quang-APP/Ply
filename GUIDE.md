@@ -1,7 +1,7 @@
 # Ply
 
 Ply is a native Rust 2D skeletal animation editor for game art, made to share
-Smock's canvas-first interaction language and work with Godot. Version 0.1.2
+Smock's canvas-first interaction language and work with Godot. Version 0.2.0
 is a **preview** of an original editor and runtime, not a clone of Spine and
 not a claim of complete Spine Professional feature parity.
 
@@ -160,45 +160,35 @@ layout, accessibility and visual QA. Third-party art/font notices in
 
 ## Integrated learning course
 
-Open **Learn animation** from the File menu or press **F2**. A resizable
-lesson dock appears alongside the actual canvas, hierarchy, Properties and
-timeline. Hide it with F2 or the dock's close button; reopening resumes
-the same lesson. The 31 bilingual lessons in nine stages cover artwork
-preparation and Smock manifest import; mechanical-arm pivots, parenting and
-FK; humanoid IK and artist-authored walk; real character mesh editing and
-weights; keys, easing and retiming; owl tail idle, Alien jump timing and
-gameplay cues; reusable textures,
-discrete image swaps, timed transitions, masked override and directional additive
-blending, combined skins; open and closed paths, polygon clipping and linked
-transform constraints; Godot runtime export and review. Lumen and Kelp are
-original editable technical rigs. The export reference is Klea by Skadii,
-CC BY 4.0 (source and attribution in THIRD_PARTY.md).
+Press **F2** or choose **Learn animation**. The dock stays beside the real editor.
+Start with a five-joint Owl rig (private artist pack) and then a 15-joint Klea
+humanoid. Import separated artwork into a blank project, draw and name bones,
+bind actual layers, key a two-second clip, preview, save and export. Finished
+artist references are separate from your own rig. The 46 bilingual skill labs
+cover the rest of the editor, including detailed Dope Sheet editing, skin and
+constraint creation, mesh topology and weight painting, mixer presets, Smock
+refresh and all three export types. [Course coverage and references](COURSE.md).
 
-The private-use default build includes two artist-authored study rigs,
-Alien and Owl (Esoteric Software LLC), integrated into 12 of the 31
-lessons. Klea also replaces the previous generic walk example. Practice
-variants retain the original high-resolution artwork, while the course
-asks you to edit the real mesh, weights, timeline, wink attachment keys
-and live additive XY mix rather than a diagram. Original transform
-constraints and authored shear are sampled into local keys; Ply's mix
-is evaluated live. These licensed studies are strictly noncommercial,
-with original license notices in `assets/course/private-art/`.
-Future public/commercial builds must disable `private-course-art` and
-omit those assets and screenshot references; the same 31 lesson IDs
-and alternate fixtures remain. See [THIRD_PARTY.md](THIRD_PARTY.md).
+The course observes real document changes and the selected editor state. Study
+lessons are labeled as observation; they do not prove artistic mastery. Old
+progress is preserved as study history; new checks start fresh. No project is
+overwritten without the usual save confirmation. Open a saved rig and choose
+Continue current rig to resume. The course panel has short sequential cues,
+actual control locators and optional official reference links.
+The private artist pack retains the original noncommercial license notices;
+public/commercial builds disable `private-course-art`. Klea is CC BY 4.0.
 
-Choose a lesson and work directly in the editor while one contextual cue
-stays visible. The outline, rationale and interactive illustration are
-optional disclosures. Advanced lessons teach the actual editor features, not
-a secondary illustration. Use your current project where appropriate, or
-explicitly open a practice/reference copy through
-the ordinary unsaved-changes confirmation. No existing files are overwritten.
-The dock observes relevant actual edits, selections, playhead positions or
-successful exports; a result checklist distinguishes technical observations
-from artistic judgment. Completing a lesson advances the dock without
-modifying the open rig, selection, playhead or camera. Progress persists under
-the Ply configuration directory on explicit lesson transitions. The course is
-lazy: hiding it stops observation and demo playback, with no background timer.
+## Godot runtime setup
+
+1. Copy the included `godot/addons/ply` folder into your project's `res://addons/ply`.
+2. Enable Ply under Project Settings → Plugins. Copy the **whole** exported
+   runtime folder, including `rig.plyanim` and `textures/`, into `res://`.
+3. Add a **PlyPlayer** Node2D and assign the imported `.plyanim` asset to **Asset**.
+   Set the animation and play the scene; check the loop, skin, clipping and mesh
+   against the editor preview.
+4. For playback API or events, see [Godot addon guide](godot/README.md) and
+   [runtime format](RUNTIME.md). Godot is external to Ply; the Learn export
+   check confirms the bundle was written, not that a Godot user ran their game.
 
 For an allocation-aware CPU-only advanced playback benchmark (no GPU FPS):
 
@@ -219,6 +209,7 @@ with optional stretch, independent transform links, animated cubic paths with
 arc-length followers, and concave polygon clipping over a slot range. The
 ordinary bone tracks animate targets and path anchors without baked follower
 keys. Skin combinations can also be chosen dynamically per instance in Godot.
+New Transform constraints start neutral: increase the relevant mix deliberately to avoid snapping attached artwork.
 The same live rig exports to Godot using the independent documented
 v3 format. Existing v1 and v2 projects stay compatible. Clipping overlap
 uses the last matching window; nested masks and general physics are not claimed.

@@ -38,8 +38,11 @@ pub(super) struct TimelineView{
 }
 impl Default for TimelineView{fn default()->Self{Self{width:197.,expanded:HashSet::new(),pinned:HashSet::new(),query:String::new(),pinned_only:false,cache:None,range:None}}}
 impl TimelineView{
+ #[cfg(test)] pub(super) fn course_test_focus(&mut self,bone:&str,phase:u8){match phase{0=>{self.expanded.insert(bone.into());},1=>{self.pinned.insert(bone.into());},2=>self.query="Rotation".into(),3=>self.pinned_only=true,_=>{}}}
+ pub(super) fn course_focus(&self)->(bool,bool,bool,bool){(!self.expanded.is_empty(),!self.pinned.is_empty(),self.query.trim().eq_ignore_ascii_case("Rotation")||self.query.trim().eq_ignore_ascii_case(super::i18n::vi_text("Rotation")),self.pinned_only)}
  pub(super) fn requested_width(&self)->f32{self.width}
  pub(super) fn set_width(&mut self,width:f32){self.width=width;}
+ pub(super) fn clear_sheet_cache(&mut self){self.cache=None;}
  pub(super) fn reset_document(&mut self){let width=self.width;*self=Self::default();self.width=width;}
  pub(super) fn playback_range(&self,aid:&str,duration:f32)->Option<(f32,f32)>{
   let (id,a,b)=self.range.as_ref()?;let end=b.min(duration);(id==aid&&end-*a>=0.001).then_some((*a,end))

@@ -386,3 +386,5 @@ Choose event|Chọn sự kiện
 Choose key|Chọn key
 Choose pose|Chọn pose
 Switch to Animate to edit keys|Chuyển sang Hoạt ảnh để sửa key
+Start with the empty practice rig|Bắt đầu với rig luyện tập trống
+Practice artwork imported|Đã nhập hình luyện tập

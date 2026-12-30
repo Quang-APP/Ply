@@ -10,9 +10,9 @@ A native Rust 2D skeletal animation editor for game art, designed for Godot.
 
 - Rig bones, IK, weighted meshes and modular skins.
 - Animate with keyframes, curves, transitions and directional blends.
-- Learn through 31 bilingual, hands-on lessons.
+- Learn through two guided rig-building projects and 46 bilingual skill labs.
 - Export the native Ply runtime to Godot.
 
-**[10 native demo showcases](SHOWCASE.md)** · **[Full guide](GUIDE.md)**
+**[10 native demo showcases](SHOWCASE.md)** · **[Full guide](GUIDE.md)** · **[Course outline](COURSE.md)**
 
 Ply is a preview with its own runtime, not a Spine clone. [Artwork licenses](THIRD_PARTY.md).

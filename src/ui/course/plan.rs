@@ -24,6 +24,10 @@ pub fn lessons()->&'static [Lesson]{static ALL:OnceLock<Vec<Lesson>>=OnceLock::n
  base.lines().filter(|s|!s.starts_with('#')&&!s.is_empty()).map(|s|{let s=replacements.get(s.split('|').next().unwrap()).copied().unwrap_or(s);let v:Vec<_>=s.split('|').collect();assert_eq!(v.len(),15,"{s}");Lesson{id:v[0],stage:v[1].parse().expect("stage"),demo:Demo::read(v[2]).expect("demo"),name:Text(v[3],v[4]),goal:Text(v[5],v[6]),watch:Text(v[7],v[8]),practice:Text(v[9],v[10]),editor:Text(v[11],v[12]),review:Text(v[13],v[14])}}).collect()})}
 impl Lesson{
  pub fn exercises(self)->(Exercise,Option<Exercise>){
+    if self.id=="skin-create"{return (if PRIVATE_ART{Exercise::Outfit}else{Exercise::CourierLab},None)}
+    if self.id=="weight-paint"{return (if PRIVATE_ART{Exercise::Owl}else{Exercise::RibbonDone},None)}
+    if self.id=="slot-motion"{return (if PRIVATE_ART{Exercise::Owl}else{Exercise::Klea},None)}
+    if matches!(self.id,"workspace-preferences"|"image-import"|"smock-refresh"|"constraint-create"|"mesh-create"|"mesh-outline"|"sheet-focus"|"sheet-edit"|"mix-create"|"outputs"|"path-clip-create"|"rig-edit"){return (Exercise::Klea,None)}
     if PRIVATE_ART{match self.id{
         "view"|"smock"=>return (Exercise::Klea,None),
         "parts"=>return (Exercise::Alien,None),
@@ -65,7 +69,7 @@ impl Lesson{
     }
  }
 }
-#[cfg(test)]mod tests{use super::*;#[test]fn all_rows_valid_and_bilingual(){let all=lessons();assert_eq!(all.len(),31);let mut ids=std::collections::HashSet::new();let mut count=[0;9];for l in all{assert!(ids.insert(l.id));count[l.stage]+=1;for t in [l.name,l.goal,l.watch,l.practice,l.editor,l.review]{assert!(!t.0.is_empty()&&!t.1.is_empty());assert_ne!(t.0,t.1);}}assert!(count.into_iter().all(|n|n>=2));for id in ["reuse","swap","transition","layer","mesh","weights","skin","skinset","ik","additive","path","closedpath","clip","transform","walk","export","finish"]{assert!(ids.contains(id),"Missing lesson {id}");}}}
+#[cfg(test)]mod tests{use super::*;#[test]fn all_rows_valid_and_bilingual(){let all=lessons();assert_eq!(all.len(),46);let mut ids=std::collections::HashSet::new();let mut count=[0;9];for l in all{assert!(ids.insert(l.id));count[l.stage]+=1;for t in [l.name,l.goal,l.watch,l.practice,l.editor,l.review]{assert!(!t.0.is_empty()&&!t.1.is_empty());assert_ne!(t.0,t.1);}}assert!(count.into_iter().all(|n|n>=2));for id in ["reuse","swap","transition","layer","mesh","weights","skin","skinset","ik","additive","path","closedpath","clip","transform","walk","export","finish"]{assert!(ids.contains(id),"Missing lesson {id}");}}}
 
 #[cfg(all(test,feature="private-course-art"))]
 #[test]fn all_private_routes_avoid_legacy_character_and_lab(){
