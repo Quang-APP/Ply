@@ -24,7 +24,7 @@ jobs:
         run: |
           rustup update stable
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan1 mesa-vulkan-drivers libgtk-3-dev libxcb1-dev desktop-file-utils xvfb xauth xdotool imagemagick libgl1-mesa-dri
+          sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan1 mesa-vulkan-drivers libgtk-3-dev libxcb1-dev desktop-file-utils xvfb xauth xdotool x11-utils imagemagick libgl1-mesa-dri
       - uses: Swatinem/rust-cache@v2
       - name: Test and build
         shell: bash
@@ -56,6 +56,10 @@ jobs:
             cmp "assets/course/private-art/$notice" "$check/data/ply/assets/course/private-art/$notice"
           done
           desktop-file-validate "$check/data/applications/io.github.quangapp.Ply.desktop"
+          grep -Fx 'Icon=io.github.quangapp.Ply' "$check/data/applications/io.github.quangapp.Ply.desktop"
+          grep -Fx 'StartupWMClass=io.github.quangapp.Ply' "$check/data/applications/io.github.quangapp.Ply.desktop"
+          cmp ply.svg "$check/data/icons/hicolor/scalable/apps/io.github.quangapp.Ply.svg"
+          cmp ply-128.png "$check/data/icons/hicolor/128x128/apps/io.github.quangapp.Ply.png"
           "$check/home/.local/bin/ply" --version
           HOME="$check/home" XDG_DATA_HOME="$check/data" sh uninstall.sh
           test ! -e "$check/data/ply/assets/course/Klea-LICENSE.md"
@@ -64,6 +68,9 @@ jobs:
             test ! -e "$check/data/ply/assets/course/private-art/$notice"
           done
           test ! -e "$check/home/.local/bin/ply"
+          test ! -e "$check/data/applications/io.github.quangapp.Ply.desktop"
+          test ! -e "$check/data/icons/hicolor/scalable/apps/io.github.quangapp.Ply.svg"
+          test ! -e "$check/data/icons/hicolor/128x128/apps/io.github.quangapp.Ply.png"
       - uses: actions/upload-artifact@v4
         with:
           name: ply-linux-installer

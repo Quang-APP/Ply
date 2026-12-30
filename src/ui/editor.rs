@@ -588,7 +588,10 @@ impl eframe::App for Editor{
  }
 }
 pub fn run(open:Option<PathBuf>,dark:bool,vi:bool)->Result<()>{
- let v=egui::ViewportBuilder::default().with_app_id("ply").with_title("Ply").with_inner_size([1360.,850.]).with_min_inner_size([820.,560.]).with_decorations(false).with_drag_and_drop(true);
+ // Match the installed .desktop ID exactly for Wayland and X11 window grouping.
+ let pixels=image::load_from_memory(include_bytes!("../../packaging/ply-128.png")).map_err(|e|e.to_string())?.into_rgba8();
+ let icon=egui::IconData{width:pixels.width(),height:pixels.height(),rgba:pixels.into_raw()};
+ let v=egui::ViewportBuilder::default().with_app_id("io.github.quangapp.Ply").with_icon(icon).with_title("Ply").with_inner_size([1360.,850.]).with_min_inner_size([820.,560.]).with_decorations(false).with_drag_and_drop(true);
  let o=eframe::NativeOptions{viewport:v,renderer:eframe::Renderer::Glow,multisampling:0,persist_window:false,centered:true,..Default::default()};
  eframe::run_native("Ply",o,Box::new(move|cc|Ok(Box::new(Editor::new(cc,open,dark,vi))))).map_err(|e|e.to_string())
 }

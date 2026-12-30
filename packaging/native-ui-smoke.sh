@@ -24,6 +24,10 @@ capture(){
   xdotool windowsize "$window" "$w" "$h"
   xdotool windowfocus "$window"
   sleep 1
+  # X11 must advertise the desktop ID and the embedded 128px icon.
+  xprop -id "$window" WM_CLASS _NET_WM_ICON >"$out/$name-window-properties.txt"
+  grep -F '"io.github.quangapp.Ply"' "$out/$name-window-properties.txt"
+  grep -Eq 'Icon [(]128 x 128[)]' "$out/$name-window-properties.txt"
   import -window "$window" "$out/$name.png"
   # Reject an unpainted/blank window. Store actual frame for human visual review.
   test "$(identify -format '%k' "$out/$name.png")" -gt 50

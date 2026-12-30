@@ -9,7 +9,7 @@ test -x "$binary"
 mkdir -p "dist/$name"
 install -m 755 "$binary" "dist/$name/ply"
 install -m 755 packaging/install.sh packaging/uninstall.sh "dist/$name/"
-install -m 644 packaging/ply.svg "dist/$name/"
+install -m 644 packaging/ply.svg packaging/ply-128.png "dist/$name/"
 for doc in README.md DESIGN.md RUNTIME.md THIRD_PARTY.md LICENSE; do
   if [ -f "$doc" ]; then install -m 644 "$doc" "dist/$name/"; fi
 done
