@@ -112,7 +112,7 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32){
    let (rr,_)=ui.allocate_exact_size(vec2(r.width(),row_h),egui::Sense::hover());let track_rect=Rect::from_min_max(pos2(rr.left()+label_width,rr.top()),rr.right_bottom());let lp=Rect::from_min_max(rr.min,pos2(rr.left()+label_width,rr.bottom()));
    let painter=ui.painter().clone();painter.rect_filled(rr,0.,if row_idx%2==0{t.panel}else{t.raised});row_grid(&painter.with_clip_rect(track_rect),track_rect,axis,e.time);
    if row_idx==0{
-    icons::EVENT.paint(&painter,lp.left_center()+vec2(15.,0.),14.,false,t.dim);painter.with_clip_rect(lp).text(lp.left_center()+vec2(28.,0.),Align2::LEFT_CENTER,tr("Events"),bold(12.),t.dim);
+    icons::EVENT.paint(&painter,lp.left_center()+vec2(15.,0.),14.,false,t.icon);painter.with_clip_rect(lp).text(lp.left_center()+vec2(28.,0.),Align2::LEFT_CENTER,tr("Events"),bold(12.),t.dim);
     let events:Vec<_>=e.current_animation().map(|a|a.events.iter().enumerate().filter(|(_,ev)|ev.time>=axis.start-0.001&&ev.time<=axis.start+axis.span+0.001).take(4096).map(|(i,ev)|(i,ev.clone())).collect()).unwrap_or_default();
     for(i,ev)in events{
      let x=axis.x(ev.time);let pos=pos2(x,rr.center().y);let q=Rect::from_center_size(pos,vec2(12.,20.));let color=if matches!(e.selection,Selection::Event(j)if j==i){t.on}else{Color32::from_rgb(224,174,105)};painter.rect_filled(Rect::from_center_size(pos,vec2(5.,14.)),2.,color);
@@ -131,7 +131,7 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32){
    let name=e.project.scene.bone(&bone).map(|b|b.name.as_str()).unwrap_or(&bone);let text=format!("{name} · {}",property_title(property));let selected=e.key.is_some_and(|k|k.track==i);
    if selected{painter.rect_filled(lp,0.,t.hover);}
    let ic=match property{Property::X|Property::Y=>icons::TRANSLATE,Property::Rotation=>icons::ROTATE,_=>icons::SCALE};
-   ic.paint(&painter,lp.left_center()+vec2(14.,0.),14.,selected,if selected{t.text}else{t.dim});
+   ic.paint(&painter,lp.left_center()+vec2(14.,0.),14.,selected,if selected{t.text}else{t.icon});
    let actual=e.rig.by_id.get(&bone).map(|&bi|e.pose.local[bi].get(property)).unwrap_or(0.);
    let value=if property==Property::Rotation{format!("{:.1}°",actual.to_degrees())}else{format!("{actual:.2}")};
    let value_galley=painter.layout_no_wrap(value,font(11.),t.dim);
@@ -168,7 +168,7 @@ fn advanced_row(e:&mut Editor,ui:&mut Ui,rr:Rect,lp:Rect,track_rect:Rect,axis:&A
  let keys=(lower(axis.start-0.001)..lower(axis.start+axis.span+0.001)).take(4096).filter_map(|key|{let k=AdvancedKeyRef{track,key};let time=a.advanced_key_time(k)?;let interp=match track.property{AdvancedProperty::Color=>a.color_tracks[track.track].keys[key].interpolation,AdvancedProperty::Deform=>a.deform_tracks[track.track].keys[key].interpolation,_=>Interpolation::Step};Some((k,time,interp))}).collect::<Vec<_>>();
  let t=theme();let p=ui.painter().clone();let selected=e.advanced_key.is_some_and(|k|k.track==track);
  if selected{p.rect_filled(lp,0.,t.hover);}
- let ico=match track.property{AdvancedProperty::Visibility=>icons::EYE,AdvancedProperty::Color=>icons::PALETTE,AdvancedProperty::Attachment=>icons::IMAGE,AdvancedProperty::DrawOrder=>icons::LAYERS,AdvancedProperty::Deform=>icons::MESH};ico.paint(&p,lp.left_center()+vec2(14.,0.),14.,selected,t.dim);
+ let ico=match track.property{AdvancedProperty::Visibility=>icons::EYE,AdvancedProperty::Color=>icons::PALETTE,AdvancedProperty::Attachment=>icons::IMAGE,AdvancedProperty::DrawOrder=>icons::LAYERS,AdvancedProperty::Deform=>icons::MESH};ico.paint(&p,lp.left_center()+vec2(14.,0.),14.,selected,t.icon);
  let value=match (track.property,slot.as_deref()){
   (AdvancedProperty::Visibility,Some(id))=>e.slot_state(id).map(|s|if s.visible{tr("Visible")}else{tr("Hidden")}).unwrap_or("—").to_owned(),
   (AdvancedProperty::Color,Some(id))=>e.slot_state(id).map(|s|format!("{:.0}%",s.color[3]*100.)).unwrap_or_default(),

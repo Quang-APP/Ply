@@ -342,7 +342,7 @@ fn hierarchy(e:&mut Editor,ui:&mut Ui,ctx:&Context){
     scroll.show_rows(ui,30.,n,|ui,range|{ui.spacing_mut().item_spacing.y=2.;for i in range{
       let a=&e.project.scene.attachments[i];let(id,name,texture)=(a.id.clone(),a.name.clone(),a.texture.clone());let selected=matches!(&e.selection,Selection::Attachment(s)if *s==id);
       ui.horizontal(|ui|{let(r,_)=ui.allocate_exact_size(vec2(27.,27.),egui::Sense::hover());ui.painter().rect_filled(r,4.,theme().table);
-       if let Some((_,texture))=e.textures.get(&texture){let dim=texture.resolution_vec2();let scale=(27./dim.x).min(27./dim.y);ui.painter().image(texture.id(),Rect::from_center_size(r.center(),dim*scale),Rect::from_min_max(pos2(0.,0.),pos2(1.,1.)),egui::Color32::WHITE);}else{icons::IMAGE.paint(ui.painter(),r.center(),12.,false,theme().dim);}
+       if let Some((_,texture))=e.textures.get(&texture){let dim=texture.resolution_vec2();let scale=(27./dim.x).min(27./dim.y);ui.painter().image(texture.id(),Rect::from_center_size(r.center(),dim*scale),Rect::from_min_max(pos2(0.,0.),pos2(1.,1.)),egui::Color32::WHITE);}else{icons::IMAGE.paint(ui.painter(),r.center(),12.,false,theme().icon);}
        if row(ui,&name,0.,selected,None,30.).clicked(){e.set_selection(Selection::Attachment(id));}
       });
     }});

@@ -42,6 +42,54 @@ capture(){
   rm -f "$out/$name-settling.png"
   # Reject an unpainted/blank window. Store actual frame for human visual review.
   test "$(identify -format '%k' "$out/$name.png")" -gt 50
+  # Verify actual glyph pixels at fixed hit-target positions; no mockups. We
+  # capture the same Loop states in both Setup/Animate and both themes.
+  if [[ "$name" == contrast-* ]]; then
+    local shot
+    xdotool mousemove --window "$window" "$((w/2))" 85
+    sleep 0.5
+    import -window "$window" "$out/$name-setup-on.png"
+    xdotool mousemove --window "$window" 443 651 click 1 mousemove --window "$window" "$((w/2))" 85
+    sleep 0.5
+    import -window "$window" "$out/$name-setup-off.png"
+    xdotool mousemove --window "$window" 635 22 click 1 mousemove --window "$window" "$((w/2))" 85
+    sleep 0.5
+    import -window "$window" "$out/$name-animate-off.png"
+    xdotool mousemove --window "$window" 443 651 click 1 mousemove --window "$window" "$((w/2))" 85
+    sleep 0.5
+    import -window "$window" "$out/$name-animate-on.png"
+    python3 - "$out" "$name" <<'PYTHON'
+import collections, pathlib, subprocess, sys
+out,name=pathlib.Path(sys.argv[1]),sys.argv[2]
+def lum(rgb):
+    a=[v/255 for v in rgb]
+    a=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in a]
+    return sum(w*v for w,v in zip((.2126,.7152,.0722),a))
+def contrast(a,b):
+    x,y=sorted((lum(a),lum(b)))
+    return (y+.05)/(x+.05)
+def metrics(state,x,y):
+    f=out/f'{name}-{state}.png'
+    raw=subprocess.check_output(['convert',str(f),'-crop',f'20x20+{x-10}+{y-10}','+repage','-depth','8','rgb:-'])
+    pixels=[tuple(raw[i:i+3]) for i in range(0,len(raw),3)]
+    assert len(pixels)==400
+    bg=collections.Counter(pixels).most_common(1)[0][0]
+    ratios=sorted(contrast(p,bg) for p in pixels)
+    return bg,sum(v>=3 for v in ratios),ratios[-8]
+for mode in ('setup','animate'):
+    on,off=(metrics(f'{mode}-{state}',443,651) for state in ('on','off'))
+    assert on[1]>=8 and off[1]>=8,(name,mode,on,off)
+    assert contrast(on[0],off[0])>=3,(name,mode,on,off)
+    print(f'{name} {mode} Loop: on={on[1]} off={off[1]} pixels >=3:1')
+# Play is genuinely unavailable in Setup. Confirm it becomes brighter and
+# clearly visible in Animate, rather than raising disabled controls to active.
+setup=metrics('setup-off',84,650);animate=metrics('animate-off',84,650)
+assert animate[1]>=8 and animate[2]>setup[2],(name,setup,animate)
+print(f'{name}: enabled Play={animate[1]} pixels >=3:1; Setup disabled={setup[1]}')
+PYTHON
+    kill "$pid"; wait "$pid" 2>/dev/null || :; pid=""
+    return 0
+  fi
   # The compact zoom buttons are visible on the native timeline footer.
   if [ "$name" = default-en ]; then
     xdotool mousemove --window "$window" "$((w-99))" "$((h-18))" click 1
@@ -77,3 +125,6 @@ capture(){
 capture default-en --en 1360 850
 capture default-vi --vi 820 560
 capture outfits-en --en 1360 850 "$(realpath assets/course/private-art/Mix-and-match.ply)"
+
+capture contrast-dark --en 1360 850 --dark
+capture contrast-light --en 1360 850 --light
