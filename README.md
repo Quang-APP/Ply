@@ -4,9 +4,9 @@ A native Rust 2D skeletal animation editor for game art, designed for Godot.
 
 **[Download for Linux or Windows](https://github.com/Quang-APP/Ply/releases)**
 
-![Alien rig in the real Ply Learn editor](docs/showcase/artist-alien-learn.jpg)
+![Ply 0.1.9: rig, bone hierarchy and grouped dope sheet](docs/showcase/ply-019-dope-sheet.png)
 
-*Alien artwork © Esoteric Software LLC. [Private noncommercial study](assets/course/private-art/Alien-LICENSE.txt).*
+*Klea by Skadii, [CC BY 4.0](assets/course/Klea-LICENSE.md) · [More editor views](SHOWCASE.md#editor-in-019).*
 
 - Rig bones, IK, weighted meshes and modular skins.
 - Animate with keyframes, curves, transitions and directional blends.

@@ -2,6 +2,14 @@
 
 [Back to Ply](README.md) · [Full guide](GUIDE.md)
 
+## Editor in 0.1.9
+
+| Light workspace | Curve graph |
+| --- | --- |
+| [![Light workspace with resized inspector](docs/showcase/ply-019-light-workspace.png)](docs/showcase/ply-019-light-workspace.png) | [![Curve graph](docs/showcase/ply-019-curve-graph.png)](docs/showcase/ply-019-curve-graph.png) |
+
+[Grouped Dope Sheet in dark theme](docs/showcase/ply-019-dope-sheet.png) · Klea by Skadii, [CC BY 4.0](assets/course/Klea-LICENSE.md).
+
 ## Actual application showcases
 
 ![Alien rig open in the real Ply Learn editor, source artist study](docs/showcase/artist-alien-learn.jpg)
