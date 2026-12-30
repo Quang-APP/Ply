@@ -77,6 +77,7 @@ var _path_length_cache: Array[PackedFloat32Array] = []
 var _path_lengths := PackedFloat32Array()
 var _path_updates := PackedVector3Array()
 var skipped_live_constraints := 0
+var skipped_imported_ik := 0
 var _bone_overrides: Dictionary = {}
 var _constraint_overrides: Dictionary = {}
 var _clip_ranks := PackedInt32Array()
@@ -404,6 +405,26 @@ static func _bezier(t: float, x1: float, y1: float, x2: float, y2: float) -> flo
 	var q := 1.0 - p
 	return 3.0 * q * q * p * y1 + 3.0 * q * p * p * y2 + p * p * p
 
+# The imported cubic keeps its authored control values. Ten uniformly
+# parameterized segments approximate the x-to-y relationship, matching Rust.
+static func _imported_bezier(t: float, x1: float, y1: float, x2: float, y2: float) -> float:
+	if t <= 0.0:
+		return 0.0
+	if t >= 1.0:
+		return 1.0
+	var px := 0.0
+	var py := 0.0
+	for i in range(1, 11):
+		var p := i / 10.0
+		var q := 1.0 - p
+		var nx := 3.0 * q * q * p * x1 + 3.0 * q * p * p * x2 + p * p * p
+		var ny := 3.0 * q * q * p * y1 + 3.0 * q * p * p * y2 + p * p * p
+		if t <= nx and nx > px:
+			return py + (ny - py) * (t - px) / (nx - px)
+		px = nx
+		py = ny
+	return 1.0
+
 static func sample_track(track: Dictionary, time: float) -> float:
 	var times: PackedFloat64Array = track.times
 	var values: PackedFloat32Array = track.values
@@ -427,7 +448,7 @@ static func sample_track(track: Dictionary, time: float) -> float:
 	if kind == 2:
 		var c: PackedFloat32Array = track.curves
 		var offset := lo * 4
-		u = _bezier(u, c[offset], c[offset + 1], c[offset + 2], c[offset + 3])
+		u = _imported_bezier(u, c[offset], c[offset + 1], c[offset + 2], c[offset + 3]) if track.get("imported_curve", false) else _bezier(u, c[offset], c[offset + 1], c[offset + 2], c[offset + 3])
 	# Rotation keys are scalar and can express full turns; don't lerp_angle authored keys.
 	return lerpf(values[lo], values[hi], u)
 
@@ -440,6 +461,8 @@ func _evaluate() -> void:
 		_mixer.sample(self, asset.mixes[_mix], _time)
 	elif _animation >= 0:
 		for track in asset.animations[_animation].tracks:
+			if asset.imported_rig and _time < track.times[0]:
+				continue
 			var component: int = track.component
 			var value := sample_track(track, _time)
 			if component % 5 >= 3 and absf(value) < IK_EPS:
@@ -464,6 +487,12 @@ func _evaluate() -> void:
 		var c: Dictionary = raw if _constraint_overrides.is_empty() else _constraint_overrides.get(raw.id,raw)
 		if _solve_ik(c):
 			_forward_kinematics()
+	skipped_imported_ik = 0
+	if asset.imported_rig:
+		for raw in asset.imported_ik:
+			var c: Dictionary = raw if _constraint_overrides.is_empty() else _constraint_overrides.get(raw.id, raw)
+			if not _solve_imported_ik(c):
+				skipped_imported_ik += 1
 	if asset.schema_version >= 3:
 		_apply_live_constraints()
 	if asset.schema_version >= 2:
@@ -494,7 +523,7 @@ static func _key_mix(track: Dictionary, index: int, time: float) -> float:
 	if track.kinds[index] == 2:
 		var c: PackedFloat32Array = track.curves
 		var i := index * 4
-		return _bezier(u, c[i], c[i + 1], c[i + 2], c[i + 3])
+		return _imported_bezier(u, c[i], c[i + 1], c[i + 2], c[i + 3]) if track.get("imported_curve", false) else _bezier(u, c[i], c[i + 1], c[i + 2], c[i + 3])
 	return u
 
 func _evaluate_advanced() -> void:
@@ -523,12 +552,12 @@ func _evaluate_advanced() -> void:
 		var a: Dictionary = asset.animations[_animation]
 		for track in a.visibility_tracks:
 			var slot: int = track.slot
-			_authored_visibility[slot] = track.values[_key_index(track.times, _time)]
+			_authored_visibility[slot] = int(asset.slots[slot].visible) if asset.imported_rig and _time < track.times[0] else track.values[_key_index(track.times, _time)]
 			if _visibility_override[slot] < 0:
 				_visible_slots[slot] = _authored_visibility[slot]
 		for track in a.attachment_tracks:
 			var slot: int = track.slot
-			var value: int = track.values[_key_index(track.times, _time)]
+			var value: int = -2 if asset.imported_rig and _time < track.times[0] else track.values[_key_index(track.times, _time)]
 			if _animated_attachments[slot] != value:
 				_animated_attachments[slot] = value
 				attachments_dirty = true
@@ -536,13 +565,17 @@ func _evaluate_advanced() -> void:
 			var slot: int = track.slot
 			var index := _key_index(track.times, _time)
 			var values: PackedColorArray = track.values
-			_authored_colors[slot] = values[index].lerp(values[mini(index + 1, values.size() - 1)], _key_mix(track, index, _time))
+			_authored_colors[slot] = asset.slots[slot].color if asset.imported_rig and _time < track.times[0] else values[index].lerp(values[mini(index + 1, values.size() - 1)], _key_mix(track, index, _time))
 			if _color_override_set[slot] == 0:
 				_colors[slot] = _authored_colors[slot]
 		var order: Dictionary = a.draw_order
 		if not order.is_empty():
-			_slot_order = order.values[_key_index(order.times, _time)]
+			_slot_order = _base_slot_order if asset.imported_rig and _time < order.times[0] else order.values[_key_index(order.times, _time)]
 		for track in a.deform_tracks:
+			if asset.imported_rig and _time < track.times[0]:
+				_deform_tracks[track.attachment] = {}
+				continue
+			_deform_tracks[track.attachment] = track
 			var index := _key_index(track.times, _time)
 			# Sample only the segment; dense offsets remain shared and are evaluated
 			# lazily for a drawn/queried attachment. No per-frame arrays are created.
@@ -551,17 +584,77 @@ func _evaluate_advanced() -> void:
 	if attachments_dirty:
 		_refresh_attachments()
 
-func _forward_kinematics() -> void:
-	for bone in asset.bone_order:
+func _forward_kinematics(subtree := PackedInt32Array()) -> void:
+	var order := asset.bone_order if subtree.is_empty() else subtree
+	for bone in order:
 		var local := PlyCompiler.transform(_pose, bone * 5)
 		var parent: int = asset.bone_parents[bone]
-		_world[bone] = _world[parent] * local if parent >= 0 else local
+		if parent < 0:
+			_world[bone] = local
+		elif not asset.imported_rig or asset.imported_inherit[bone] == 0:
+			_world[bone] = _world[parent] * local
+		else:
+			_world[bone] = PlyCompiler.compose(_world[parent], local, _pose[bone * 5 + 2], Vector2(_pose[bone * 5 + 3], _pose[bone * 5 + 4]), asset.imported_inherit[bone])
 
 static func _near(a: float, b: float) -> bool:
 	return absf(a - b) <= maxf(IK_EPS, IK_EPS * maxf(absf(a), absf(b)))
 
 static func _angle_mix(a: float, b: float, amount: float) -> float:
 	return a + (fposmod(b - a + PI, TAU) - PI) * amount
+
+# The soft-reach quadratic and offset-aware triangle match the native
+# imported solver. Never replace source keys with frame-by-frame poses.
+static func _imported_soft_distance(distance: float, reach: float, softness: float) -> float:
+	if softness <= 0.0 or distance <= reach - softness:
+		return distance
+	var q := clampf(distance - (reach - softness), 0.0, 2.0 * softness)
+	return reach - softness + q - q * q / (4.0 * softness) + maxf(0.0, distance - (reach + softness))
+
+func _solve_imported_ik(c: Dictionary) -> bool:
+	if c.mix <= 0.0:
+		return true
+	var u: int = c.upper * 5
+	var l: int = c.lower * 5
+	var parent_i: int = asset.bone_parents[c.upper]
+	var parent := _world[parent_i] if parent_i >= 0 else Transform2D.IDENTITY
+	var sx := _pose[u + 3]
+	var sy := _pose[u + 4]
+	var lsx := _pose[l + 3]
+	# The analytic triangle assumes a uniformly scaled, normally inherited
+	# chain. Unsupported authored geometry skips cleanly instead of distorting.
+	if not parent.is_finite() or absf(parent.determinant()) < 1e-8 or sx <= 0.0 or sy <= 0.0 or lsx <= 0.0:
+		return false
+	if absf(sx - sy) > maxf(1e-5, 1e-5 * maxf(absf(sx), absf(sy))) or asset.imported_inherit[c.upper] != 0 or asset.imported_inherit[c.lower] != 0:
+		return false
+	var delta := parent.affine_inverse() * _world[c.target].origin - Vector2(_pose[u], _pose[u + 1])
+	var joint := Vector2(_pose[l] * sx, _pose[l + 1] * sy)
+	var a := joint.length()
+	var b := asset.bone_lengths[c.lower] * lsx * sx
+	if not delta.is_finite() or a <= 1e-5 or b <= 1e-5:
+		return false
+	var reach := a + b
+	var elbow_offset := joint.angle()
+	var next_sx := sx
+	var effective := _imported_soft_distance(delta.length(), reach, c.softness)
+	if c.stretch and effective > reach:
+		var factor: float = 1.0 + (effective / reach - 1.0) * c.mix
+		next_sx *= factor
+		var stretched := Vector2(_pose[l] * next_sx, _pose[l + 1] * sy)
+		a = stretched.length()
+		b *= factor
+		elbow_offset = stretched.angle()
+	var distance := clampf(effective, absf(a - b) + 1e-5, maxf(a + b - 1e-5, absf(a - b) + 1e-5))
+	var bend: float = acos(clampf((distance * distance - a * a - b * b) / (2.0 * a * b), -1.0, 1.0)) * c.bend
+	var first := delta.angle() - atan2(b * sin(bend), a + b * cos(bend))
+	var up_rotation := _angle_mix(_pose[u + 2], first - elbow_offset, c.mix)
+	var lo_rotation := _angle_mix(_pose[l + 2], bend + elbow_offset, c.mix)
+	if not is_finite(next_sx) or not is_finite(up_rotation) or not is_finite(lo_rotation):
+		return false
+	_pose[u + 3] = next_sx
+	_pose[u + 2] = up_rotation
+	_pose[l + 2] = lo_rotation
+	_forward_kinematics(c.get("affected", PackedInt32Array()))
+	return true
 
 func _solve_ik(c: Dictionary) -> bool:
 	if c.mix <= 0.0:
@@ -1523,12 +1616,13 @@ func set_path_constraint_mix(id: String,translation: float,rotation: float) -> b
 	c.rotate_mix=rotation
 	return _set_constraint(id,c)
 
-## Supports both legacy 2-bone and flexible one/two-bone IK.
+## Supports legacy 2-bone, flexible one/two-bone, and v4 imported IK.
 func set_ik_constraint_mix(id: String,mix: float,bend: int = 1) -> bool:
 	if asset==null or not _valid_mix(mix) or bend not in [-1,1]:
 		return false
 	var c := _constraint_copy(asset.constraints,id)
 	if c.is_empty():c=_constraint_copy(asset.live_ik,id)
+	if c.is_empty():c=_constraint_copy(asset.imported_ik,id)
 	if c.is_empty():return false
 	c.mix=mix
 	c.bend=bend

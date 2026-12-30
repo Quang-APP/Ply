@@ -7,7 +7,7 @@ use std::{collections::{BTreeMap,BTreeSet},hash::{Hash,Hasher,DefaultHasher}};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Focus { Canvas, Inspector, Timeline, Header }
-pub fn focus(id:&str)->Focus{match id{
+pub fn focus(id:&str)->Focus{if id=="artist-contact"{return Focus::Inspector}if super::packed::exercise(id).is_some(){return Focus::Timeline}match id{
  "parts"|"bind"|"skin"|"mesh"|"weights"|"smock"|"swap"|"skinset"|"path"|"clip"|"transform"|"reuse"|"closedpath"|"smock-refresh"|"mesh-create"|"mesh-outline"|"weight-paint"|"skin-create"|"path-clip-create"|"slot-motion"=>Focus::Inspector,
  "walk"|"keys"|"curve"|"timing"|"idle"|"flight"|"event"|"deform"|"transition"|"layer"|"additive"|"sheet-edit"|"sheet-focus"|"mix-create"=>Focus::Timeline,
  "export"|"outputs"|"workspace-preferences"|"image-import"=>Focus::Header,_=>Focus::Canvas,
@@ -141,7 +141,7 @@ pub struct Live{
  export:u64,bindings:BTreeMap<Id,Id>,changed_bindings:usize,known_bones:BTreeSet<Id>,goal:Option<JointGoal>,
  zoom:f32,pan:egui::Vec2,camera_moved:bool,fit_seen:bool,setup:bool,animate:bool,
  low:bool,high:bool,authored_deform:bool,changed:bool,graph:bool,weight:Option<(Id,usize,u64)>,
- strike:ActionProgress,mechanical:bool,artist:bool,mesh_goal:Option<Mesh>,event_goal:Option<EventGoal>,event_seen:bool,advanced:super::advanced::Advanced,specific_phase:u8,workshop:super::workshop::State,pub passed:bool,
+ strike:ActionProgress,mechanical:bool,artist:bool,mesh_goal:Option<Mesh>,event_goal:Option<EventGoal>,event_seen:bool,advanced:super::advanced::Advanced,specific_phase:u8,workshop:super::workshop::State,packed:super::packed::State,pub passed:bool,
 }
 impl Live {
  pub fn new(e:&Editor,id:&str,fixture:bool)->Self{
@@ -153,15 +153,15 @@ impl Live {
    zoom:e.camera.zoom,pan:e.camera.pan,camera_moved:false,fit_seen:false,setup:e.mode==Mode::Setup,animate:e.mode==Mode::Animate,
    low:false,high:false,authored_deform:false,changed:false,graph:false,weight:None,
    strike:ActionProgress::default(),mechanical,artist,mesh_goal:if artist&&id=="mesh"{artist_body(&e.project.scene).cloned()}else{None},
-   event_goal:if id=="event"&&artist{EventGoal::alien(&e.project.scene)}else if mechanical&&id=="event"{EventGoal::new(&e.project.scene)}else{None},event_seen:false,advanced:super::advanced::Advanced::new(e,id),specific_phase:0,workshop:super::workshop::State::new(e,id),passed:false}
+   event_goal:if id=="event"&&artist{EventGoal::alien(&e.project.scene)}else if mechanical&&id=="event"{EventGoal::new(&e.project.scene)}else{None},event_seen:false,advanced:super::advanced::Advanced::new(e,id),specific_phase:0,workshop:super::workshop::State::new(e,id),packed:super::packed::State::default(),passed:false}
  }
  #[cfg(test)]
  pub(super) fn completed_for_test()->Self{
   Self{doc:1,revision:1,initial:0,sig:1,number:0,now_number:1,export:0,bindings:BTreeMap::new(),changed_bindings:0,known_bones:BTreeSet::new(),goal:None,
    zoom:1.,pan:egui::Vec2::ZERO,camera_moved:false,fit_seen:false,setup:true,animate:false,low:false,high:false,authored_deform:false,
-   changed:true,graph:false,weight:None,strike:ActionProgress::default(),mechanical:false,artist:false,mesh_goal:None,event_goal:None,event_seen:false,advanced:super::advanced::Advanced::default(),specific_phase:0,workshop:super::workshop::State::default(),passed:true}
+   changed:true,graph:false,weight:None,strike:ActionProgress::default(),mechanical:false,artist:false,mesh_goal:None,event_goal:None,event_seen:false,advanced:super::advanced::Advanced::default(),specific_phase:0,workshop:super::workshop::State::default(),packed:super::packed::State::default(),passed:true}
  }
- pub fn phase(&self,id:&str)->u8{if super::workshop::is_workshop(id){return self.workshop.phase()}match id{
+ pub fn phase(&self,id:&str)->u8{if super::packed::exercise(id).is_some(){return self.packed.phase()}if super::workshop::is_workshop(id){return self.workshop.phase()}match id{
   "view"=>if !self.camera_moved{0}else if !self.fit_seen{1}else if !self.animate{2}else{3},
   "parts"=>u8::from(self.changed),
   "pivot"|"parent"=>u8::from(self.now_number>self.number),
@@ -177,6 +177,7 @@ impl Live {
  pub fn same_doc(&self,e:&Editor)->bool{self.doc==e.course_stamp().0}
  pub fn update(&mut self,e:&Editor,id:&str){
   if !self.same_doc(e)||e.canvas_drag.is_some()||e.timeline_drag.is_some()||e.course_edit_in_progress(){return}
+  if super::packed::exercise(id).is_some(){self.passed=self.packed.update(e,id);return}
   if super::workshop::is_workshop(id){self.passed=self.workshop.update(e,id);return}
   if super::advanced::is_advanced(id){self.passed=self.advanced.update(e,id);return}
   let (_,rev,export)=e.course_stamp();

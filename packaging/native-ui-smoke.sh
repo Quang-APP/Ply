@@ -46,6 +46,34 @@ capture(){
   rm -f "$out/$name-settling.png"
   # Reject an unpainted/blank window. Store actual frame for human visual review.
   test "$(identify -format '%k' "$out/$name.png")" -gt 50
+  if [[ "$name" == artist-gallery-* ]]; then
+    xdotool key ctrl+shift+o;sleep 0.5
+    xdotool mousemove --window "$window" 35 45
+    import -window "$window" "$out/$name-gallery.png"
+    if cmp -s "$out/$name.png" "$out/$name-gallery.png";then echo "Artist gallery did not open";return 1;fi
+    test "$(identify -format '%k' "$out/$name-gallery.png")" -gt 50
+    # The single-sample row is centered at viewport center + 33 logical px;
+    # measured independently in both full and compact eframe UI frames.
+    local sample="$XDG_DATA_HOME/ply/artist-samples/Neutral Study.ply"
+    local before_sha="$(sha256sum "$sample" | awk '{print $1}')"
+    xdotool mousemove --window "$window" "$((w/2))" "$((h/2+33))" click 1
+    for attempt in $(seq 1 60); do
+      if xdotool getwindowname "$window" | grep -Fq 'Neutral Study';then break;fi
+      sleep 0.1
+    done
+    xdotool getwindowname "$window" | grep -Fq 'Neutral Study'
+    xdotool mousemove --window "$window" 35 45;sleep 0.5
+    import -window "$window" "$out/$name-open.png"
+    xdotool key space;sleep 0.24;xdotool key space;sleep 0.2
+    import -window "$window" "$out/$name-pose.png"
+    local canvas="$((w-320))x$((h-280))+60+60"
+    convert "$out/$name-open.png" -crop "$canvas" +repage "$out/$name-before-canvas.png"
+    convert "$out/$name-pose.png" -crop "$canvas" +repage "$out/$name-after-canvas.png"
+    if compare -metric AE "$out/$name-before-canvas.png" "$out/$name-after-canvas.png" null: 2>/dev/null;then echo "Artist sample playback did not move artwork";return 1;fi
+    test "$before_sha" = "$(sha256sum "$sample" | awk '{print $1}')"
+    rm -f "$out/$name-before-canvas.png" "$out/$name-after-canvas.png"
+    kill "$pid";wait "$pid" 2>/dev/null||:;pid="";return 0
+  fi
   if [[ "$name" == overlap-events ]]; then
     local fixture="$home/overlap-events.ply"
     xdotool mousemove --window "$window" 635 22 click 1;sleep 0.3
@@ -300,3 +328,17 @@ d["scene"]["animations"][0]["events"]=[
 json.dump(d,open(sys.argv[1],"w"),separators=(",",":"))
 PYTHON
 capture overlap-events --en 1360 850 --dark "$home/overlap-events.ply"
+
+# Actual native v4 artist gallery at full and minimum supported window sizes.
+mkdir -p "$XDG_DATA_HOME/ply/artist-samples"
+python3 - "$XDG_DATA_HOME/ply/artist-samples/Neutral Study.ply" <<'PYFIXTURE'
+import base64,json,sys,zlib,struct,binascii
+def chunk(t,b):
+ return struct.pack(">I",len(b))+t+b+struct.pack(">I",binascii.crc32(t+b)&0xffffffff)
+png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(b"\0\x42\xb4\xc0\xff"))+chunk(b"IEND",b"")
+scene={"schema":"ply.runtime","version":4,"canvas":{"width":128,"height":128},"bones":[{"id":"root","name":"Root","length":0}],"slots":[{"id":"slot","name":"Tile","bone":"root","attachment":"part"}],"attachments":[{"id":"part","name":"Tile","slot":"slot","texture":"textures/tile.png","width":1,"height":1,"transform":{"x":32,"y":32,"scale_x":64,"scale_y":64}}],"animations":[{"id":"arc","name":"Arc","duration":1,"tracks":[{"bone":"root","property":"y","keys":[{"time":0,"value":0},{"time":0.5,"value":16},{"time":1,"value":0}]}]}],"imported_rig":{"inherit":{},"ik":[]}}
+doc={"schema":"ply.project","version":4,"name":"Neutral Study","scene":scene,"textures":{"textures/tile.png":{"width":1,"height":1,"png":base64.b64encode(png).decode()}},"notices":{"LICENSE.txt":"Original neutral test fixture."},"next_id":1}
+json.dump(doc,open(sys.argv[1],"w"))
+PYFIXTURE
+capture artist-gallery-en --en 1360 850 --dark
+capture artist-gallery-vi --vi 820 560 --light

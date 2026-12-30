@@ -10,7 +10,8 @@ A native Rust 2D skeletal animation editor for game art, designed for Godot.
 
 - Rig bones, IK, weighted meshes and modular skins.
 - Animate with keyframes, curves, transitions and directional blends.
-- Learn through two guided rig-building projects and 46 bilingual skill labs.
+- Explore artist-authored rigs via **File → Open sample → Install artist pack…** ([guide](GUIDE.md#artist-samples)).
+- Learn with two guided rig builds, 46 core labs and six optional artist studies.
 - Export the native Ply runtime to Godot.
 
 **[10 native demo showcases](SHOWCASE.md)** · **[Full guide](GUIDE.md)** · **[Course outline](COURSE.md)**

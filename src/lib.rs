@@ -9,3 +9,6 @@ pub mod constraints;
 pub mod clipping;
 
 pub mod mixing;
+
+pub mod fidelity;
+pub mod artist_samples;

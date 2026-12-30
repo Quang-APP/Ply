@@ -1,0 +1,375 @@
+{
+  "schema": "ply.runtime",
+  "version": 4,
+  "canvas": {
+    "width": 120,
+    "height": 120
+  },
+  "bones": [
+    {
+      "id": "mirror",
+      "name": "mirror",
+      "parent": null,
+      "rest": {
+        "x": 10,
+        "y": 20,
+        "rotation": 1.5707963267948966,
+        "scale_x": -2,
+        "scale_y": 3
+      },
+      "length": 0
+    },
+    {
+      "id": "translation",
+      "name": "translation",
+      "parent": "mirror",
+      "rest": {
+        "x": 2,
+        "y": 3
+      },
+      "length": 0
+    },
+    {
+      "id": "no_scale",
+      "name": "no_scale",
+      "parent": "mirror",
+      "rest": {
+        "x": 2,
+        "y": 3,
+        "scale_x": 2,
+        "scale_y": 1.5
+      },
+      "length": 0
+    },
+    {
+      "id": "strip",
+      "name": "strip",
+      "parent": "mirror",
+      "rest": {
+        "x": 2,
+        "y": 3
+      },
+      "length": 0
+    },
+    {
+      "id": "upper",
+      "name": "upper",
+      "parent": null,
+      "rest": {},
+      "length": 20
+    },
+    {
+      "id": "lower",
+      "name": "lower",
+      "parent": "upper",
+      "rest": {
+        "x": 20,
+        "y": 3
+      },
+      "length": 20
+    },
+    {
+      "id": "target",
+      "name": "target",
+      "parent": null,
+      "rest": {
+        "x": 42
+      },
+      "length": 0
+    }
+  ],
+  "slots": [
+    {
+      "id": "mesh_slot",
+      "name": "mesh_slot",
+      "bone": "strip",
+      "attachment": "mesh",
+      "visible": true,
+      "color": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "other",
+      "name": "other",
+      "bone": "upper",
+      "attachment": "quad"
+    }
+  ],
+  "attachments": [
+    {
+      "id": "mesh",
+      "name": "mesh",
+      "slot": "mesh_slot",
+      "texture": "textures/solid.png",
+      "width": 8,
+      "height": 8,
+      "transform": {},
+      "mesh": {
+        "vertices": [
+          {
+            "x": 0,
+            "y": 0,
+            "u": 0,
+            "v": 0,
+            "weights": [
+              {
+                "bone": "strip",
+                "weight": 1,
+                "x": 0,
+                "y": 0
+              }
+            ]
+          },
+          {
+            "x": 8,
+            "y": 0,
+            "u": 1,
+            "v": 0,
+            "weights": [
+              {
+                "bone": "strip",
+                "weight": 1,
+                "x": 8,
+                "y": 0
+              }
+            ]
+          },
+          {
+            "x": 0,
+            "y": 8,
+            "u": 0,
+            "v": 1,
+            "weights": [
+              {
+                "bone": "strip",
+                "weight": 1,
+                "x": 0,
+                "y": 8
+              }
+            ]
+          }
+        ],
+        "triangles": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "id": "alternate",
+      "name": "alternate",
+      "slot": "mesh_slot",
+      "texture": "textures/solid.png",
+      "width": 8,
+      "height": 8,
+      "transform": {},
+      "mesh": null
+    },
+    {
+      "id": "quad",
+      "name": "quad",
+      "slot": "other",
+      "texture": "textures/solid.png",
+      "width": 8,
+      "height": 8,
+      "transform": {},
+      "mesh": null
+    }
+  ],
+  "imported_rig": {
+    "inherit": {
+      "translation": "only_translation",
+      "no_scale": "no_scale",
+      "strip": "no_rotation_or_reflection"
+    },
+    "ik": [
+      {
+        "id": "ik",
+        "upper": "upper",
+        "lower": "lower",
+        "target": "target",
+        "bend": 1,
+        "mix": 1,
+        "softness": 6,
+        "stretch": true
+      }
+    ]
+  },
+  "animations": [
+    {
+      "id": "motion",
+      "name": "motion",
+      "duration": 1,
+      "loop": false,
+      "tracks": [
+        {
+          "bone": "translation",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0.3,
+              "value": 5,
+              "interpolation": "bezier",
+              "curve": [
+                0.2,
+                1.7,
+                0.8,
+                1.2
+              ]
+            },
+            {
+              "time": 0.8,
+              "value": 10,
+              "interpolation": "linear"
+            }
+          ]
+        },
+        {
+          "bone": "target",
+          "property": "x",
+          "keys": [
+            {
+              "time": 0.75,
+              "value": 50
+            }
+          ]
+        }
+      ],
+      "visibility_tracks": [
+        {
+          "slot": "mesh_slot",
+          "keys": [
+            {
+              "time": 0.8,
+              "value": false
+            }
+          ]
+        }
+      ],
+      "color_tracks": [
+        {
+          "slot": "mesh_slot",
+          "keys": [
+            {
+              "time": 0.3,
+              "value": [
+                0.2,
+                0.4,
+                0.6,
+                1
+              ],
+              "interpolation": "bezier",
+              "curve": [
+                0.2,
+                1.7,
+                0.8,
+                1.2
+              ]
+            },
+            {
+              "time": 0.8,
+              "value": [
+                0.6,
+                0.2,
+                0.4,
+                0.8
+              ],
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ],
+      "attachment_tracks": [
+        {
+          "slot": "mesh_slot",
+          "keys": [
+            {
+              "time": 0.7,
+              "value": "alternate"
+            }
+          ]
+        }
+      ],
+      "draw_order_keys": [
+        {
+          "time": 0.6,
+          "value": [
+            "other",
+            "mesh_slot"
+          ]
+        }
+      ],
+      "deform_tracks": [
+        {
+          "attachment": "mesh",
+          "keys": [
+            {
+              "time": 0.3,
+              "value": [
+                [
+                  1,
+                  2
+                ],
+                [
+                  1,
+                  2
+                ],
+                [
+                  1,
+                  2
+                ]
+              ],
+              "interpolation": "bezier",
+              "curve": [
+                0.2,
+                1.7,
+                0.8,
+                1.2
+              ]
+            },
+            {
+              "time": 0.8,
+              "value": [
+                [
+                  2,
+                  4
+                ],
+                [
+                  2,
+                  4
+                ],
+                [
+                  2,
+                  4
+                ]
+              ],
+              "interpolation": "linear"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "mixes": [
+    {
+      "id": "mix",
+      "name": "mix",
+      "duration": 1,
+      "loop": false,
+      "layers": [
+        {
+          "source": {
+            "type": "clip",
+            "animation": "motion"
+          },
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

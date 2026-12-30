@@ -53,3 +53,10 @@ stable progress IDs remain, with appropriately licensed alternative fixtures.
 Never distribute the private art in a commercial project.
 
 Additional artist source examples in 0.1.3: Speedy, Goblins, Mix-and-match, Windmill, Vine and Coin (Esoteric Software LLC). Each original individual license is bundled in `assets/course/private-art/*-LICENSE.txt`; source links and adaptation scope are listed in `ATTRIBUTION.txt`. Goblins includes two distinct authored character variants. Windmill and Owl derive native teaching variants from one existing texture payload, avoiding duplicate embedded raster bytes. Source-fidelity baked references are clearly distinguished from sparse authoring practice, and live teaching constraints are not claimed to reproduce unsupported source constraints. These images are not for commercial use.
+
+## Optional Artist Samples
+
+The additional personal-study artist pack is distributed separately from the
+application and its source repository. Each portable sample includes its original
+artwork licence and source notice; exported projects retain these notices. A
+noncommercial sample does not grant rights to commercial game distribution.

@@ -73,3 +73,26 @@ copy for experiments and Undo before a destructive edit.
 
 The guided Owl and Klea are rigid cutout examples; the advanced source-authored
 artist files teach flexible weighted deformation, skins and complex blends.
+
+### Artist motion studies (optional sample pack)
+
+Install the **Artist Samples** pack from the Learn sidebar or File → Open sample.
+These six advanced labs launch an unsaved copy of an exact artist-authored rig;
+the installed original and its notices remain intact. They supplement rather
+than replace the beginner rig-building projects. Save your edited copy as a
+separate .ply; revisit its lesson and Continue saved practice to check it again.
+
+- [Raptor](https://esotericsoftware.com/spine-examples-raptor): retime the tail
+  and inspect the original rider hand IK in Setup.
+- [Spineboy](https://esotericsoftware.com/spine-examples-spineboy): compare a
+  running torso's Bézier and linear segment without adding keys.
+- [Alien](https://esotericsoftware.com/spine-examples-alien): adjust one head
+  stretch key within the authored jump.
+- [Goblins](https://github.com/EsotericSoftware/spine-runtimes/tree/0cc0803ea7003a51a1939b87262c8bedb4986494/examples/goblins): retime the
+  selected Goblin Girl skin's eye attachment while preserving the cyclic walk.
+- [Spinosaurus](https://github.com/EsotericSoftware/spine-runtimes/tree/0cc0803ea7003a51a1939b87262c8bedb4986494/examples/spinosaurus):
+  retime paired Scale X/Y keys in its menu animation.
+
+The motion gates check specific edited channels or constraint settings; opening
+a source project alone does not pass the lab. Source art is noncommercial and
+separately installed. Labs can be skipped without losing existing progress.

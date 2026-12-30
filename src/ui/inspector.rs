@@ -41,6 +41,14 @@ fn bone(e:&mut Editor,ui:&mut Ui,id:Id){
   let mut name=b.name.clone();let r=ui.add(egui::TextEdit::singleline(&mut name).desired_width(ui.available_width()).hint_text(tr("Name")));if e.course_located{r.scroll_to_me(Some(egui::Align::Center));e.course_located=false;}if r.changed(){e.edit(false,|p|{p.scene.bones.iter_mut().find(|b|b.id==id).unwrap().name=name;Ok(())});}
   let mut parent=b.parent.clone();let bi=e.rig.by_id[&id];let mut opts=vec![(None,tr("No parent").into())];opts.extend(e.project.scene.bones.iter().enumerate().filter(|(i,_)|*i!=bi&&!e.rig.is_descendant(*i,bi)).map(|(_,b)|(Some(b.id.clone()),b.name.clone())));
   ui.horizontal(|ui|{glyph(ui,icons::LINK,tr("Parent"));if combo(ui,"bone-parent",&mut parent,&opts,ui.available_width()){e.edit(true,|p|p.reparent(&id,parent));}});
+  if let Some(imported)=&e.project.scene.imported_rig{
+   let mut inherit=imported.inherit.get(&id).copied().unwrap_or_default();
+   use ply::fidelity::Inherit::*;
+   let opts=vec![(Normal,tr("Normal inheritance").into()),(OnlyTranslation,tr("Only translation").into()),(NoScale,tr("No scale").into()),(NoRotationOrReflection,tr("No rotation or reflection").into())];
+   if combo(ui,"bone-inheritance",&mut inherit,&opts,ui.available_width()){
+    e.edit(true,|p|{let r=p.scene.imported_rig.as_mut().expect("imported rig");if inherit==Normal{r.inherit.remove(&id);}else{r.inherit.insert(id.clone(),inherit);}Ok(())});
+   }
+  }
   let mut len=b.length;let r=ui.horizontal(|ui|{glyph(ui,icons::BONE,tr("Length"));ui.label(egui::RichText::new(tr("Length")).color(theme().dim).font(font(12.)));ui.add_sized([ui.available_width(),25.],egui::DragValue::new(&mut len).range(0.0..=100000.0).speed(0.5).max_decimals(2))}).inner;edit_result(e,&r,false,|p|{p.scene.bones.iter_mut().find(|b|b.id==id).unwrap().length=len;Ok(())});rule(ui);
  }
  title(ui,if e.mode==Mode::Animate{tr("Pose")}else{tr("Rest transform")});
@@ -221,6 +229,19 @@ fn skin_set(e:&mut Editor,ui:&mut Ui,id:Id){
 }
 fn ik(e:&mut Editor,ui:&mut Ui,id:Id){
  if live_constraint(e,ui,&id){return}
+ if let Some(c)=e.project.scene.imported_rig.as_ref().and_then(|r|r.ik.iter().find(|c|c.id==id)).cloned(){
+  title(ui,&c.id);
+  for (label,bone) in [(tr("Upper"),&c.upper),(tr("Lower"),&c.lower),(tr("Target"),&c.target)]{note(ui,&format!("{label}: {}",e.project.scene.bone(bone).map(|b|b.name.as_str()).unwrap_or(bone)))}
+  note(ui,tr("Authored IK"));
+  if e.mode==Mode::Setup{
+   let mut mix=c.mix;let r=number(ui,tr("Mix"),&mut mix,0.,1.,0.01);edit_result(e,&r,false,|p|{p.scene.imported_rig.as_mut().and_then(|r|r.ik.iter_mut().find(|o|o.id==id)).ok_or("Missing IK")?.mix=mix;Ok(())});
+   let mut softness=c.softness;let r=number(ui,tr("Softness"),&mut softness,0.,100000.,0.25);edit_result(e,&r,false,|p|{p.scene.imported_rig.as_mut().and_then(|r|r.ik.iter_mut().find(|o|o.id==id)).ok_or("Missing IK")?.softness=softness;Ok(())});
+   if let Some(right)=segment(ui,tr("Bend −"),tr("Bend +"),c.bend>0){e.edit(false,|p|{p.scene.imported_rig.as_mut().and_then(|r|r.ik.iter_mut().find(|o|o.id==id)).ok_or("Missing IK")?.bend=if right{1}else{-1};Ok(())});}
+   let mut stretch=c.stretch;if ui.checkbox(&mut stretch,tr("Stretch to target")).changed(){e.edit(false,|p|{p.scene.imported_rig.as_mut().and_then(|r|r.ik.iter_mut().find(|o|o.id==id)).ok_or("Missing IK")?.stretch=stretch;Ok(())});}
+   if button(ui,tr("Delete IK"),false).clicked(){e.delete()}
+  }else{note(ui,tr("Edit constraints in Setup."));}
+  return
+ }
  let Some(c)=e.project.scene.constraints.iter().find(|c|c.id==id).cloned()else{return};title(ui,&c.name);
  for (label,id)in [(tr("Upper"),&c.upper),(tr("Lower"),&c.lower),(tr("Target"),&c.target)]{note(ui,&format!("{label}: {}",e.project.scene.bone(id).map(|b|b.name.as_str()).unwrap_or(id)))}
  let mut mix=c.mix;let r=ui.add(egui::Slider::new(&mut mix,0.0..=1.0).text(tr("Mix")));edit_result(e,&r,false,|p|{p.scene.constraints.iter_mut().find(|c|c.id==id).unwrap().mix=mix;Ok(())});
@@ -235,7 +256,7 @@ fn key(e:&mut Editor,ui:&mut Ui,k:KeySelect){
  let r=number(ui,tr("Value"),&mut v,-100000.,100000.,0.1);if r.changed(){value.value=if rotation{v.to_radians()}else{v};let val=value.clone();edit_result(e,&r,false,|p|{p.scene.animation_mut(&aid).unwrap().tracks[k.track].keys[k.key]=val;Ok(())});}
  let opts=vec![(Interpolation::Linear,tr("Linear").into()),(Interpolation::Step,tr("Step").into()),(Interpolation::Bezier,tr("Bezier").into())];let mut interp=value.interpolation;
  note(ui,tr("Interpolation"));if combo(ui,"key-interpolation",&mut interp,&opts,ui.available_width()){value.interpolation=interp;let val=value.clone();e.edit(false,|p|{p.scene.animation_mut(&aid).unwrap().tracks[k.track].keys[k.key]=val;Ok(())});}
- if interp==Interpolation::Bezier{for (i,label)in ["X1","Y1","X2","Y2"].into_iter().enumerate(){let mut v=value.curve[i];let r=number(ui,label,&mut v,0.,1.,0.005);if r.changed(){value.curve[i]=v;let val=value.clone();edit_result(e,&r,false,|p|{p.scene.animation_mut(&aid).unwrap().tracks[k.track].keys[k.key]=val;Ok(())});}}}
+ if interp==Interpolation::Bezier{let imported=e.project.scene.imported_rig.is_some();for (i,label)in ["X1","Y1","X2","Y2"].into_iter().enumerate(){let mut v=value.curve[i];let r=number(ui,label,&mut v,if imported{if i%2==0{-0.02}else{-10000.}}else{0.},if imported{if i%2==0{1.02}else{10000.}}else{1.},0.005);if r.changed(){value.curve[i]=v;let val=value.clone();edit_result(e,&r,false,|p|{p.scene.animation_mut(&aid).unwrap().tracks[k.track].keys[k.key]=val;Ok(())});}}}
  if button(ui,tr("Delete key"),false).clicked(){e.delete()}if button(ui,tr("Show graph"),false).clicked(){e.graph=true}
 }
 fn event(e:&mut Editor,ui:&mut Ui,i:usize){
@@ -258,12 +279,12 @@ fn advanced_key(e:&mut Editor,ui:&mut Ui,k:AdvancedKeyRef){
    let mut changed=ui.color_edit_button_rgba_unmultiplied(&mut v.value).changed();
    let opts=vec![(Interpolation::Linear,tr("Linear").into()),(Interpolation::Step,tr("Step").into()),(Interpolation::Bezier,tr("Bezier").into())];
    note(ui,tr("Interpolation"));changed|=combo(ui,"advanced-color-interp",&mut v.interpolation,&opts,ui.available_width());
-   if v.interpolation==Interpolation::Bezier{for(i,label)in ["X1","Y1","X2","Y2"].into_iter().enumerate(){changed|=number(ui,label,&mut v.curve[i],0.,1.,0.005).changed();}}
+   if v.interpolation==Interpolation::Bezier{for(i,label)in ["X1","Y1","X2","Y2"].into_iter().enumerate(){changed|=number(ui,label,&mut v.curve[i],if e.project.scene.imported_rig.is_some(){if i%2==0{-0.02}else{-10000.}}else{0.},if e.project.scene.imported_rig.is_some(){if i%2==0{1.02}else{10000.}}else{1.},0.005).changed();}}
    if changed{let v=v.clone();e.edit(false,|p|{p.scene.animation_mut(&aid).unwrap().color_tracks[k.track.track].keys[k.key]=v;Ok(())});}
   },
   AdvancedValue::Deform(v)=>{
    note(ui,&format!("{} · {}",v.value.len(),tr("Vertices")));let opts=vec![(Interpolation::Linear,tr("Linear").into()),(Interpolation::Step,tr("Step").into()),(Interpolation::Bezier,tr("Bezier").into())];let mut changed=combo(ui,"deform-key-interp",&mut v.interpolation,&opts,ui.available_width());
-   if v.interpolation==Interpolation::Bezier{for(i,label)in ["X1","Y1","X2","Y2"].into_iter().enumerate(){changed|=number(ui,label,&mut v.curve[i],0.,1.,0.005).changed();}}
+   if v.interpolation==Interpolation::Bezier{for(i,label)in ["X1","Y1","X2","Y2"].into_iter().enumerate(){changed|=number(ui,label,&mut v.curve[i],if e.project.scene.imported_rig.is_some(){if i%2==0{-0.02}else{-10000.}}else{0.},if e.project.scene.imported_rig.is_some(){if i%2==0{1.02}else{10000.}}else{1.},0.005).changed();}}
    if changed{let v=v.clone();e.edit(false,|p|{p.scene.animation_mut(&aid).unwrap().deform_tracks[k.track.track].keys[k.key]=v;Ok(())});}
    if let Some(id)=attachment.clone(){if button(ui,tr("Edit mesh pose"),false).clicked(){e.set_selection(Selection::Attachment(id));e.enter_mesh();}}
   },
@@ -351,7 +372,7 @@ fn hierarchy(e:&mut Editor,ui:&mut Ui,ctx:&Context){
  _=>{egui::ScrollArea::vertical().id_salt("ply-other-tree").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).auto_shrink([false,false]).show(ui,|ui|match e.tree{
   Tree::Skins=>{let skins=e.project.scene.skins.clone();for s in skins{let selected=e.skin.as_ref()==Some(&s.id);if row(ui,&s.name,0.,selected,Some(icons::LAYERS),30.).clicked(){e.set_skin(Some(s.id.clone()));e.set_selection(Selection::Skin(s.id));}}
     if !e.project.scene.skin_sets.is_empty(){rule(ui);title(ui,tr("Skin sets"));let sets=e.project.scene.skin_sets.clone();for s in sets{let selected=e.skin.as_ref()==Some(&s.id);if row(ui,&s.name,0.,selected,Some(icons::MERGE),30.).clicked(){e.set_skin(Some(s.id.clone()));e.set_selection(Selection::Skin(s.id));}}}},
-  Tree::Ik=>{let items:Vec<_>=e.project.scene.constraints.iter().map(|c|(&c.id,&c.name,icons::IK)).chain(e.project.scene.live_ik.iter().map(|c|(&c.id,&c.name,icons::IK))).chain(e.project.scene.transform_constraints.iter().map(|c|(&c.id,&c.name,icons::LINK))).chain(e.project.scene.path_constraints.iter().map(|c|(&c.id,&c.name,icons::PATH))).chain(e.project.scene.clipping.iter().map(|c|(&c.id,&c.name,icons::CLIP))).map(|(i,n,ico)|(i.clone(),n.clone(),ico)).collect();for (id,name,ico) in items{let selected=matches!(&e.selection,Selection::Ik(i)if *i==id);let resp=row(ui,&name,0.,selected,Some(ico),30.);if selected&&e.constraint_reveal{resp.scroll_to_me(Some(egui::Align::Center));e.constraint_reveal=false;}if resp.clicked(){e.set_selection(Selection::Ik(id));e.constraint_point=0;e.constraint_follower=0;e.constraint_weight_bone=None;}}},
+  Tree::Ik=>{let items:Vec<_>=e.project.scene.constraints.iter().map(|c|(&c.id,&c.name,icons::IK)).chain(e.project.scene.live_ik.iter().map(|c|(&c.id,&c.name,icons::IK))).chain(e.project.scene.transform_constraints.iter().map(|c|(&c.id,&c.name,icons::LINK))).chain(e.project.scene.path_constraints.iter().map(|c|(&c.id,&c.name,icons::PATH))).chain(e.project.scene.clipping.iter().map(|c|(&c.id,&c.name,icons::CLIP))).chain(e.project.scene.imported_rig.iter().flat_map(|r|r.ik.iter()).map(|c|(&c.id,&c.id,icons::IK))).map(|(i,n,ico)|(i.clone(),n.clone(),ico)).collect();for (id,name,ico) in items{let selected=matches!(&e.selection,Selection::Ik(i)if *i==id);let resp=row(ui,&name,0.,selected,Some(ico),30.);if selected&&e.constraint_reveal{resp.scroll_to_me(Some(egui::Align::Center));e.constraint_reveal=false;}if resp.clicked(){e.set_selection(Selection::Ik(id));e.constraint_point=0;e.constraint_follower=0;e.constraint_weight_bone=None;}}},
 
   _=>{}
  });}

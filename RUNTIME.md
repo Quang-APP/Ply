@@ -1,4 +1,4 @@
-# Ply runtime formats 1, 2 and 3 (.plyanim)
+# Ply runtime formats 1–4 (.plyanim)
 
 This is Ply's own original runtime contract, not Spine JSON or a Spine runtime.
 The editor exports a new directory containing `rig.plyanim` (UTF-8 JSON) and
@@ -9,7 +9,7 @@ actual exported fixture.
 
 ## Document
 
-`schema: "ply.runtime"`, `version: 1`, `2` or `3`, `canvas: {width,height}` (positive
+`schema: "ply.runtime"`, `version: 1`, `2`, `3` or `4`, `canvas: {width,height}` (positive
 integer pixels). All IDs are stable nonempty strings, unique within each
 collection. Arrays are ordered. Coordinate system: canvas origin top-left,
 positive X right, positive Y down; rotation radians, positive clockwise on
@@ -294,3 +294,22 @@ duplicates and lists over 16 reject without changing the active mapping.
 animation attachment keys and per-slot manual overrides retain priority.
 The component mapping is built only when set; no per-frame composition or
 background processing is required.
+
+## Artist-authored imported rigs (v4)
+
+The optional `imported_rig` object preserves source-specific bone inheritance,
+sparse curve controls and ordered IK without baked frame keys. When present, it
+requires version 4; v1–3 remain unchanged. Older runtimes reject v4 rather than
+silently displaying incorrectly transformed artwork.
+
+- `inherit`: map from bone ID to `normal`, `only_translation`, `no_scale`,
+  or `no_rotation_or_reflection`.
+- `ik`: ordered list of `{id,upper,lower,target,bend,softness,stretch,mix}`.
+  Each item has an actual lower-pivot offset, positive uniform upper scale,
+  normal chain inheritance and an independent target. Unsupported geometry
+  skips with a diagnostic, never synthesizes poses.
+- Imported curves accept x in [-0.02, 1.02], y in [-10000, 10000], with ten
+  uniform cubic parameter intervals. Before a track's first key, hold setup
+  or the lower layer's existing value, not the first keyed value.
+
+This is a portable Ply runtime, not a general Spine or Rive project importer.

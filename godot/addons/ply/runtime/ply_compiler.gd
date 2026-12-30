@@ -102,13 +102,18 @@ func compile(document: Variant, base: String) -> Dictionary:
 	if _base != "res://" and not _safe_res_path(_base):
 		return {"ok": false, "error": "Invalid asset directory."}
 	var data := _object(document, "document")
-	var version := _integer(data.get("version"), "version", 1, 3)
+	var version := _integer(data.get("version"), "version", 1, 4)
 	if data.get("schema") != "ply.runtime" or not _error.is_empty():
-		return {"ok": false, "error": "Unsupported Ply schema or version; expected ply.runtime v1, v2 or v3."}
+		return {"ok": false, "error": "Unsupported Ply schema or version; expected ply.runtime v1, v2, v3 or v4."}
 	_asset.schema_version = version
 	var canvas := _object(data.get("canvas"), "canvas")
 	_asset.canvas_size = Vector2i(_integer(canvas.get("width"), "canvas.width", 1, 8192), _integer(canvas.get("height"), "canvas.height", 1, 8192))
 	_compile_bones(_array(data.get("bones", []), "bones", MAX_BONES))
+	if not _error.is_empty():
+		return {"ok": false, "error": _error}
+	_compile_imported_rig(data.get("imported_rig"))
+	if not _error.is_empty():
+		return {"ok": false, "error": _error}
 	_compile_slots(_array(data.get("slots", []), "slots", MAX_SLOTS))
 	_compile_attachments(_array(data.get("attachments", []), "attachments", MAX_ATTACHMENTS))
 	_resolve_slot_attachments(_array(data.get("slots", []), "slots", MAX_SLOTS))
@@ -204,6 +209,82 @@ func _transform(value: Variant, label: String) -> PackedFloat32Array:
 
 static func transform(values: PackedFloat32Array, offset: int = 0) -> Transform2D:
 	return Transform2D(values[offset + 2], Vector2(values[offset + 3], values[offset + 4]), 0.0, Vector2(values[offset], values[offset + 1]))
+
+# Imported rigs preserve the authored transform inheritance modes.
+# Indices: normal, only_translation, no_scale, no_rotation_or_reflection.
+static func compose(parent: Transform2D, local: Transform2D, angle: float, scale: Vector2, inherit: int) -> Transform2D:
+	if inherit == 0:
+		return parent * local
+	var position := parent * local.origin
+	if inherit == 1:
+		return Transform2D(local.x, local.y, position)
+	if inherit == 2:
+		var x := parent.basis_xform(Vector2.from_angle(angle)).normalized()
+		if x == Vector2.ZERO:
+			x = Vector2.RIGHT
+		var handed := -1.0 if parent.determinant() < 0.0 else 1.0
+		return Transform2D(x * scale.x, Vector2(-x.y, x.x) * handed * scale.y, position)
+	var axis := parent.x.normalized()
+	if axis == Vector2.ZERO:
+		axis = Vector2.RIGHT
+	var perp := Vector2(-axis.y, axis.x)
+	var stripped := Transform2D(Vector2(axis.dot(parent.x), perp.dot(parent.x)), Vector2(axis.dot(parent.y), perp.dot(parent.y)), Vector2.ZERO)
+	if stripped.determinant() < 0.0:
+		stripped.y = -stripped.y
+	return Transform2D(stripped.basis_xform(local.x), stripped.basis_xform(local.y), position)
+
+func _scalar_curve(c: Array) -> Vector4:
+	if _asset.imported_rig:
+		return Vector4(_num(c[0], "Bezier x1", -0.02, 1.02), _num(c[1], "Bezier y1", -10000, 10000), _num(c[2], "Bezier x2", -0.02, 1.02), _num(c[3], "Bezier y2", -10000, 10000))
+	return Vector4(_num(c[0], "Bezier x1", 0, 1), _num(c[1], "Bezier y1", 0, 1), _num(c[2], "Bezier x2", 0, 1), _num(c[3], "Bezier y2", 0, 1))
+
+func _compile_imported_rig(value: Variant) -> void:
+	if value == null:
+		return
+	if _asset.schema_version < 4:
+		_fail("Imported rig compatibility requires Ply runtime v4.")
+		return
+	var imported := _object(value, "imported rig")
+	var inherit := _object(imported.get("inherit", {}), "imported inheritance")
+	if inherit.size() > _asset.bone_ids.size():
+		_fail("Imported inheritance exceeds bone count.")
+		return
+	_asset.imported_rig = true
+	_asset.imported_inherit.resize(_asset.bone_ids.size())
+	_asset.imported_inherit.fill(0)
+	for id in inherit:
+		var bone := _ref(id, "imported inheritance bone", _bone_map)
+		var mode := ["normal", "only_translation", "no_scale", "no_rotation_or_reflection"].find(inherit[id])
+		if bone < 0 or mode < 0:
+			_fail("Invalid imported inheritance mode.")
+			return
+		_asset.imported_inherit[bone] = mode
+	var seen := {}
+	# Cache affected descendants for the common small/medium rig. Bound the
+	# total index allocation; very large chains retain full-FK fallback.
+	var index_budget := MAX_ORDER_INDICES
+	for raw in _array(imported.get("ik", []), "imported IK", _asset.bone_ids.size()):
+		var c := _object(raw, "imported IK constraint")
+		var id := _id(c.get("id"), "imported IK id", seen, seen.size())
+		var upper := _ref(c.get("upper"), "imported upper bone", _bone_map)
+		var lower := _ref(c.get("lower"), "imported lower bone", _bone_map)
+		var target := _ref(c.get("target"), "imported IK target", _bone_map)
+		var bend := _integer(c.get("bend"), "imported bend", -1, 1)
+		if upper < 0 or lower < 0 or target < 0 or bend == 0 or _asset.bone_parents[lower] != upper or _depends(target, upper) or _asset.bone_lengths[lower] <= 0.0:
+			_fail("Invalid imported IK geometry.")
+			return
+		var affected := PackedInt32Array()
+		if index_budget >= _asset.bone_ids.size():
+			var member := PackedByteArray()
+			member.resize(_asset.bone_ids.size())
+			member[upper] = 1
+			for bone in _asset.bone_order:
+				var parent := _asset.bone_parents[bone]
+				if member[bone] != 0 or (parent >= 0 and member[parent] != 0):
+					member[bone] = 1
+					affected.append(bone)
+			index_budget -= affected.size()
+		_asset.imported_ik.append({"id": id, "upper": upper, "lower": lower, "target": target, "bend": bend, "mix": _num(c.get("mix"), "imported IK mix", 0, 1), "softness": _num(c.get("softness"), "imported IK softness", 0), "stretch": _bool(c.get("stretch"), "imported IK stretch"), "affected": affected})
 
 func _compile_bones(items: Array) -> void:
 	var count := items.size()
@@ -447,9 +528,9 @@ func _compile_animations(items: Array) -> void:
 					if c.size() != 4:
 						_fail("Bezier curve requires four control coordinates.")
 					else:
-						curve = Vector4(_num(c[0], "Bezier x1", 0, 1), _num(c[1], "Bezier y1", 0, 1), _num(c[2], "Bezier x2", 0, 1), _num(c[3], "Bezier y2", 0, 1))
+						curve = _scalar_curve(c)
 				curves.append_array(PackedFloat32Array([curve.x, curve.y, curve.z, curve.w]))
-			tracks.append({"component": component, "times": times, "values": values, "kinds": kinds, "curves": curves})
+			tracks.append({"component": component, "times": times, "values": values, "kinds": kinds, "curves": curves, "imported_curve": _asset.imported_rig})
 		var events: Array[Dictionary] = []
 		for raw_event in _array(animation.get("events", []), "events", MAX_EVENTS):
 			_events += 1
@@ -508,7 +589,7 @@ func _easings(keys: Array) -> Dictionary:
 			if c.size() != 4:
 				_fail("Bezier curve requires four control coordinates.")
 			else:
-				curve = Vector4(_num(c[0], "Bezier x1", 0, 1), _num(c[1], "Bezier y1", 0, 1), _num(c[2], "Bezier x2", 0, 1), _num(c[3], "Bezier y2", 0, 1))
+				curve = _scalar_curve(c)
 		curves.append_array(PackedFloat32Array([curve.x, curve.y, curve.z, curve.w]))
 	return {"kinds": kinds, "curves": curves}
 
@@ -556,6 +637,7 @@ func _compile_advanced(animation: Dictionary, compiled: Dictionary, duration: fl
 					colors.append(Color(_num(rgba[0], "r", 0, 1), _num(rgba[1], "g", 0, 1), _num(rgba[2], "b", 0, 1), _num(rgba[3], "a", 0, 1)))
 				track.values = colors
 				track.merge(_easings(keys))
+				track.imported_curve = _asset.imported_rig
 			tracks.append(track)
 		compiled[field] = tracks
 	compiled.draw_order = {}
@@ -624,6 +706,7 @@ func _compile_advanced(animation: Dictionary, compiled: Dictionary, duration: fl
 			_compile_deform_basis(attachment)
 		var result := {"attachment": attachment, "times": times, "values": values, "vertex_count": count}
 		result.merge(_easings(keys))
+		result.imported_curve = _asset.imported_rig
 		deforms.append(result)
 	compiled.deform_tracks = deforms
 
@@ -633,7 +716,7 @@ func _compile_deform_basis(attachment_index: int) -> void:
 		for bone in _asset.bone_order:
 			var local := transform(_asset.rest, bone * 5)
 			var parent: int = _asset.bone_parents[bone]
-			_rest_world[bone] = _rest_world[parent] * local if parent >= 0 else local
+			_rest_world[bone] = compose(_rest_world[parent], local, _asset.rest[bone * 5 + 2], Vector2(_asset.rest[bone * 5 + 3], _asset.rest[bone * 5 + 4]), _asset.imported_inherit[bone] if _asset.imported_rig else 0) if parent >= 0 else local
 	var attachment: Dictionary = _asset.attachments[attachment_index]
 	var mesh: Dictionary = attachment.mesh
 	var slot_bone: int = _asset.slots[attachment.slot].bone
@@ -658,6 +741,8 @@ func _compile_deform_basis(attachment_index: int) -> void:
 
 func _compile_constraints(items: Array) -> void:
 	var seen: Dictionary = {}
+	for c in _asset.imported_ik:
+		seen[c.id] = true
 	for i in items.size():
 		var c := _object(items[i], "constraint")
 		var id := _id(c.get("id"), "constraint id", seen, i)
@@ -699,8 +784,9 @@ func _compile_live_constraints(data: Dictionary) -> void:
 		_fail("Too many constraints.")
 		return
 	var seen: Dictionary = {}
-	for c in _asset.constraints:
-		seen[c.id] = true
+	for group in [_asset.constraints, _asset.imported_ik]:
+		for c in group:
+			seen[c.id] = true
 	for item in live_ik:
 		var c := _object(item,"live IK constraint")
 		var id := _id(c.get("id"),"constraint id",seen,seen.size())
@@ -816,7 +902,7 @@ func _compile_clipping(data: Dictionary) -> void:
 		_fail("Clipping requires Ply v3.")
 		return
 	var seen: Dictionary={}
-	for group in [_asset.constraints,_asset.live_ik,_asset.transform_constraints,_asset.path_constraints]:
+	for group in [_asset.constraints,_asset.live_ik,_asset.transform_constraints,_asset.path_constraints,_asset.imported_ik]:
 		for c in group:
 			seen[c.id]=true
 	var max_ears := 0

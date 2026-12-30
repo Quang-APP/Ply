@@ -61,6 +61,7 @@ run mix_v3.log --script res://tests/mix_v3.gd
 run skin_components_v3.log --script res://tests/skin_components_v3.gd
 run cross_v3.log --script res://tests/cross_v3.gd
 run constraint_controls_v3.log --script res://tests/constraint_controls_v3.gd
+run imported_v4.log --script res://tests/imported_v4.gd
 run scene.log --quit-after 30
 if [ "${PLY_PIXEL_QA:-0}" = 1 ]; then
     # Pixel readback needs an actual display (native window or Xvfb), not dummy headless rendering.
@@ -82,4 +83,4 @@ if [ "${PLY_PIXEL_QA:-0}" = 1 ]; then
     if grep -Eq 'SCRIPT ERROR:|^ERROR:' "$work/cross_pixels.log"; then cat "$work/cross_pixels.log"; exit 1;fi
     cat "$work/cross_pixels.log"
 fi
-echo "PASS: clean Godot v1/v2/v3 importer, runtime, Rust-export pose/slot/deform/path/IK parity and actual sample scene."
+echo "PASS: clean Godot v1/v2/v3/v4 importer, runtime, Rust-export pose/slot/deform/path/IK parity and actual sample scene."

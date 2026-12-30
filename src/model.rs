@@ -9,6 +9,8 @@ pub const VERSION: u32 = 1;
 pub const ADVANCED_VERSION: u32 = 2;
 pub use crate::mixing::COMPOSITION_VERSION;
 pub const CONSTRAINT_VERSION:u32=COMPOSITION_VERSION;
+/// Source-faithful imported rig inheritance, curves and ordered IK.
+pub const IMPORTED_VERSION:u32=4;
 pub type Result<T> = std::result::Result<T, String>;
 pub type Id = String;
 pub const MAX_BONES: usize = 4096;
@@ -128,13 +130,15 @@ pub struct ColorKey{pub time:f32,pub value:[f32;4],#[serde(default)]pub interpol
 pub struct ColorTrack{pub slot:Id,pub keys:Vec<ColorKey>}
 fn key_time(time:f32,duration:f32)->Result<()>{if !finite(time)||time<0.||time>duration{Err("Key is outside the animation range.".into())}else{Ok(())}}
 fn key_index<T>(keys:&[T],time:f32,get:impl Fn(&T)->f32)->Option<usize>{if keys.is_empty(){return None}let time=if time.is_finite(){time}else{0.};Some(keys.partition_point(|k|get(k)<=time).saturating_sub(1))}
+pub(crate) fn sample_discrete_compat<T>(keys:&[Timed<T>],time:f32,imported:bool)->Option<&T>{if imported&&keys.first().is_some_and(|k|time<k.time){None}else{sample_discrete(keys,time)}}
 pub fn sample_discrete<T>(keys:&[Timed<T>],time:f32)->Option<&T>{key_index(keys,time,|k|k.time).map(|i|&keys[i].value)}
 fn insert_discrete<T>(keys:&mut Vec<Timed<T>>,time:f32,value:T){
  let p=keys.partition_point(|k|k.time<time);if p<keys.len()&&(keys[p].time-time).abs()<EPS{keys[p].value=value}
  else if p>0&&(keys[p-1].time-time).abs()<EPS{keys[p-1].value=value}else{keys.insert(p,Timed{time,value})}
 }
 impl ColorTrack{
- pub fn sample(&self,time:f32)->Option<[f32;4]>{let i=key_index(&self.keys,time,|k|k.time)?;let a=&self.keys[i];let Some(b)=self.keys.get(i+1)else{return Some(a.value)};if time<=a.time||!time.is_finite(){return Some(a.value)}let u=((time-a.time)/(b.time-a.time)).clamp(0.,1.);let u=match a.interpolation{Interpolation::Linear=>u,Interpolation::Step=>0.,Interpolation::Bezier=>bezier(a.curve,u)};Some(std::array::from_fn(|i|a.value[i]+(b.value[i]-a.value[i])*u))}
+ pub fn sample(&self,time:f32)->Option<[f32;4]>{self.sample_compat(time,false)}
+ pub fn sample_compat(&self,time:f32,imported:bool)->Option<[f32;4]>{if imported&&self.keys.first().is_some_and(|k|time<k.time){return None}let i=key_index(&self.keys,time,|k|k.time)?;let a=&self.keys[i];let Some(b)=self.keys.get(i+1)else{return Some(a.value)};if time<=a.time||!time.is_finite(){return Some(a.value)}let u=((time-a.time)/(b.time-a.time)).clamp(0.,1.);let u=match a.interpolation{Interpolation::Linear=>u,Interpolation::Step=>0.,Interpolation::Bezier=>if imported{crate::fidelity::curve_sample(a.curve,u)}else{bezier(a.curve,u)}};Some(std::array::from_fn(|i|a.value[i]+(b.value[i]-a.value[i])*u))}
 }
 pub fn valid_color(c:[f32;4])->bool{c.iter().all(|v|v.is_finite()&&(0.0..=1.0).contains(v))}
 /// Dense attachment-local offsets; Arc preserves cheap undo snapshots and
@@ -144,10 +148,11 @@ pub struct DeformKey{pub time:f32,pub value:Arc<Vec<[f32;2]>>,#[serde(default)]p
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 pub struct DeformTrack{pub attachment:Id,pub keys:Vec<DeformKey>}
 impl DeformTrack{
- pub fn sample_into(&self,time:f32,out:&mut Vec<Vec2>){
-  out.clear();let Some(i)=key_index(&self.keys,time,|k|k.time)else{return};let a=&self.keys[i];let next=self.keys.get(i+1);
+ pub fn sample_into(&self,time:f32,out:&mut Vec<Vec2>){self.sample_into_compat(time,out,false)}
+ pub fn sample_into_compat(&self,time:f32,out:&mut Vec<Vec2>,imported:bool){
+  out.clear();if imported&&self.keys.first().is_some_and(|k|time<k.time){return}let Some(i)=key_index(&self.keys,time,|k|k.time)else{return};let a=&self.keys[i];let next=self.keys.get(i+1);
   if let Some(b)=next.filter(|b|time>a.time&&b.value.len()==a.value.len()&&time.is_finite()){
-   let u=((time-a.time)/(b.time-a.time)).clamp(0.,1.);let u=match a.interpolation{Interpolation::Linear=>u,Interpolation::Step=>0.,Interpolation::Bezier=>bezier(a.curve,u)};
+   let u=((time-a.time)/(b.time-a.time)).clamp(0.,1.);let u=match a.interpolation{Interpolation::Linear=>u,Interpolation::Step=>0.,Interpolation::Bezier=>if imported{crate::fidelity::curve_sample(a.curve,u)}else{bezier(a.curve,u)}};
    out.extend(a.value.iter().zip(b.value.iter()).map(|(a,b)|Vec2::from_array(*a).lerp(Vec2::from_array(*b),u)));
   }else{out.extend(a.value.iter().map(|v|Vec2::from_array(*v)))}
  }
@@ -274,12 +279,13 @@ impl Track {
         if let Some(k)=self.keys.iter_mut().find(|k|(k.time-time).abs()<EPS){k.value=value;return;}
         let i=self.keys.partition_point(|k|k.time<time);self.keys.insert(i,Key::new(time,value));
     }
-    pub fn sample(&self,t:f32)->Option<f32>{
-        let t=if t.is_finite(){t}else{0.};let first=self.keys.first()?;if t<=first.time{return Some(first.value)}
+    pub fn sample(&self,t:f32)->Option<f32>{self.sample_compat(t,false)}
+    pub fn sample_compat(&self,t:f32,imported:bool)->Option<f32>{
+        let t=if t.is_finite(){t}else{0.};let first=self.keys.first()?;if imported&&t<first.time{return None}if t<=first.time{return Some(first.value)}
         let last=self.keys.last()?;if t>=last.time{return Some(last.value)}
         let right=self.keys.partition_point(|k|k.time<=t);let a=&self.keys[right-1];let b=&self.keys[right];
         let mut u=((t-a.time)/(b.time-a.time)).clamp(0.,1.);
-        u=match a.interpolation{Interpolation::Linear=>u,Interpolation::Step=>0.,Interpolation::Bezier=>bezier(a.curve,u)};
+        u=match a.interpolation{Interpolation::Linear=>u,Interpolation::Step=>0.,Interpolation::Bezier=>if imported{crate::fidelity::curve_sample(a.curve,u)}else{bezier(a.curve,u)}};
         Some(a.value+(b.value-a.value)*u)
     }
 }
@@ -306,9 +312,10 @@ pub struct Runtime {
     #[serde(default,skip_serializing_if="Vec::is_empty")] pub mixes:Vec<crate::mixing::MixPreset>,
     #[serde(default,skip_serializing_if="Vec::is_empty")] pub skin_sets:Vec<crate::mixing::SkinSet>,
     #[serde(default,skip_serializing_if="Option::is_none")] pub default_skin_set:Option<Id>,
+    #[serde(default,skip_serializing_if="Option::is_none")] pub imported_rig:Option<crate::fidelity::ImportedRig>,
 }
 impl Runtime {
-    pub fn empty(canvas:Canvas)->Self{Self{schema:RUNTIME_SCHEMA.into(),version:VERSION,canvas,bones:vec![],slots:vec![],attachments:vec![],skins:vec![],default_skin:None,animations:vec![],constraints:vec![],live_ik:vec![],transform_constraints:vec![],path_constraints:vec![],clipping:vec![],mixes:vec![],skin_sets:vec![],default_skin_set:None}}
+    pub fn empty(canvas:Canvas)->Self{Self{schema:RUNTIME_SCHEMA.into(),version:VERSION,canvas,bones:vec![],slots:vec![],attachments:vec![],skins:vec![],default_skin:None,animations:vec![],constraints:vec![],live_ik:vec![],transform_constraints:vec![],path_constraints:vec![],clipping:vec![],mixes:vec![],skin_sets:vec![],default_skin_set:None,imported_rig:None}}
     pub fn bone(&self,id:&str)->Option<&Bone>{self.bones.iter().find(|b|b.id==id)}
     pub fn slot(&self,id:&str)->Option<&Slot>{self.slots.iter().find(|b|b.id==id)}
     pub fn attachment(&self,id:&str)->Option<&Attachment>{self.attachments.iter().find(|a|a.id==id)}
@@ -322,14 +329,15 @@ impl Runtime {
     pub fn advanced(&self)->bool{self.animations.iter().any(Animation::advanced)}
     pub fn composition(&self)->bool{!self.mixes.is_empty()||!self.skin_sets.is_empty()||self.default_skin_set.is_some()}
     pub fn requires_v3(&self)->bool{!self.live_ik.is_empty()||!self.transform_constraints.is_empty()||!self.path_constraints.is_empty()||!self.clipping.is_empty()||self.composition()}
-    pub fn synchronize_version(&mut self){self.version=if self.requires_v3(){CONSTRAINT_VERSION}else if self.advanced(){ADVANCED_VERSION}else{VERSION}}
+    pub fn synchronize_version(&mut self){self.version=if self.imported_rig.is_some(){IMPORTED_VERSION}else if self.requires_v3(){CONSTRAINT_VERSION}else if self.advanced(){ADVANCED_VERSION}else{VERSION}}
     pub fn validate(&self)->Result<RigMap>{
-        if self.schema!=RUNTIME_SCHEMA||!matches!(self.version,VERSION|ADVANCED_VERSION|COMPOSITION_VERSION){return Err("Unsupported Ply runtime version.".into())}
+        if self.schema!=RUNTIME_SCHEMA||!matches!(self.version,VERSION|ADVANCED_VERSION|COMPOSITION_VERSION|IMPORTED_VERSION){return Err("Unsupported Ply runtime version.".into())}
+        if self.imported_rig.is_some()&&self.version<IMPORTED_VERSION{return Err("Imported rig compatibility requires Ply runtime v4.".into())}
         if self.requires_v3()&&self.version<CONSTRAINT_VERSION{return Err("Live constraints, clipping and composition require Ply v3.".into())}
         if self.advanced()&&self.version<ADVANCED_VERSION{return Err("Advanced animation tracks require Ply runtime v2.".into())}
         if self.canvas.width==0||self.canvas.height==0||self.canvas.width>MAX_DIM||self.canvas.height>MAX_DIM{return Err("Invalid canvas dimensions.".into())}
         if self.bones.len()>MAX_BONES||self.slots.len()>MAX_ASSETS||self.attachments.len()>MAX_ASSETS||self.skins.len()>MAX_ASSETS||self.animations.len()>1024||self.constraints.len()>MAX_BONES{return Err("Rig exceeds supported size.".into())}
-        let mut rig=RigMap::new(&self.bones)?;
+        let mut rig=RigMap::new(&self.bones)?;if let Some(imported)=&self.imported_rig{imported.validate(self,&rig)?;rig.inherit=self.bones.iter().map(|b|imported.inherit.get(&b.id).copied().unwrap_or_default()).collect();let locals=self.bones.iter().map(|b|b.rest).collect::<Vec<_>>();let mut world=vec![Affine2::IDENTITY;locals.len()];rig.fk(&locals,&mut world);rig.bind_world=world;rig.prepare_imported_subtrees(imported);}
         let mut slots=HashMap::new();
         for s in &self.slots{
             id_ok(&s.id)?;if slots.insert(s.id.as_str(),s).is_some(){return Err(format!("Duplicate slot {}",s.id))}
@@ -367,7 +375,7 @@ impl Runtime {
                 if !rig.by_id.contains_key(&tr.bone)||!tracks.insert((&tr.bone,tr.property)){return Err("Invalid or duplicate track".into())}
                 keys=keys.checked_add(tr.keys.len()).ok_or("Key limit")?;if keys>MAX_KEYS{return Err("Too many keyframes.".into())}
                 let mut prev=-1.;for k in &tr.keys{
-                    if !finite(k.time)||!finite(k.value)||k.time<0.||k.time>a.duration||k.time<=prev||k.curve.iter().any(|x|!x.is_finite()||!(0.0..=1.0).contains(x)){return Err("Invalid keyframe".into())}
+                    if !finite(k.time)||!finite(k.value)||k.time<0.||k.time>a.duration||k.time<=prev||!crate::fidelity::valid_curve(k.curve,self.imported_rig.is_some()){return Err("Invalid keyframe".into())}
                     prev=k.time;
                 }
             }
@@ -377,7 +385,7 @@ impl Runtime {
                 let mut prev=-1.;for k in keys{let t=get(k);key_time(t,duration)?;if t<=prev{return Err("Advanced keys must be strictly ordered.".into())}prev=t;}Ok(())
             }
             let mut seen=HashSet::new();for t in &a.visibility_tracks{if !slots.contains_key(t.slot.as_str())||!seen.insert(&t.slot){return Err("Invalid visibility track.".into())}validate_times(&t.keys,a.duration,|k|k.time,&mut keys)?;}
-            seen.clear();for t in &a.color_tracks{if !slots.contains_key(t.slot.as_str())||!seen.insert(&t.slot){return Err("Invalid color track.".into())}validate_times(&t.keys,a.duration,|k|k.time,&mut keys)?;if t.keys.iter().any(|k|!valid_color(k.value)||k.curve.iter().any(|v|!v.is_finite()||!(0.0..=1.0).contains(v))){return Err("Invalid color key.".into())}}
+            seen.clear();for t in &a.color_tracks{if !slots.contains_key(t.slot.as_str())||!seen.insert(&t.slot){return Err("Invalid color track.".into())}validate_times(&t.keys,a.duration,|k|k.time,&mut keys)?;if t.keys.iter().any(|k|!valid_color(k.value)||!crate::fidelity::valid_curve(k.curve,self.imported_rig.is_some())){return Err("Invalid color key.".into())}}
             seen.clear();for t in &a.attachment_tracks{if !slots.contains_key(t.slot.as_str())||!seen.insert(&t.slot){return Err("Invalid attachment track.".into())}validate_times(&t.keys,a.duration,|k|k.time,&mut keys)?;for k in &t.keys{if k.value.as_ref().is_some_and(|id|attachments.get(id.as_str()).is_none_or(|v|v.slot!=t.slot)){return Err("Attachment key points at a different slot.".into())}}}
             if !a.draw_order_keys.is_empty(){validate_times(&a.draw_order_keys,a.duration,|k|k.time,&mut keys)?;for k in &a.draw_order_keys{draw_order_entries=draw_order_entries.checked_add(k.value.len()).ok_or("Draw order limit")?;if draw_order_entries>MAX_KEYS*4{return Err("Draw order key payload too large.".into())}let mut ids=HashSet::new();if k.value.len()!=self.slots.len()||k.value.iter().any(|id|!slots.contains_key(id.as_str())||!ids.insert(id)){return Err("Draw order key must list every slot exactly once.".into())}}}
             let mut seen=HashSet::new();for tr in &a.deform_tracks{
@@ -388,7 +396,7 @@ impl Runtime {
                 if !seen.insert(&tr.attachment){return Err("Duplicate mesh deform track.".into())}
                 validate_times(&tr.keys,a.duration,|k|k.time,&mut keys)?;
                 for key in &tr.keys{deform_offsets=deform_offsets.checked_add(key.value.len()).ok_or("Deform payload limit")?;
-                 if deform_offsets>MAX_DEFORM_OFFSETS||key.value.len()!=mesh.vertices.len()||key.value.iter().flatten().any(|v|!finite(*v))||key.curve.iter().any(|v|!v.is_finite()||!(0.0..=1.0).contains(v)){return Err("Invalid deform key: offsets must match mesh topology and fit the payload limit.".into())}
+                 if deform_offsets>MAX_DEFORM_OFFSETS||key.value.len()!=mesh.vertices.len()||key.value.iter().flatten().any(|v|!finite(*v))||!crate::fidelity::valid_curve(key.curve,self.imported_rig.is_some()){return Err("Invalid deform key: offsets must match mesh topology and fit the payload limit.".into())}
                 }
             }
             if a.events.len()>100_000||a.events.iter().any(|e|!finite(e.time)||e.time<0.||e.time>a.duration||e.name.trim().is_empty()||e.name.len()>256||e.value.len()>4096){return Err("Invalid animation event".into())}
@@ -412,7 +420,7 @@ pub fn relative_png(p:&str)->bool{
 }
 
 #[derive(Clone,Debug)]
-pub struct RigMap { pub by_id:HashMap<Id,usize>, pub parent:Vec<Option<usize>>, pub slot_by_id:HashMap<Id,usize>, pub attachment_by_id:HashMap<Id,usize>,pub bind_world:Vec<Affine2> }
+pub struct RigMap { pub by_id:HashMap<Id,usize>, pub parent:Vec<Option<usize>>, pub slot_by_id:HashMap<Id,usize>, pub attachment_by_id:HashMap<Id,usize>,pub bind_world:Vec<Affine2>,pub inherit:Vec<crate::fidelity::Inherit>, imported_subtrees:HashMap<usize,Vec<usize>> }
 impl RigMap {
     pub fn new(bones:&[Bone])->Result<Self>{
         let mut by_id=HashMap::with_capacity(bones.len());let mut parent=Vec::with_capacity(bones.len());
@@ -421,7 +429,7 @@ impl RigMap {
             let p=match &b.parent{Some(p)=>Some(*by_id.get(p).ok_or_else(||format!("Bone {} must follow its parent (or has a cycle).",b.name))?),None=>None};
             if by_id.insert(b.id.clone(),i).is_some(){return Err("Duplicate bone ID".into())}parent.push(p);
         }
-        let mut result=Self{by_id,parent,slot_by_id:HashMap::new(),attachment_by_id:HashMap::new(),bind_world:vec![]};let mut bind=vec![Affine2::IDENTITY;bones.len()];let locals=bones.iter().map(|b|b.rest).collect::<Vec<_>>();result.fk(&locals,&mut bind);result.bind_world=bind;Ok(result)
+        let mut result=Self{by_id,parent,slot_by_id:HashMap::new(),attachment_by_id:HashMap::new(),bind_world:vec![],inherit:vec![crate::fidelity::Inherit::Normal;bones.len()],imported_subtrees:HashMap::new()};let mut bind=vec![Affine2::IDENTITY;bones.len()];let locals=bones.iter().map(|b|b.rest).collect::<Vec<_>>();result.fk(&locals,&mut bind);result.bind_world=bind;Ok(result)
     }
     pub fn is_descendant(&self,mut child:usize,ancestor:usize)->bool{
         while let Some(p)=self.parent.get(child).copied().flatten(){if p==ancestor{return true}child=p;}false
@@ -430,8 +438,25 @@ impl RigMap {
         let u=*self.by_id.get(&c.upper)?;let l=*self.by_id.get(&c.lower)?;let t=*self.by_id.get(&c.target)?;
         if self.parent.get(l).copied().flatten()!=Some(u)||t==u||t==l||self.is_descendant(t,u){return None}Some((u,l,t))
     }
+    fn prepare_imported_subtrees(&mut self,r:&crate::fidelity::ImportedRig){
+     // Reuse stable topological descendant sets; cap the total cached indices
+     // for deeply nested or unusually large user-created rigs.
+     let mut remaining=MAX_BONES*16;let mut affected=vec![false;self.parent.len()];
+     for c in &r.ik{
+      let u=self.by_id[&c.upper];if remaining==0{break}if self.imported_subtrees.contains_key(&u){continue}
+      affected.fill(false);let mut indices=Vec::new();
+      for i in u..self.parent.len(){affected[i]=i==u||self.parent[i].is_some_and(|p|affected[p]);if affected[i]{indices.push(i);}}
+      if indices.len()<=remaining{remaining-=indices.len();self.imported_subtrees.insert(u,indices);}
+     }
+    }
+    fn fk_one(&self,i:usize,l:Transform,world:&mut [Affine2]){
+     world[i]=if self.inherit[i]==crate::fidelity::Inherit::Normal{self.parent[i].map(|p|world[p]).unwrap_or(Affine2::IDENTITY)*l.affine()}else{self.parent[i].map(|p|crate::fidelity::compose(world[p],l,self.inherit[i])).unwrap_or_else(||l.affine())};
+    }
     pub(crate) fn fk(&self,local:&[Transform],world:&mut [Affine2]) {
-        for (i,l) in local.iter().enumerate(){world[i]=self.parent[i].map(|p|world[p]).unwrap_or(Affine2::IDENTITY)*l.affine();}
+     for (i,l) in local.iter().enumerate(){self.fk_one(i,*l,world);}
+    }
+    pub(crate) fn fk_imported_subtree(&self,upper:usize,local:&[Transform],world:&mut [Affine2]){
+     if let Some(nodes)=self.imported_subtrees.get(&upper){for &i in nodes{self.fk_one(i,local[i],world);}}else{self.fk(local,world);}
     }
     pub fn evaluate(&self,r:&Runtime,animation:Option<&Animation>,time:f32,looping:bool)->Pose {
         let mut p=Pose::default();self.evaluate_into(r,animation,time,looping,&mut p);p
@@ -449,16 +474,16 @@ impl RigMap {
         p.draw_order.clear();p.draw_order.extend(0..r.slots.len());
         for i in p.active_deforms.drain(..){if let Some(d)=p.deforms.get_mut(i){d.clear();}}p.deforms.resize_with(r.attachments.len(),Vec::new);
     }
-    fn sample_clip(&self,_r:&Runtime,animation:Option<&Animation>,time:f32,looping:bool,p:&mut Pose){
+    fn sample_clip(&self,r:&Runtime,animation:Option<&Animation>,time:f32,looping:bool,p:&mut Pose){
         if let Some(a)=animation{
             let time=if time.is_finite(){time}else{0.};
             let t=if looping&&a.looping{time.rem_euclid(a.duration)}else{time.clamp(0.,a.duration)};
-            for tr in &a.tracks{if let Some(&i)=self.by_id.get(&tr.bone){if let Some(v)=tr.sample(t){p.local[i].set(tr.property,v)}}}
-            for tr in &a.visibility_tracks{if let Some(&i)=self.slot_by_id.get(&tr.slot){if let Some(v)=sample_discrete(&tr.keys,t){p.slots[i].visible=*v}}}
-            for tr in &a.color_tracks{if let Some(&i)=self.slot_by_id.get(&tr.slot){if let Some(v)=tr.sample(t){p.slots[i].color=v}}}
-            for tr in &a.attachment_tracks{if let Some(&i)=self.slot_by_id.get(&tr.slot){if let Some(v)=sample_discrete(&tr.keys,t){p.slots[i].attachment=Some(v.as_ref().and_then(|a|self.attachment_by_id.get(a).copied()))}}}
-            if let Some(v)=sample_discrete(&a.draw_order_keys,t){p.draw_order.clear();p.draw_order.extend(v.iter().filter_map(|s|self.slot_by_id.get(s).copied()));}
-            for tr in &a.deform_tracks{if let Some(&i)=self.attachment_by_id.get(&tr.attachment){tr.sample_into(t,&mut p.deforms[i]);p.active_deforms.push(i);}}
+            for tr in &a.tracks{if let Some(&i)=self.by_id.get(&tr.bone){if let Some(v)=tr.sample_compat(t,r.imported_rig.is_some()){p.local[i].set(tr.property,v)}}}
+            for tr in &a.visibility_tracks{if let Some(&i)=self.slot_by_id.get(&tr.slot){if let Some(v)=sample_discrete_compat(&tr.keys,t,r.imported_rig.is_some()){p.slots[i].visible=*v}}}
+            for tr in &a.color_tracks{if let Some(&i)=self.slot_by_id.get(&tr.slot){if let Some(v)=tr.sample_compat(t,r.imported_rig.is_some()){p.slots[i].color=v}}}
+            for tr in &a.attachment_tracks{if let Some(&i)=self.slot_by_id.get(&tr.slot){if let Some(v)=sample_discrete_compat(&tr.keys,t,r.imported_rig.is_some()){p.slots[i].attachment=Some(v.as_ref().and_then(|a|self.attachment_by_id.get(a).copied()))}}}
+            if let Some(v)=sample_discrete_compat(&a.draw_order_keys,t,r.imported_rig.is_some()){p.draw_order.clear();p.draw_order.extend(v.iter().filter_map(|s|self.slot_by_id.get(s).copied()));}
+            for tr in &a.deform_tracks{if let Some(&i)=self.attachment_by_id.get(&tr.attachment){tr.sample_into_compat(t,&mut p.deforms[i],r.imported_rig.is_some());if !p.deforms[i].is_empty(){p.active_deforms.push(i);}}}
         }
     }
     /// Resolve live constraints after any authored/layered local pose has been sampled.
@@ -468,6 +493,7 @@ impl RigMap {
             if c.mix<=0.{continue}
             if !self.solve_ik(r,p,c){p.skipped_ik+=1}
         }
+        if let Some(imported)=&r.imported_rig{for c in &imported.ik{if !crate::fidelity::solve(r,self,p,c){p.skipped_ik+=1;}}}
         crate::constraints::apply(r,self,p);
     }
     fn solve_ik(&self,r:&Runtime,p:&mut Pose,c:&Ik)->bool{

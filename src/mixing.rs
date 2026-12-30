@@ -182,14 +182,14 @@ impl MixPlan{
     // Shared normalized phase keeps differently timed directional clips in step.
     let phase=(time-layer.start)*layer.rate/mix.duration+layer.phase;
     let at=if a.looping{if phase>0.&&phase.fract().abs()<EPS&&time==mix.duration{a.duration}else{phase.rem_euclid(1.)*a.duration}}else{phase.clamp(0.,1.)*a.duration};
-    for tr in &a.tracks{let i=rig.by_id[&tr.bone];if compiled.mask[i]{if let Some(v)=tr.sample(at){let k=i*5+property_index(tr.property);scratch.scalar[k].add(v,weight)}}}
-    for tr in &a.color_tracks{let i=rig.slot_by_id[&tr.slot];if compiled.slots[i]{if let Some(v)=tr.sample(at){for c in 0..4{scratch.color[i][c].add(v[c],weight);}}}}
+    for tr in &a.tracks{let i=rig.by_id[&tr.bone];if compiled.mask[i]{if let Some(v)=tr.sample_compat(at,r.imported_rig.is_some()){let k=i*5+property_index(tr.property);scratch.scalar[k].add(v,weight)}}}
+    for tr in &a.color_tracks{let i=rig.slot_by_id[&tr.slot];if compiled.slots[i]{if let Some(v)=tr.sample_compat(at,r.imported_rig.is_some()){for c in 0..4{scratch.color[i][c].add(v[c],weight);}}}}
     if layer.mode==MixMode::Override{
-     for tr in &a.visibility_tracks{let i=rig.slot_by_id[&tr.slot];if compiled.slots[i]{if let Some(v)=sample_discrete(&tr.keys,at){scratch.visible[i].offer(*v,weight);}}}
-     for tr in &a.attachment_tracks{let i=rig.slot_by_id[&tr.slot];if compiled.slots[i]{if let Some(v)=sample_discrete(&tr.keys,at){scratch.attachment[i].offer(v.as_ref().and_then(|a|rig.attachment_by_id.get(a).copied()),weight);}}}
-     if compiled.all{if let Some(order)=sample_discrete(&a.draw_order_keys,at){if weight>scratch.order_weight{scratch.order.clear();scratch.order.extend(order.iter().map(|s|rig.slot_by_id[s]));scratch.order_weight=weight;}}}
+     for tr in &a.visibility_tracks{let i=rig.slot_by_id[&tr.slot];if compiled.slots[i]{if let Some(v)=sample_discrete_compat(&tr.keys,at,r.imported_rig.is_some()){scratch.visible[i].offer(*v,weight);}}}
+     for tr in &a.attachment_tracks{let i=rig.slot_by_id[&tr.slot];if compiled.slots[i]{if let Some(v)=sample_discrete_compat(&tr.keys,at,r.imported_rig.is_some()){scratch.attachment[i].offer(v.as_ref().and_then(|a|rig.attachment_by_id.get(a).copied()),weight);}}}
+     if compiled.all{if let Some(order)=sample_discrete_compat(&a.draw_order_keys,at,r.imported_rig.is_some()){if weight>scratch.order_weight{scratch.order.clear();scratch.order.extend(order.iter().map(|s|rig.slot_by_id[s]));scratch.order_weight=weight;}}}
     }
-    for tr in &a.deform_tracks{let i=rig.attachment_by_id[&tr.attachment];if !compiled.attachments[i]{continue}tr.sample_into(at,&mut scratch.sample_deform);
+    for tr in &a.deform_tracks{let i=rig.attachment_by_id[&tr.attachment];if !compiled.attachments[i]{continue}tr.sample_into_compat(at,&mut scratch.sample_deform,r.imported_rig.is_some());
      if scratch.sample_deform.is_empty(){continue}
      let d=&mut scratch.deform[i];if d.weight==0.{scratch.touched.push(i);d.values.resize(scratch.sample_deform.len(),Vec2::ZERO);d.values.fill(Vec2::ZERO);}
      for (sum,v) in d.values.iter_mut().zip(&scratch.sample_deform){*sum+=*v*weight;}d.weight+=weight;

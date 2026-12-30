@@ -227,12 +227,12 @@ func sample(player: PlyPlayer, mix: Dictionary, time: float) -> void:
 			var at := _sample_time(clip, layer, time, mix.duration)
 			for track in clip.tracks:
 				var component: int = track.component
-				if layer.mask[component / 5] != 0:
+				if layer.mask[component / 5] != 0 and (not a.imported_rig or at >= track.times[0]):
 					_sum[component] += PlyPlayer.sample_track(track, at) * weight
 					_weight[component] += weight
 			for track in clip.color_tracks:
 				var i: int = track.slot
-				if layer.slots[i] != 0:
+				if layer.slots[i] != 0 and (not a.imported_rig or at >= track.times[0]):
 					var k := PlyPlayer._key_index(track.times, at)
 					var color: Color = track.values[k].lerp(track.values[mini(k+1, track.values.size()-1)], PlyPlayer._key_mix(track,k,at))
 					_color_sum[i] += color * weight
@@ -240,20 +240,20 @@ func sample(player: PlyPlayer, mix: Dictionary, time: float) -> void:
 			if not layer.additive:
 				for track in clip.visibility_tracks:
 					var i: int = track.slot
-					if layer.slots[i] != 0 and weight > _visibility_weight[i]:
+					if layer.slots[i] != 0 and weight > _visibility_weight[i] and (not a.imported_rig or at >= track.times[0]):
 						_visibility[i] = track.values[PlyPlayer._key_index(track.times, at)]
 						_visibility_weight[i] = weight
 				for track in clip.attachment_tracks:
 					var i: int = track.slot
-					if layer.slots[i] != 0 and weight > _attachment_weight[i]:
+					if layer.slots[i] != 0 and weight > _attachment_weight[i] and (not a.imported_rig or at >= track.times[0]):
 						_attachment[i] = track.values[PlyPlayer._key_index(track.times, at)]
 						_attachment_weight[i] = weight
-				if layer.all and not clip.draw_order.is_empty() and weight > order_weight:
+				if layer.all and not clip.draw_order.is_empty() and weight > order_weight and (not a.imported_rig or at >= clip.draw_order.times[0]):
 					order = clip.draw_order.values[PlyPlayer._key_index(clip.draw_order.times, at)]
 					order_weight = weight
 			for track in clip.deform_tracks:
 				var i: int = track.attachment
-				if layer.attachments[i] == 0:
+				if layer.attachments[i] == 0 or (a.imported_rig and at < track.times[0]):
 					continue
 				var points: int = a.attachments[i].mesh.points.size()
 				var k := PlyPlayer._key_index(track.times, at)

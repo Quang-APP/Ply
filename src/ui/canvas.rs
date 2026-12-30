@@ -21,7 +21,7 @@ fn hit_bone(e:&Editor,v:&View,p:Pos2)->Option<Id>{
  // IK targets intentionally coincide with the solved chain tip. Their
  // green crosshair must win over a segment at the same pixel; otherwise
  // dragging a visible target can accidentally move the authored chain.
- let targets=e.project.scene.constraints.iter().map(|c|c.target.as_str()).chain(e.project.scene.live_ik.iter().map(|c|c.target.as_str()));
+ let targets=e.project.scene.constraints.iter().map(|c|c.target.as_str()).chain(e.project.scene.live_ik.iter().map(|c|c.target.as_str())).chain(e.project.scene.imported_rig.iter().flat_map(|r|r.ik.iter()).map(|c|c.target.as_str()));
  let selected=e.selected_bone();
  if let Some(id)=pick_ik_target(targets.filter_map(|id|{let &i=e.rig.by_id.get(id)?;Some((id,v.screen(e.pose.world[i].translation)))}),selected.as_deref(),p){return Some(id.to_owned())}
  e.project.scene.bones.iter().enumerate().map(|(i,b)|{
@@ -106,7 +106,7 @@ fn draw_bones(e:&Editor,p:&egui::Painter,v:&View){
  let ordinary=Color32::from_rgb(83,200,236);
  let selected=Color32::from_rgb(255,181,74);
  let ik=Color32::from_rgb(150,218,136);
- let targets:std::collections::HashSet<_>=e.project.scene.constraints.iter().map(|c|c.target.as_str()).chain(e.project.scene.live_ik.iter().map(|c|c.target.as_str())).collect();
+ let targets:std::collections::HashSet<_>=e.project.scene.constraints.iter().map(|c|c.target.as_str()).chain(e.project.scene.live_ik.iter().map(|c|c.target.as_str())).chain(e.project.scene.imported_rig.iter().flat_map(|r|r.ik.iter()).map(|c|c.target.as_str())).collect();
  for (i,b) in e.project.scene.bones.iter().enumerate(){
   let m=e.pose.world[i];let a=v.screen(m.translation);let z=v.screen(m.transform_point2(GVec::new(b.length,0.)));let on=matches!(&e.selection,Selection::Bone(id)if *id==b.id);
   if targets.contains(b.id.as_str()){
@@ -184,9 +184,15 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
  if e.camera.fit||e.camera.auto_fit&&resized{
   e.camera.auto_fit=true;
   let c=e.project.scene.canvas;let canvas_zoom=((r.width()-30.).max(40.)/c.width as f32).min((r.height()-30.).max(40.)/c.height as f32);
-  let mut min=GVec::splat(f32::INFINITY);let mut max=GVec::splat(f32::NEG_INFINITY);
+  // Imported artist samples carry authored canvas bounds covering the entire
+  // clip. Fit their canvas *and* any current art outside it; fitting only the
+  // Setup silhouette clips moving limbs when the course switches to Animate.
+  // Do not follow every animated frame: that would visibly shift the camera.
+  let imported=e.project.scene.imported_rig.is_some()&&!mesh_active;
+  let mut min=if imported{GVec::ZERO}else{GVec::splat(f32::INFINITY)};
+  let mut max=if imported{GVec::new(c.width as f32,c.height as f32)}else{GVec::splat(f32::NEG_INFINITY)};
   if let Some((_,_,d))=&e.mesh_preview{for &p in &d.positions{min=min.min(p);max=max.max(p);}}
-  else{for d in &e.draw.items{if !d.visible{continue}for &p in &d.positions{min=min.min(p);max=max.max(p);}}}
+  else{for d in &e.draw.items{if !d.visible||d.color[3]<=0.{continue}for &p in &d.positions{min=min.min(p);max=max.max(p);}}}
   if min.is_finite()&&max.is_finite()&&max.x>min.x&&max.y>min.y{
    let size=max-min;
    // The floating mesh toolbar must never cover fitted control points even
@@ -280,7 +286,10 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
    CanvasDrag::Transform{kind,id,tool,start,original,parent,pivot}=>{
     if parent.matrix2.determinant().abs()>1e-6{
      let inv=parent.inverse();let mut t=original;
-     if tool==Tool::Rotate{let a=inv.transform_point2(start)-inv.transform_point2(pivot);let b=inv.transform_point2(w)-inv.transform_point2(pivot);if a.length()>0.01&&b.length()>0.01{t.rotation=original.rotation+(a.perp_dot(b)).atan2(a.dot(b));}}
+     if tool==Tool::Rotate{
+      let basis=match kind{EditTarget::Bone=>ply::fidelity::rotation_basis(parent,e.rig.by_id.get(&id).map(|&i|e.rig.inherit[i]).unwrap_or_default()),EditTarget::Attachment=>parent.matrix2};
+      if basis.determinant().abs()>1e-6{let inv=basis.inverse();let a=inv*(start-pivot);let b=inv*(w-pivot);if a.length()>0.01&&b.length()>0.01{t.rotation=original.rotation+(a.perp_dot(b)).atan2(a.dot(b));}}
+     }
      else{let delta=inv.transform_vector2(w-start);t.x=original.x+delta.x;t.y=original.y+delta.y;}
      match kind{EditTarget::Bone=>e.set_bone_transform(&id,t,if tool==Tool::Rotate{&[Property::Rotation][..]}else{&[Property::X,Property::Y][..]}),
       EditTarget::Attachment=>{if let Some(a)=e.project.scene.attachments.iter_mut().find(|a|a.id==id){a.transform=t;e.pose_dirty=true;}}}

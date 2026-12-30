@@ -91,6 +91,9 @@ order and per-vertex mesh-local deformation. It does **not** support Spine JSON,
 general physics constraints, nested clipping masks, arbitrary mesh editing in
 Godot. V3 adds live flexible IK, transform links, cubic paths, polygon
 clipping, masked and additive animation mixing, and modular skin sets.
+V4 preserves imported-rig inheritance, ordered offset-aware soft IK and
+source-compatible curve evaluation. The addon still reads native v1–v3 exports.
+This is Ply runtime data, not a direct Spine JSON importer.
 
 JSON is validated during import with limits on file size, object counts, keyframes,
 mesh vertices/influences, dimensions and aggregate decoded texture pixels.
@@ -104,7 +107,8 @@ A malformed or unknown version asset is rejected with an import error.
 
 - ResourceLoader caches the compiled rig and imported Texture2D resources.
 - IDs, hierarchy and key data are compiled once; playback uses dense packed pose
-  buffers, binary-search keyframes and the specified 16-step Bezier inversion.
+  buffers and binary-search keyframes. Native curves use 16-step inversion;
+  v4 imported curves use ten source-compatible parametric intervals.
 - One Node2D per character; no separate scene-tree node per bone or per slot.
 - Rigid slots use native textured rectangles in evaluated draw order. Meshes
   submit indexed triangles with cached UV/index arrays; CPU skinning reuses

@@ -388,3 +388,19 @@ Choose pose|Chọn pose
 Switch to Animate to edit keys|Chuyển sang Hoạt ảnh để sửa key
 Start with the empty practice rig|Bắt đầu với rig luyện tập trống
 Practice artwork imported|Đã nhập hình luyện tập
+
+Artist samples|Mẫu nghệ sĩ
+Artist projects · personal study|Dự án nghệ sĩ · học tập cá nhân
+Install an extracted artist pack to explore authentic rigs.|Cài gói dự án đã giải nén để học rig thực tế.
+Install artist pack…|Cài gói mẫu nghệ sĩ…
+Install artist pack|Cài gói mẫu nghệ sĩ
+Installed|Đã cài
+Skipped|Đã bỏ qua
+Bone inheritance|Kế thừa bone
+Normal inheritance|Kế thừa bình thường
+Only translation|Chỉ vị trí
+No scale|Không tỉ lệ
+No rotation or reflection|Không xoay hoặc phản chiếu
+Authored IK|IK gốc
+Softness|Độ mềm
+Edit constraints in Setup.|Chỉnh ràng buộc ở chế độ Setup.

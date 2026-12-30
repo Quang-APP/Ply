@@ -1,7 +1,7 @@
 # Ply
 
 Ply is a native Rust 2D skeletal animation editor for game art, made to share
-Smock's canvas-first interaction language and work with Godot. Version 0.2.0
+Smock's canvas-first interaction language and work with Godot. Version 0.2.1
 is a **preview** of an original editor and runtime, not a clone of Spine and
 not a claim of complete Spine Professional feature parity.
 
@@ -164,7 +164,7 @@ Press **F2** or choose **Learn animation**. The dock stays beside the real edito
 Start with a five-joint Owl rig (private artist pack) and then a 15-joint Klea
 humanoid. Import separated artwork into a blank project, draw and name bones,
 bind actual layers, key a two-second clip, preview, save and export. Finished
-artist references are separate from your own rig. The 46 bilingual skill labs
+artist references are separate from your own rig. The 46 core bilingual skill labs and six optional artist studies
 cover the rest of the editor, including detailed Dope Sheet editing, skin and
 constraint creation, mesh topology and weight painting, mixer presets, Smock
 refresh and all three export types. [Course coverage and references](COURSE.md).
@@ -218,3 +218,20 @@ See [RUNTIME.md](RUNTIME.md).
 ### Animation mixer and modular skins (runtime v3)
 
 In Animate, press **F3** (or Timeline options → Animation mixer) to create a saved mix. Add ordered clip layers, select Override/Additive, adjust weight, choose bone subtree masks, use layer timing for start/end/fades/rate/phase. 2D blend layers have a draggable direction pad and editable source points. Transport and scrubbing preview combined pose without rewriting source keys. Return to Animate to edit source keys. Colored time bars show spans/fades, events in status. Mix presets survive save/reopen and export PNG sequences or Godot runtime. In Setup → Skins, + offers a skin set. Add/reorder components, activate or make default. See RUNTIME.md for exact semantics and Godot API.
+
+## Artist samples
+
+Download the separate personal-study artist pack, extract its folder, then choose
+**File → Open sample → Install artist pack…** and select the folder containing
+the `.ply` projects. Open any installed sample from the same menu; it opens as
+an editable copy in Animate. Save As keeps your edits separate. Installed samples
+stay available after restarting or upgrading Ply; no launch download or account
+is needed. Each project contains its artwork's original source and licence notice.
+
+The v4 engine supports source-authored easing, inheritance and ordered IK used by
+comparison-verified artist samples. This is not a general Spine/Rive importer.
+Other animation libraries and unsupported features must be tested independently.
+For the original examples, see [Spine Raptor](https://esotericsoftware.com/spine-examples-raptor)
+and [Spine's shared sample projects](https://github.com/EsotericSoftware/spine-runtimes/tree/4.2/examples).
+Noncommercial-only sample artwork remains separate from the app installer and
+its licence is retained with portable projects and exports.

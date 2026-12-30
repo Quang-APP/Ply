@@ -102,7 +102,7 @@ impl Project {
     pub fn id(&mut self,prefix:&str)->Id{
         loop{
             let id=format!("{prefix}:{}",self.next_id);self.next_id=self.next_id.wrapping_add(1).max(1);
-            let used=self.scene.bones.iter().any(|x|x.id==id)||self.scene.slots.iter().any(|x|x.id==id)||self.scene.attachments.iter().any(|x|x.id==id)||self.scene.animations.iter().any(|x|x.id==id)||self.scene.skins.iter().any(|x|x.id==id)||self.scene.constraints.iter().any(|x|x.id==id)||self.scene.live_ik.iter().any(|x|x.id==id)||self.scene.transform_constraints.iter().any(|x|x.id==id)||self.scene.path_constraints.iter().any(|x|x.id==id)||self.scene.clipping.iter().any(|x|x.id==id)||self.scene.mixes.iter().any(|x|x.id==id)||self.scene.skin_sets.iter().any(|x|x.id==id)||self.links.iter().any(|x|x.id==id)||self.textures.contains_key(&format!("textures/{id}.png"));
+            let used=self.scene.bones.iter().any(|x|x.id==id)||self.scene.slots.iter().any(|x|x.id==id)||self.scene.attachments.iter().any(|x|x.id==id)||self.scene.animations.iter().any(|x|x.id==id)||self.scene.skins.iter().any(|x|x.id==id)||self.scene.constraints.iter().any(|x|x.id==id)||self.scene.live_ik.iter().any(|x|x.id==id)||self.scene.transform_constraints.iter().any(|x|x.id==id)||self.scene.path_constraints.iter().any(|x|x.id==id)||self.scene.clipping.iter().any(|x|x.id==id)||self.scene.mixes.iter().any(|x|x.id==id)||self.scene.skin_sets.iter().any(|x|x.id==id)||self.scene.imported_rig.as_ref().is_some_and(|r|r.ik.iter().any(|x|x.id==id))||self.links.iter().any(|x|x.id==id)||self.textures.contains_key(&format!("textures/{id}.png"));
             if !used{return id}
         }
     }
@@ -115,7 +115,7 @@ impl Project {
           n.is_empty()||n.len()>96||n.starts_with('.')||!(lower.ends_with(".txt")||lower.ends_with(".md"))||!n.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'_'|b'-'))||reserved||!notice_names.insert(lower)||t.len()>64*1024||t.contains('\0')
         }){return Err("Invalid artwork notice.".into())}
 
-        if self.schema!=PROJECT_SCHEMA||!matches!(self.version,VERSION|ADVANCED_VERSION|COMPOSITION_VERSION)||self.scene.version!=self.version{return Err("Unsupported Ply project version.".into())}
+        if self.schema!=PROJECT_SCHEMA||!matches!(self.version,VERSION|ADVANCED_VERSION|COMPOSITION_VERSION|IMPORTED_VERSION)||self.scene.version!=self.version{return Err("Unsupported Ply project version.".into())}
         let rig=self.scene.validate()?;if self.textures.len()>MAX_ASSETS{return Err("Too many textures.".into())}
         let mut total=0usize;
         for (path,t) in &self.textures{
@@ -143,7 +143,7 @@ impl Project {
         if self.scene.bones[i].parent==parent{return Ok(())}
         let pi=parent.as_ref().map(|p|rig.by_id.get(p).copied().ok_or("Unknown parent")).transpose()?;
         if pi.is_some_and(|p|p==i||rig.is_descendant(p,i)){return Err("A bone cannot be its own ancestor.".into())}
-        if self.scene.constraints.iter().any(|c|c.upper==bone||c.lower==bone)||self.scene.live_ik.iter().any(|c|c.upper==bone||c.lower.as_deref()==Some(bone)){return Err("Remove the IK constraint before changing its chain.".into())}
+        if self.scene.imported_rig.as_ref().is_some_and(|r|r.inherit.contains_key(bone)||r.ik.iter().any(|c|c.upper==bone||c.lower==bone))||self.scene.constraints.iter().any(|c|c.upper==bone||c.lower==bone)||self.scene.live_ik.iter().any(|c|c.upper==bone||c.lower.as_deref()==Some(bone)){return Err("Remove the IK constraint before changing its chain.".into())}
         if self.scene.animations.iter().any(|a|a.tracks.iter().any(|t|t.bone==bone&&!t.keys.is_empty())){return Err("Reparent in Setup before animating this bone. Existing animation keys would change meaning.".into())}
         let pose=rig.evaluate(&self.scene,None,0.,false);let m=pi.map(|p|pose.world[p]).unwrap_or(Affine2::IDENTITY);
         let rest=Transform::from_affine(m.inverse()*pose.world[i])?;
@@ -154,10 +154,10 @@ impl Project {
         let old=std::mem::replace(&mut self.scene.bones,ordered);if let Err(e)=self.scene.validate(){self.scene.bones=old;return Err(e)}Ok(())
     }
     pub fn delete_bone(&mut self,id:&str)->Result<()>{
-        if self.scene.bones.iter().any(|b|b.parent.as_deref()==Some(id))||self.scene.slots.iter().any(|s|s.bone==id)||self.scene.constraints.iter().any(|c|c.upper==id||c.lower==id||c.target==id)||self.scene.live_ik.iter().any(|c|c.upper==id||c.lower.as_deref()==Some(id)||c.target==id)||self.scene.transform_constraints.iter().any(|c|c.bone==id||c.target==id)||self.scene.path_constraints.iter().any(|c|c.driver.as_deref()==Some(id)||c.points.iter().any(|p|p.bone==id||p.weights.iter().any(|w|w.bone==id))||c.followers.iter().any(|f|f.bone==id))||self.scene.clipping.iter().any(|c|c.bone==id)||self.scene.attachments.iter().any(|a|a.mesh.as_ref().is_some_and(|m|m.vertices.iter().any(|v|v.weights.iter().any(|w|w.bone==id)))){return Err("Bone still has children, slots, mesh weights or constraint references.".into())}
+        if self.scene.bones.iter().any(|b|b.parent.as_deref()==Some(id))||self.scene.slots.iter().any(|s|s.bone==id)||self.scene.imported_rig.as_ref().is_some_and(|r|r.ik.iter().any(|c|c.upper==id||c.lower==id||c.target==id))||self.scene.constraints.iter().any(|c|c.upper==id||c.lower==id||c.target==id)||self.scene.live_ik.iter().any(|c|c.upper==id||c.lower.as_deref()==Some(id)||c.target==id)||self.scene.transform_constraints.iter().any(|c|c.bone==id||c.target==id)||self.scene.path_constraints.iter().any(|c|c.driver.as_deref()==Some(id)||c.points.iter().any(|p|p.bone==id||p.weights.iter().any(|w|w.bone==id))||c.followers.iter().any(|f|f.bone==id))||self.scene.clipping.iter().any(|c|c.bone==id)||self.scene.attachments.iter().any(|a|a.mesh.as_ref().is_some_and(|m|m.vertices.iter().any(|v|v.weights.iter().any(|w|w.bone==id)))){return Err("Bone still has children, slots, mesh weights or constraint references.".into())}
         if self.scene.mixes.iter().any(|m|m.layers.iter().any(|l|l.mask.as_ref().is_some_and(|ids|ids.iter().any(|s|s==id)))){return Err("Remove bone from mix masks before deleting.".into())}
         if self.scene.bones.len()<=1{return Err("Keep at least one root bone.".into())}
-        self.scene.bones.retain(|b|b.id!=id);for a in &mut self.scene.animations{a.tracks.retain(|t|t.bone!=id)}Ok(())
+        self.scene.bones.retain(|b|b.id!=id);if let Some(r)=&mut self.scene.imported_rig{r.inherit.remove(id);}for a in &mut self.scene.animations{a.tracks.retain(|t|t.bone!=id)}Ok(())
     }
     pub fn add_image(&mut self,name:String,bone:&str,texture:Texture,transform:Transform,visible:bool)->Result<(Id,Id)>{
         if self.scene.bone(bone).is_none()||self.scene.slots.len()>=MAX_ASSETS||self.scene.attachments.len()>=MAX_ASSETS{return Err("Invalid bone or attachment limit.".into())}
@@ -296,7 +296,10 @@ fn read_stamped(path:&Path,keep:bool)->Result<(Vec<u8>,FileStamp,fs::Metadata)>{
 pub fn stamp(path:&Path)->Result<FileStamp>{read_stamped(path,false).map(|(_,s,_)|s)}
 pub fn load(path:&Path)->Result<(Project,FileStamp)>{
     let (bytes,stamp,meta)=read_stamped(path,true)?;
-    let p:Project=serde_json::from_slice(&bytes).map_err(err)?;drop(bytes);
+    let mut p:Project=serde_json::from_slice(&bytes).map_err(err)?;drop(bytes);
+    // The privately delivered experimental projects predate the v4 marker. Promote
+    // only explicit imported_rig projects; original v1-v3 documents stay unchanged.
+    if p.scene.imported_rig.is_some()&&p.version==p.scene.version&&matches!(p.version,VERSION|ADVANCED_VERSION|COMPOSITION_VERSION){p.synchronize_version();}
     p.validate()?;for t in p.textures.values(){t.decode()?;}
     if !same_file_metadata(&meta,&fs::metadata(path).map_err(err)?){return Err("Project changed while opening. Please reopen.".into())}Ok((p,stamp))
 }

@@ -10,6 +10,9 @@ extends Resource
 @export_storage var bone_names: PackedStringArray
 @export_storage var bone_parents: PackedInt32Array
 @export_storage var bone_order: PackedInt32Array
+@export_storage var imported_rig: bool = false
+@export_storage var imported_inherit: PackedByteArray
+@export_storage var imported_ik: Array[Dictionary] = []
 @export_storage var rest: PackedFloat32Array
 @export_storage var bone_lengths: PackedFloat32Array
 @export_storage var slot_ids: PackedStringArray

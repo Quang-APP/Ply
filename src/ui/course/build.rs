@@ -98,7 +98,7 @@ pub fn imported(kit:Kit)->Result<Project>{
 }
 
 #[derive(Clone,Debug,PartialEq,Eq)]
-pub enum Locate{Bone(Id),Slot(Id),Tree(Tree),Canvas,Timeline,Header}
+pub enum Locate{Bone(Id),Slot(Id),TrackBone(Id,Option<Property>),TrackSlot(Id),Tree(Tree),Canvas,Timeline,Header}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum Phase{Import,Skeleton,Bind,Animate,Save,Export,Done}
 impl Phase{pub fn title(self)->Text{match self{

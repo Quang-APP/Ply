@@ -3,6 +3,7 @@
 mod plan;
 mod demo;
 mod practice;
+mod packed;
 mod store;
 pub(super) mod live;
 mod advanced;
@@ -17,7 +18,7 @@ use plan::{Text,STAGES,lessons};
 use demo::Play;
 
 #[derive(Clone,Debug,PartialEq,Eq)]
-pub enum Action { Close, Open(Exercise), Reference(Exercise), ResumePractice, ImportKit(Kit), Locate(Locate) }
+pub enum Action { Close, Open(Exercise), Reference(Exercise), ResumePractice, ArtistSamples, ImportKit(Kit), Locate(Locate) }
 #[derive(Clone,Copy,PartialEq,Eq)]
 enum Page { Path, Lesson(usize), Build(Kit) }
 pub struct Course{
@@ -86,7 +87,7 @@ fn artist_cue(id:&str,phase:u8)->Option<&'static str>{Some(match id{
 
 /// One imperative cue. The full bilingual rationale and exact instructions
 /// remain available under Details, rather than competing with the real editor.
-fn cue(id:&str,phase:u8,guide:bool,mechanical:bool)->&'static str{if workshop::is_workshop(id){return workshop::cue(id,phase)}if artist_lesson(id){if let Some(c)=artist_cue(id,phase){return c}}match id{
+fn cue(id:&str,phase:u8,guide:bool,mechanical:bool)->&'static str{if packed::exercise(id).is_some(){return packed::cue(id,phase)}if workshop::is_workshop(id){return workshop::cue(id,phase)}if artist_lesson(id){if let Some(c)=artist_cue(id,phase){return c}}match id{
  "view"=>match phase{
   0=>q("Press H and drag the canvas, or scroll to zoom.","Nhấn H rồi kéo vùng vẽ, hoặc cuộn để phóng."),
   1=>q("Press F to fit the artwork.","Nhấn F để vừa khung hình."),
@@ -140,7 +141,7 @@ fn path_order()->&'static [usize]{static ORDER:std::sync::OnceLock<Vec<usize>>=s
 fn next_in_path(i:usize)->Option<usize>{let ids=path_order();let pos=ids.iter().position(|&x|x==i)?;ids.get(pos+1).copied()}
 fn previous_in_path(i:usize)->Option<usize>{let ids=path_order();let pos=ids.iter().position(|&x|x==i)?;ids.get(pos.checked_sub(1)?).copied()}
 fn is_study(id:&str)->bool{matches!(id,"walk"|"flight"|"reuse")}
-fn lesson_locate(e:&Editor,id:&str)->Option<Locate>{if workshop::is_workshop(id){return match id{"sheet-focus"|"sheet-edit"|"mix-create"=>Some(Locate::Timeline),"slot-motion"=>Some(Locate::Tree(Tree::Slots)),"mesh-create"|"mesh-outline"|"weight-paint"|"smock-refresh"=>Some(Locate::Tree(Tree::Assets)),"skin-create"=>Some(Locate::Tree(Tree::Skins)),"constraint-create"|"path-clip-create"=>Some(Locate::Tree(Tree::Ik)),"rig-edit"=>Some(Locate::Tree(Tree::Bones)),_=>None}}
+fn lesson_locate(e:&Editor,id:&str)->Option<Locate>{if packed::exercise(id).is_some(){return packed::locate(e,id)}if workshop::is_workshop(id){return match id{"sheet-focus"|"sheet-edit"|"mix-create"=>Some(Locate::Timeline),"slot-motion"=>Some(Locate::Tree(Tree::Slots)),"mesh-create"|"mesh-outline"|"weight-paint"|"smock-refresh"=>Some(Locate::Tree(Tree::Assets)),"skin-create"=>Some(Locate::Tree(Tree::Skins)),"constraint-create"|"path-clip-create"=>Some(Locate::Tree(Tree::Ik)),"rig-edit"=>Some(Locate::Tree(Tree::Bones)),_=>None}}
  let bone=|name:&str|e.project.scene.bones.iter().find(|b|b.name==name).map(|b|Locate::Bone(b.id.clone()));
  let slot=|name:&str|e.project.scene.slots.iter().find(|s|s.name==name).map(|s|Locate::Slot(s.id.clone()));
  Some(match id{
@@ -154,7 +155,7 @@ fn lesson_locate(e:&Editor,id:&str)->Option<Locate>{if workshop::is_workshop(id)
   "export"|"finish"=>Locate::Header,_=>Locate::Timeline
  })
 }
-fn where_result(id:&str,phase:u8)->(&'static str,&'static str){if workshop::is_workshop(id){return ("",workshop::result(id,phase))}match id{
+fn where_result(id:&str,phase:u8)->(&'static str,&'static str){if packed::exercise(id).is_some(){return ("",packed::result(id,phase))}if workshop::is_workshop(id){return ("",workshop::result(id,phase))}match id{
  "view"=>(q("Left toolbar · H / F; top Setup / Animate.","Thanh trái · H / F; trên · Thiết lập / Hoạt ảnh."),q("Artwork pans or zooms; F returns to fit. Setup restores the rest pose.","Hình dịch hoặc phóng; F vừa khung. Thiết lập trả dáng nghỉ.")),
  "parts"=>(q("Right hierarchy · Slots tab (square icon), eye beside the named slot.","Cây bên phải · tab Slot (ô vuông), mắt cạnh slot."),q("One piece disappears, then returns without shifting the rig.","Một mảnh ẩn rồi hiện lại, rig không đổi.")),
  "smock"=>(q("File menu / Open project or Smock manifest; then right Assets tab.","Menu Tệp / Mở dự án/manifest Smock; rồi tab Tài nguyên."),q("The linked layers appear as independently editable assets.","Các lớp liên kết xuất hiện dưới dạng tài nguyên riêng.")),
@@ -178,7 +179,7 @@ fn where_result(id:&str,phase:u8)->(&'static str,&'static str){if workshop::is_w
  "export"|"finish"=>(q("File menu / Export runtime; choose a destination.","Menu Tệp / Xuất runtime; chọn thư mục đích."),q("A runtime bundle is successfully written.","Gói runtime được ghi thành công.")),
  _=>{let _=phase;(q("Work in the real editor.","Thực hành trong trình sửa thật."),q("The required action is checked against the current scene.","Thao tác được kiểm tra trên cảnh hiện tại."))}
 }}
-fn references(id:&str)->(&'static str,Option<&'static str>){match id{
+fn references(id:&str)->(&'static str,Option<&'static str>){if let Some(url)=packed::reference(id){return (url,None)}match id{
  "workspace-preferences"|"smock-refresh"=>("https://github.com/Quang-APP/Ply/blob/main/GUIDE.md",None),
  "sheet-focus"|"sheet-edit"=>("https://esotericsoftware.com/spine-dopesheet",Some("https://rive.app/docs/editor/animate-mode/graph-editor")),
  "mesh-create"|"mesh-outline"=>("https://esotericsoftware.com/spine-meshes",Some("https://rive.app/docs/editor/manipulating-shapes/meshes")),
@@ -207,12 +208,13 @@ fn references(id:&str)->(&'static str,Option<&'static str>){match id{
 }}
 fn locate_label(loc:&Locate)->&'static str{match loc{
  Locate::Bone(_)=>q("Select bone","Chọn xương"),Locate::Slot(_)=>q("Select slot","Chọn slot"),
+ Locate::TrackBone(..)|Locate::TrackSlot(_)=>q("Find target track","Tìm kênh đích"),
  Locate::Tree(Tree::Bones)=>q("Open Bones","Mở Xương"),Locate::Tree(Tree::Slots)=>q("Open Slots","Mở Slot"),
  Locate::Tree(Tree::Skins)=>q("Open Skins","Mở Skin"),Locate::Tree(Tree::Ik)=>q("Open Constraints","Mở Ràng buộc"),
  Locate::Tree(Tree::Assets)=>q("Open Assets","Mở Tài nguyên"),Locate::Timeline=>q("Show timeline","Hiện dòng thời gian"),
  _=>q("Find control","Tìm điều khiển"),
 }}
-fn rationale(id:&str)->&'static str{match id{
+fn rationale(id:&str)->&'static str{if packed::exercise(id).is_some(){return packed::rationale(id)}match id{
  "view"=>q("Setup defines the rest pose. Animate records changes in a clip, without altering that rest pose.","Thiết lập định nghĩa dáng nghỉ. Hoạt ảnh ghi thay đổi vào clip, không sửa dáng nghỉ."),
  "parts"=>q("A slot is a drawing-order position that holds an attachment. Visibility does not delete the image.","Slot là vị trí trong thứ tự vẽ chứa ảnh gắn. Ẩn slot không xóa hình."),
  "smock"|"smock-refresh"=>q("A linked layer has a stable identity. Refresh its pixels instead of rebuilding the skeleton.","Lớp liên kết có định danh ổn định. Làm mới pixel thay vì dựng lại xương."),
@@ -249,10 +251,20 @@ fn rationale(id:&str)->&'static str{match id{
  _=>"",
 }}
 fn reference_label(id:&str,rive:bool)->&'static str{
+ if packed::exercise(id).is_some(){return q("Spine · original project","Spine · dự án gốc")}
  if rive{match id{"outputs"=>q("Godot · 2D workflow","Godot · quy trình 2D"),"sheet-focus"|"sheet-edit"=>q("Rive · graph editor","Rive · đồ thị"),"mesh-create"|"mesh-outline"|"weight-paint"=>q("Rive · mesh editing","Rive · chỉnh mesh"),"constraint-create"=>q("Rive · IK","Rive · IK"),"path-clip-create"=>q("Rive · clipping","Rive · cắt hình"),"keys"|"timing"|"idle"|"event"|"swap"=>q("Rive · animation keys","Rive · key hoạt ảnh"),"curve"=>q("Rive · graph editor","Rive · đồ thị"),"mesh"|"weights"|"deform"=>q("Rive · mesh editing","Rive · chỉnh mesh"),"ik"=>q("Rive · IK","Rive · IK"),"clip"=>q("Rive · clipping","Rive · cắt hình"),"export"|"finish"=>q("Rive · runtime export","Rive · xuất runtime"),"transition"|"layer"|"additive"=>q("Rive · state machine","Rive · máy trạng thái"),"skin"|"skinset"=>q("Rive · hierarchy","Rive · phân cấp"),_=>q("Rive · bones / hierarchy","Rive · xương / phân cấp")}}
  else{match id{"workspace-preferences"|"smock-refresh"=>q("Ply · full guide","Ply · hướng dẫn"),"sheet-focus"|"sheet-edit"=>q("Spine · dope sheet","Spine · bảng key"),"slot-motion"|"image-import"=>q("Spine · slots","Spine · slot"),"mesh-create"|"mesh-outline"=>q("Spine · meshes","Spine · mesh"),"weight-paint"=>q("Spine · weights","Spine · trọng số"),"skin-create"=>q("Spine · skins","Spine · skin"),"constraint-create"=>q("Spine · IK","Spine · IK"),"path-clip-create"=>q("Spine · path constraints","Spine · ràng buộc đường"),"mix-create"=>q("Spine · applying animations","Spine · phối hoạt ảnh"),"outputs"=>q("Spine · runtime export","Spine · xuất runtime"),"keys"|"idle"|"swap"=>q("Spine · animation keys","Spine · key hoạt ảnh"),"curve"=>q("Spine · graph","Spine · đồ thị"),"timing"=>q("Spine · dope sheet","Spine · bảng key"),"event"=>q("Spine · events","Spine · sự kiện"),"skin"|"skinset"=>q("Spine · skins","Spine · skin"),"ik"=>q("Spine · IK","Spine · IK"),"mesh"|"deform"=>q("Spine · meshes","Spine · mesh"),"weights"=>q("Spine · weights","Spine · trọng số"),"clip"=>q("Spine · clipping","Spine · cắt hình"),"path"|"closedpath"=>q("Spine · path constraints","Spine · ràng buộc đường"),"transform"=>q("Spine · transform constraints","Spine · ràng buộc biến đổi"),"transition"|"layer"|"additive"=>q("Spine · applying animations","Spine · phối hoạt ảnh"),"export"|"finish"=>q("Spine · runtime export","Spine · xuất runtime"),_=>q("Spine · first steps","Spine · bước đầu")}}
 }
 impl Course{
+ #[cfg(test)]pub(super) fn qa_lesson(id:&str)->Self{
+  let i=lessons().iter().position(|l|l.id==id).expect("QA lesson");
+  Self{page:Page::Lesson(i),active:Some(i),store:store::Store::at(None),demo:Play::default(),details:false,show_demo:false,live:None,reviewed:false,reference:false,build:None,build_step:None}
+ }
+ #[cfg(test)]pub(super) fn qa_missing_pack(value:bool){packed::qa_missing(value);}
+ #[cfg(test)]pub(super) fn qa_progress(&self)->(Option<u8>,bool,usize){
+  let phase=self.live.as_ref().and_then(|s|self.active.map(|i|s.phase(lessons()[i].id)));
+  (phase,self.live.as_ref().is_some_and(|l|l.passed),self.store.progress.done.len())
+ }
  pub fn new()->Self{
   let store=store::Store::open();
   let active=store.progress.last.as_ref().and_then(|id|lessons().iter().position(|l|l.id==id&&!store.progress.done.contains(l.id)));
@@ -313,8 +325,9 @@ impl Course{
   let r=icon(ui,icons::DOTS,false,26.,q("Practice options","Tùy chọn luyện tập"),"");
   popup(&r,218.,|ui|{
    if self.reference{if menu_row(ui,q("Return to practice","Trở lại bài luyện"),"",Some(icons::LEFT)).clicked(){ui.close();*action=Some(Action::ResumePractice)}return}
+   if packed::exercise(l.id).is_some()&&!packed::available(starter){if menu_row(ui,q("Install samples","Cài gói mẫu"),"",Some(icons::FOLDER)).clicked(){ui.close();*action=Some(Action::ArtistSamples);}return}
    if l.id!="smock"&&menu_row(ui,q("Open practice copy","Mở bản luyện tập"),"",Some(icons::FOLDER)).clicked(){ui.close();*action=Some(Action::Open(starter))}
-   if !artist_lesson(l.id)&&!advanced::is_advanced(l.id)&&menu_row(ui,if self.live.is_some(){q("Restart current check","Kiểm tra lại dự án")}else{q("Use current project","Dùng dự án hiện tại")},"",Some(icons::UNDO)).clicked(){ui.close();if let Some(e)=e{self.start_live(e,false)}}
+   if packed::exercise(l.id).is_none()&&!artist_lesson(l.id)&&!advanced::is_advanced(l.id)&&menu_row(ui,if self.live.is_some(){q("Restart current check","Kiểm tra lại dự án")}else{q("Use current project","Dùng dự án hiện tại")},"",Some(icons::UNDO)).clicked(){ui.close();if let Some(e)=e{self.start_live(e,false)}}
    if let Some(f)=finished{if menu_row(ui,q("Open reference copy","Mở bản tham khảo"),"",Some(icons::COPY)).clicked(){ui.close();*action=Some(Action::Reference(f))}}
   });
  }
@@ -355,8 +368,9 @@ impl Course{
     ui.add_enabled_ui(previous_in_path(i).is_some()&&!self.reference,|ui|{if icon(ui,icons::LEFT,false,26.,q("Previous lesson","Bài trước"),"").clicked(){if let Some(previous)=previous_in_path(i){self.open(previous)}}});
     ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
      let ready=self.live.as_ref().is_some_and(|l|l.passed);
-     ui.add_enabled_ui(!self.reference&&(ready||self.done(i)),|ui|{
-      if button(ui,if next_in_path(i).is_some(){q("Next lesson","Bài tiếp theo")}else{q("Finish","Hoàn thành")},true).clicked(){
+     let optional=packed::exercise(lessons()[i].id).is_some();
+     ui.add_enabled_ui(!self.reference&&(ready||self.done(i)||optional),|ui|{
+      if button(ui,if optional&&!ready&&!self.done(i){q("Skip for now","Để sau")}else if next_in_path(i).is_some(){q("Next lesson","Bài tiếp theo")}else{q("Finish","Hoàn thành")},true).clicked(){
        if ready{self.store.complete(lessons()[i].id);}
        if let Some(next)=next_in_path(i){self.open(next)}else{self.page=Page::Path;self.pause()}
       }
@@ -431,7 +445,8 @@ impl Course{
   let l=lessons()[i];let t=theme();let study=is_study(l.id);
   ui.add(egui::Label::new(egui::RichText::new(l.name.s()).font(bold(16.)).color(t.text)).wrap());
   if study{note(ui,q("Reference study","Bài tham khảo"));}
-  if let Some(artist)=(if self.reference{l.exercises().1}else{Some(l.exercises().0)}).and_then(Exercise::artist_name).filter(|_|practice::PRIVATE_ART){note(ui,&format!("{artist} · Esoteric Software"));}
+  if packed::exercise(l.id).is_some(){note(ui,q("Optional · Artist Samples","Tùy chọn · Artist Samples"));}
+  if let Some(artist)=(if self.reference{l.exercises().1}else{Some(l.exercises().0)}).and_then(Exercise::artist_name).filter(|_|practice::PRIVATE_ART||packed::exercise(l.id).is_some()){note(ui,&format!("{artist} · Esoteric Software"));}
   if self.reference{
    ui.add_space(10.);note(ui,q("Reference copy · your practice is kept","Bản tham khảo · bài luyện được giữ"));
    if button(ui,q("Return to practice","Trở lại bài luyện"),true).clicked(){*action=Some(Action::ResumePractice);}return
@@ -439,16 +454,20 @@ impl Course{
   ui.add_space(12.);let active=self.live.is_some();let passed=self.live.as_ref().is_some_and(|l|l.passed);
   if !active{
    note(ui,l.goal.s());ui.add_space(8.);
-   if prefer_current(l.id){if button(ui,q("Use current project","Dùng dự án hiện tại"),true).clicked(){if let Some(e)=e{self.start_live(e,false)}}}
+   if let Some(exercise)=packed::exercise(l.id){
+    if packed::can_resume(e,l.id){if button(ui,q("Continue saved practice","Tiếp tục bài đã lưu"),true).clicked(){if let Some(e)=e{self.start_live(e,false)}}ui.add_space(3.);}
+    if !packed::available(exercise){note(ui,q("Requires the optional Artist Samples pack. Install the extracted folder once.","Cần gói Artist Samples tùy chọn. Cài thư mục đã giải nén một lần."));ui.add_space(5.);if button(ui,q("Install samples","Cài gói mẫu"),true).clicked(){*action=Some(Action::ArtistSamples);}}
+    else{if button(ui,q("Open artist practice","Mở bài luyện gốc"),true).clicked(){*action=Some(Action::Open(exercise));}ui.add_space(3.);if button(ui,q("Open original reference","Mở bản gốc tham khảo"),false).clicked(){*action=Some(Action::Reference(exercise));}}
+   }else if prefer_current(l.id){if button(ui,q("Use current project","Dùng dự án hiện tại"),true).clicked(){if let Some(e)=e{self.start_live(e,false)}}}
    else if button(ui,q("Open practice art","Mở hình luyện tập"),true).clicked(){*action=Some(Action::Open(l.exercises().0));}
-   if l.exercises().1.is_some(){ui.add_space(3.);if button(ui,q("View finished reference","Xem bản tham khảo"),false).clicked(){*action=Some(Action::Reference(l.exercises().1.unwrap()));}}
+   if packed::exercise(l.id).is_none()&&l.exercises().1.is_some(){ui.add_space(3.);if button(ui,q("View finished reference","Xem bản tham khảo"),false).clicked(){*action=Some(Action::Reference(l.exercises().1.unwrap()));}}
   }else if passed{
    ui.horizontal(|ui|{icons::CHECK.paint(ui.painter(),ui.cursor().min+vec2(8.,9.),14.,false,t.good);ui.add_space(18.);ui.label(egui::RichText::new(if study{q("Reference inspected","Đã xem tham khảo")}else{q("Action verified","Đã kiểm tra thao tác")}).font(bold(13.)).color(t.good));});
 
   }else{
    let phase=self.live.as_ref().map(|state|state.phase(l.id)).unwrap_or(0);
    let instruction=if l.id=="view"&&e.is_some_and(|e|matches!(&e.dialog,Some(Dialog::Animation))){q("Close New animation, then return to Setup.","Đóng hộp thoại Hoạt ảnh mới, rồi trở lại Thiết lập.")}else{cue(l.id,phase,self.target_guide().is_some(),self.live.as_ref().is_some_and(live::Live::mechanical_fixture))};
-   ui.label(egui::RichText::new(if let Some(total)=workshop::steps(l.id){format!("{} {} / {}",q("Step","Bước"),phase+1,total)}else{format!("{} {}",q("Step","Bước"),phase+1)}).font(bold(12.)).color(t.dim));
+   ui.label(egui::RichText::new(if let Some(total)=packed::steps(l.id).or_else(||workshop::steps(l.id)){format!("{} {} / {}",q("Step","Bước"),phase+1,total)}else{format!("{} {}",q("Step","Bước"),phase+1)}).font(bold(12.)).color(t.dim));
    ui.add(egui::Label::new(egui::RichText::new(instruction).font(bold(14.)).color(t.text)).wrap());
    ui.add_space(5.);let (where_,result)=where_result(l.id,phase);
    if !where_.is_empty(){note(ui,where_);ui.add_space(4.);}note(ui,result);
@@ -495,11 +514,11 @@ impl Course{
  #[test]fn every_current_lesson_has_compact_bilingual_action_and_distinct_rationale(){
   for vi in [false,true]{super::super::i18n::set_vi(vi);let ctx=egui::Context::default();super::super::theme::setup(&ctx,true);
    for l in lessons(){let why=rationale(l.id);assert!(!why.is_empty(),"missing rationale for {}",l.id);assert_ne!(why,l.goal.s(),"duplicated rationale for {}",l.id);
-    let phases=workshop::steps(l.id).unwrap_or(1);
+    let phases=packed::steps(l.id).or_else(||workshop::steps(l.id)).unwrap_or(1);
     for phase in 0..phases{let action=cue(l.id,phase,false,false);assert!(!action.is_empty(),"empty cue {} {}",l.id,phase);let (_,result)=where_result(l.id,phase);assert!(!result.is_empty());let mut out=ctx.run_ui(egui::RawInput{screen_rect:Some(Rect::from_min_size(pos2(0.,0.),vec2(218.,516.))),..Default::default()},|ui|{let t=theme();let label=egui::Label::new(egui::RichText::new(action).font(bold(14.)).color(t.text)).wrap();ui.add(label);note(ui,result);note(ui,why);});out.textures_delta.clear();assert!(!out.shapes.is_empty());}
    }
   }super::super::i18n::set_vi(false);
-  let order=path_order();assert_eq!(order.len(),46);for pair in order.windows(2){assert_eq!(next_in_path(pair[0]),Some(pair[1]));assert_eq!(previous_in_path(pair[1]),Some(pair[0]));}
+  let order=path_order();assert_eq!(order.len(),52);for pair in order.windows(2){assert_eq!(next_in_path(pair[0]),Some(pair[1]));assert_eq!(previous_in_path(pair[1]),Some(pair[0]));}
  }
  #[test]fn lessons_draw_at_two_widths_both_themes_and_languages(){
   for (size,dark,vi) in [(vec2(218.,516.),false,true),(vec2(230.,806.),true,false),(vec2(218.,516.),true,false),(vec2(230.,806.),false,true)]{

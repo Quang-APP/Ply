@@ -34,12 +34,13 @@ impl SheetCache{
  }
 }
 pub(super) struct TimelineView{
- width:f32,expanded:HashSet<Id>,pinned:HashSet<Id>,query:String,pinned_only:bool,cache:Option<SheetCache>,range:Option<(Id,f32,f32)>,
+ width:f32,expanded:HashSet<Id>,pinned:HashSet<Id>,query:String,pinned_only:bool,cache:Option<SheetCache>,range:Option<(Id,f32,f32)>,reveal_top:bool,
 }
-impl Default for TimelineView{fn default()->Self{Self{width:197.,expanded:HashSet::new(),pinned:HashSet::new(),query:String::new(),pinned_only:false,cache:None,range:None}}}
+impl Default for TimelineView{fn default()->Self{Self{width:197.,expanded:HashSet::new(),pinned:HashSet::new(),query:String::new(),pinned_only:false,cache:None,range:None,reveal_top:false}}}
 impl TimelineView{
  #[cfg(test)] pub(super) fn course_test_focus(&mut self,bone:&str,phase:u8){match phase{0=>{self.expanded.insert(bone.into());},1=>{self.pinned.insert(bone.into());},2=>self.query="Rotation".into(),3=>self.pinned_only=true,_=>{}}}
  pub(super) fn course_focus(&self)->(bool,bool,bool,bool){(!self.expanded.is_empty(),!self.pinned.is_empty(),self.query.trim().eq_ignore_ascii_case("Rotation")||self.query.trim().eq_ignore_ascii_case(super::i18n::vi_text("Rotation")),self.pinned_only)}
+ pub(super) fn reveal_course_channel(&mut self,bone:Option<&str>,query:&str){if let Some(id)=bone{self.expanded.insert(id.to_owned());}self.query=query.to_owned();self.pinned_only=false;self.reveal_top=true;}
  pub(super) fn requested_width(&self)->f32{self.width}
  pub(super) fn set_width(&mut self,width:f32){self.width=width;}
  pub(super) fn clear_sheet_cache(&mut self){self.cache=None;}
@@ -311,7 +312,8 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32,view:&mut Tim
  if scroll_r.height()>1.{
  let mut c=child(ui,"sheet-scroll-rows",scroll_r);
  c.spacing_mut().item_spacing.y=0.;
- egui::ScrollArea::vertical().id_salt("timeline-track-scroll").auto_shrink([false,false]).show_rows(&mut c,row_h,rows.len(),|ui,range|{
+ let mut scroll=egui::ScrollArea::vertical().id_salt("timeline-track-scroll").auto_shrink([false,false]);if std::mem::take(&mut view.reveal_top){scroll=scroll.vertical_scroll_offset(0.);}
+ scroll.show_rows(&mut c,row_h,rows.len(),|ui,range|{
   ui.spacing_mut().item_spacing.y=0.;
   for row_idx in range{
    let (rr,_)=ui.allocate_exact_size(vec2(r.width(),row_h),egui::Sense::hover());let track_rect=Rect::from_min_max(pos2(rr.left()+label_width,rr.top()),rr.right_bottom());let lp=Rect::from_min_max(rr.min,pos2(rr.left()+label_width,rr.bottom()));
@@ -476,11 +478,12 @@ fn graph(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,labels:f32){
  let start=track.keys.partition_point(|k|k.time<axis.start);
  let end=track.keys.partition_point(|k|k.time<=axis.start+axis.span);
  let keys=track.keys[start..end].iter().enumerate().take(4096).map(|(n,k)|(start+n,k.clone())).collect::<Vec<_>>();
- let samples=(0..=192).filter_map(|n|{let time=axis.start+axis.span*n as f32/192.;track.sample(time).map(|v|(time,v))}).collect::<Vec<_>>();
+ let rest=e.project.scene.bone(&track.bone).map_or(0.,|b|b.rest.get(track.property));let samples=(0..=192).map(|n|{let time=axis.start+axis.span*n as f32/192.;(time,track.sample_compat(time,e.project.scene.imported_rig.is_some()).unwrap_or(rest))}).collect::<Vec<_>>();
  let bone=track.bone.clone();let property=track.property;let title=format!("{} · {}",e.project.scene.bone(&bone).map(|b|b.name.as_str()).unwrap_or(&bone),property_title(property));
  let p=ui.painter().with_clip_rect(r);p.rect_filled(r,0.,t.table);p.text(r.left_top()+vec2(7.,8.),Align2::LEFT_TOP,&title,bold(12.),t.text);
  let g=Rect::from_min_max(pos2(r.left()+labels,r.top()+10.),pos2(r.right()-1.,r.bottom()-10.));
  let mut lo=samples.iter().map(|k|k.1).chain(keys.iter().map(|(_,k)|k.value)).fold(f32::INFINITY,f32::min);let mut hi=samples.iter().map(|k|k.1).chain(keys.iter().map(|(_,k)|k.value)).fold(f32::NEG_INFINITY,f32::max);
+ if let Some((a,b))=&pair{if a.interpolation==Interpolation::Bezier{for c in [0usize,2]{let v=a.value+(b.value-a.value)*a.curve[c+1];lo=lo.min(v);hi=hi.max(v);}}}
  let pad=((hi-lo)*0.15).max(if property==Property::Rotation{0.05}else{0.1});lo-=pad;hi+=pad;
  let y=|value:f32|g.bottom()-(value-lo)/(hi-lo)*g.height();let val=|y:f32|lo+(g.bottom()-y)/g.height().max(1.)*(hi-lo);
  row_grid(&p,g,axis,e.time,e.fps);for k in 0..=4{let t0=k as f32/4.;let value=lo+(hi-lo)*t0;let yy=y(value);p.line_segment([pos2(g.left(),yy),pos2(g.right(),yy)],Stroke::new(0.7,t.line));p.text(pos2(g.left()-5.,yy),Align2::RIGHT_CENTER,format!("{:.2}",if property==Property::Rotation{value.to_degrees()}else{value}),font(11.),t.dim);}
@@ -498,7 +501,7 @@ fn graph(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,labels:f32){
     let resp=ui.interact(Rect::from_center_size(pt,vec2(15.,15.)),egui::Id::unique(("curve-handle",i,k,c,&aid)),egui::Sense::click_and_drag());
     if resp.drag_started()&&e.mode==Mode::Animate{e.begin_gesture();e.timeline_drag=Some(TimelineDrag::Curve{track:i,key:k,handle:c});}
     if matches!(e.timeline_drag,Some(TimelineDrag::Curve{track,key,handle})if track==i&&key==k&&handle==c){if let Some(pointer)=ui.ctx().input(|i|i.pointer.interact_pos()){
-     let x=((axis.time(pointer.x)-a.time)/(b.time-a.time)).clamp(0.,1.);let yy=((val(pointer.y)-a.value)/(b.value-a.value)).clamp(0.,1.);
+     let imported=e.project.scene.imported_rig.is_some();let x=((axis.time(pointer.x)-a.time)/(b.time-a.time)).clamp(if imported{-0.02}else{0.},if imported{1.02}else{1.});let yy=((val(pointer.y)-a.value)/(b.value-a.value)).clamp(if imported{-10000.}else{0.},if imported{10000.}else{1.});
      if let Some(animation)=e.project.scene.animation_mut(&aid){let curve=&mut animation.tracks[i].keys[k].curve;curve[c]=x;curve[c+1]=yy;e.pose_dirty=true;}
     }}
    }

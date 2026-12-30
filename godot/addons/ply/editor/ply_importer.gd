@@ -5,7 +5,7 @@ func _get_importer_name() -> String:
 	return "ply.runtime_v1"
 
 func _get_format_version() -> int:
-	return 2
+	return 3
 
 func _get_visible_name() -> String:
 	return "Ply animation"

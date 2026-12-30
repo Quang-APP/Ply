@@ -1,4 +1,4 @@
-# Ply runtime formats 1, 2 and 3 (.plyanim)
+# Ply runtime formats 1–4 (.plyanim)
 
 This is Ply's own original runtime contract, not Spine JSON or a Spine runtime.
 The editor exports a new directory containing `rig.plyanim` (UTF-8 JSON) and
@@ -9,7 +9,7 @@ actual exported fixture.
 
 ## Document
 
-`schema: "ply.runtime"`, `version: 1`, `2` or `3`, `canvas: {width,height}` (positive
+`schema: "ply.runtime"`, `version: 1`, `2`, `3` or `4`, `canvas: {width,height}` (positive
 integer pixels). All IDs are stable nonempty strings, unique within each
 collection. Arrays are ordered. Coordinate system: canvas origin top-left,
 positive X right, positive Y down; rotation radians, positive clockwise on
@@ -274,3 +274,35 @@ duplicates and lists over 16 reject without changing the active mapping.
 animation attachment keys and per-slot manual overrides retain priority.
 The component mapping is built only when set; no per-frame composition or
 background processing is required.
+
+## Runtime version 4: imported-rig compatibility
+
+`imported_rig: {inherit: {boneId: mode}, ik: [{id,upper,lower,target,bend,softness,stretch,mix}]}`
+is optional and requires version 4 when present. Earlier readers must reject
+v4 rather than silently drop a constraint or interpret curves differently.
+Projects without this field use the unchanged native semantics.
+
+Inheritance modes: `normal` (parent world times local), `only_translation`
+(parent-transformed position with local linear axes), `no_scale` (normalize
+the parent's transformed local rotation direction, then restore authored local
+scale and parent handedness), and `no_rotation_or_reflection` (remove the
+parent's rotation and reflection from its linear basis before applying local
+axes). Bind-space deform conversions use these same world transforms.
+
+Imported curves retain the authored control values, with x coordinates in
+[-0.02, 1.02] and y in [-10000, 10000]. Interpolate linearly between ten
+uniformly parameterized cubic samples; do not clamp away overshoot. Before
+the first imported key, preserve the setup value (or previous mixer layer);
+this applies to transform, color, visibility, attachment, order and deform
+tracks. All ordinary v1–v3 key semantics remain unchanged.
+
+After legacy IK and before ordinary v3 live constraints, process imported IK
+in list order. Each IK solves a two-link triangle using the lower bone's actual
+authored pivot offset, not a nominal upper-bone length. Softness uses a
+continuous quadratic over the last part of the reach, before stretching.
+Apply authored mix and bend, and recompute hierarchy between constraints.
+The analytic solve requires a normally inherited, uniformly scaled upper
+chain (positive local upper/lower x scale); unsupported geometry or singular
+evaluated chains skip rather than distorting or emitting non-finite coordinates; `skipped_imported_ik` exposes a per-evaluation count. Per-instance
+`set_ik_constraint_mix` can override mix and bend without mutating the asset.
+No Spine player or runtime code is required.
