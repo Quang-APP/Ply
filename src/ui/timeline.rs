@@ -294,12 +294,14 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect,ctx:&Context){
  #[test]fn fixed_transport_baseline_and_width_at_common_scales(){
   for scale in [1.,1.25,1.5,2.]{for enabled in [false,true]{for playing in [false,true]{
    let ctx=Context::default();ctx.set_pixels_per_point(scale);let mut rects=Vec::new();
-   let _=ctx.run_ui(egui::RawInput{screen_rect:Some(Rect::from_min_size(pos2(0.,0.),vec2(820.,560.))),..Default::default()},|ui|{
+   let mut output=ctx.run_ui(egui::RawInput{screen_rect:Some(Rect::from_min_size(pos2(0.,0.),vec2(820.,560.))),..Default::default()},|ui|{
     rects.clear();assert!((ui.ctx().pixels_per_point()-scale).abs()<0.01);
     ui.horizontal(|ui|{ui.spacing_mut().item_spacing.x=3.;ui.add_enabled_ui(enabled,|ui|{
      for (i,ico) in [icons::START,icons::PREV_KEY,if playing{icons::PAUSE}else{icons::PLAY},icons::NEXT_KEY,icons::END].into_iter().enumerate(){rects.push(transport_icon(ui,ico,i==2&&playing,i==2,"Transport","").rect);}
     });});
    });
+   // Headless geometry test deliberately does not upload textures to a GPU.
+   output.textures_delta.clear();
    assert_eq!(rects.len(),5);let expected=[27.,27.,33.,27.,27.];let y=rects[0].center().y;
    for (i,r) in rects.iter().enumerate(){assert!((r.height()-TRANSPORT_HEIGHT).abs()<0.01);assert!((r.width()-expected[i]).abs()<0.01);assert!((r.center().y-y).abs()<0.01,"transport {i} at scale {scale}: {r:?}");if i>0{assert!((r.left()-rects[i-1].right()-3.).abs()<0.01);}}
   }}}
