@@ -119,12 +119,20 @@ fn timing_ready(p:&Runtime,a:&Animation)->bool{
  (t.keys[1].time-1.2).abs()<0.12&&(t.keys[0].value-b.rest.rotation).abs()<0.002&&(t.keys[1].value-b.rest.rotation-0.26).abs()<0.002&&(t.keys[2].value-b.rest.rotation).abs()<0.002
 }
 fn artist_curve(p:&Runtime,a:&Animation)->bool{a.name=="Arm timing practice"&&artist_rotation(p,a,"upper-back-arm").is_some_and(|t|t.keys.iter().any(|k|k.interpolation==Interpolation::Bezier))}
+fn deform_practice_ready(scene:&Runtime,a:&Animation,mesh_name:&str)->bool{
+ if a.name!="Deform practice"||(a.duration-2.).abs()>0.02{return false}
+ let Some(att)=scene.attachments.iter().find(|v|v.name==mesh_name)else{return false};
+ let Some(t)=a.deform_tracks.iter().find(|t|t.attachment==att.id)else{return false};
+ let zero=|v:&[f32;2]|v[0].abs()<0.001&&v[1].abs()<0.001;
+ t.keys.len()==3&&t.keys[0].time.abs()<0.03&&(t.keys[1].time-1.).abs()<0.07&&(t.keys[2].time-2.).abs()<0.03&&
+ t.keys[0].value.iter().all(zero)&&t.keys[2].value.iter().all(zero)&&t.keys[1].value.iter().any(|v|v[0].abs().max(v[1].abs())>0.5)
+}
 fn artist_weight_pair(v:&ply::model::Vertex)->bool{v.weights.len()==2&&v.weights.iter().all(|w|matches!(w.bone.as_str(),"b3"|"b4")&&w.weight>0.0001)}
 pub struct Live{
  doc:u64,revision:u64,initial:u64,sig:u64,number:usize,now_number:usize,
  export:u64,bindings:BTreeMap<Id,Id>,changed_bindings:usize,known_bones:BTreeSet<Id>,goal:Option<JointGoal>,
  zoom:f32,pan:egui::Vec2,camera_moved:bool,fit_seen:bool,setup:bool,animate:bool,
- low:bool,high:bool,changed:bool,graph:bool,weight:Option<(Id,usize,u64)>,
+ low:bool,high:bool,authored_deform:bool,changed:bool,graph:bool,weight:Option<(Id,usize,u64)>,
  strike:ActionProgress,mechanical:bool,artist:bool,mesh_goal:Option<Mesh>,event_goal:Option<EventGoal>,event_seen:bool,advanced:super::advanced::Advanced,pub passed:bool,
 }
 impl Live {
@@ -135,26 +143,28 @@ impl Live {
   Self{doc,revision,initial:sig,sig,number:n,now_number:n,export,
    bindings:if id=="bind"{e.project.scene.slots.iter().map(|s|(s.id.clone(),s.bone.clone())).collect()}else{BTreeMap::new()},changed_bindings:0,known_bones:if matches!(id,"pivot"|"parent"){e.project.scene.bones.iter().map(|b|b.id.clone()).collect()}else{BTreeSet::new()},goal:joint_goal(e,id,fixture),
    zoom:e.camera.zoom,pan:e.camera.pan,camera_moved:false,fit_seen:false,setup:e.mode==Mode::Setup,animate:e.mode==Mode::Animate,
-   low:false,high:false,changed:false,graph:false,weight:None,
+   low:false,high:false,authored_deform:false,changed:false,graph:false,weight:None,
    strike:ActionProgress::default(),mechanical,artist,mesh_goal:if artist&&id=="mesh"{artist_body(&e.project.scene).cloned()}else{None},
    event_goal:if id=="event"&&artist{EventGoal::alien(&e.project.scene)}else if mechanical&&id=="event"{EventGoal::new(&e.project.scene)}else{None},event_seen:false,advanced:super::advanced::Advanced::new(e,id),passed:false}
  }
  #[cfg(test)]
  pub(super) fn completed_for_test()->Self{
   Self{doc:1,revision:1,initial:0,sig:1,number:0,now_number:1,export:0,bindings:BTreeMap::new(),changed_bindings:0,known_bones:BTreeSet::new(),goal:None,
-   zoom:1.,pan:egui::Vec2::ZERO,camera_moved:false,fit_seen:false,setup:true,animate:false,low:false,high:false,
+   zoom:1.,pan:egui::Vec2::ZERO,camera_moved:false,fit_seen:false,setup:true,animate:false,low:false,high:false,authored_deform:false,
    changed:true,graph:false,weight:None,strike:ActionProgress::default(),mechanical:false,artist:false,mesh_goal:None,event_goal:None,event_seen:false,advanced:super::advanced::Advanced::default(),passed:true}
  }
  pub fn phase(&self,id:&str)->u8{match id{
   "view"=>if !self.camera_moved{0}else if !self.fit_seen{1}else if !self.animate{2}else{3},
   "parts"=>u8::from(self.changed),
   "pivot"|"parent"=>u8::from(self.now_number>self.number),
-  "walk"|"deform"=>u8::from(self.low),
+  "walk"=>u8::from(self.low),
+  "deform"=>if !self.low{0}else if !self.high{1}else if !self.authored_deform{2}else{3},
   "flight"=>self.strike.phase,
   _=>self.advanced.phase()
  }}
  pub fn mechanical_fixture(&self)->bool{self.mechanical}
  pub fn guide(&self)->Option<(glam::Vec2,glam::Vec2)>{if self.passed{None}else{self.goal.as_ref().map(|g|(g.start,g.end))}}
+ pub fn rebind_doc(&mut self,e:&Editor){self.doc=e.course_stamp().0;}
  pub fn same_doc(&self,e:&Editor)->bool{self.doc==e.course_stamp().0}
  pub fn update(&mut self,e:&Editor,id:&str){
   if self.passed||!self.same_doc(e)||e.canvas_drag.is_some()||e.timeline_drag.is_some()||e.course_edit_in_progress(){return}
@@ -171,6 +181,7 @@ impl Live {
   if self.camera_moved&&e.camera.auto_fit{self.fit_seen=true;}
   let clip=e.current_animation();let fraction=e.time/e.duration().max(0.01);
   let eligible=match id{
+   "deform" if !self.artist=>clip.is_some_and(|a|a.name=="Wind"),
    "walk"=>clip.is_some_and(|a|a.name.split_whitespace().any(|n|n.eq_ignore_ascii_case("walk"))),
    _=>clip.is_some()
   };
@@ -182,7 +193,10 @@ impl Live {
     }
    }else{self.low|=fraction<0.25;self.high|=fraction>0.70;}
   }
-  if id=="flight"&&e.mode==Mode::Animate&&!e.pose_dirty{if self.artist{self.strike.alien_update(clip,e.time)}else{self.strike.update(clip,e.time,self.mechanical);}}
+  if id=="deform"&&self.low&&self.high{
+    self.authored_deform=e.current_animation().is_some_and(|a|deform_practice_ready(&e.project.scene,a,if self.artist{"body"}else{"Ribbon art"}));
+   }
+   if id=="flight"&&e.mode==Mode::Animate&&!e.pose_dirty{if self.artist{self.strike.alien_update(clip,e.time)}else{self.strike.update(clip,e.time,self.mechanical);}}
   self.graph|=e.graph;
   let selected=if matches!(id,"pivot"|"parent"){e.selected_bone().and_then(|b|e.project.scene.bone(&b))}else{None};
   self.passed=match id{
@@ -198,7 +212,7 @@ impl Live {
    "flight"=>self.strike.phase==3,
    "mesh"=>if self.artist{e.mode==Mode::Setup&&e.tool==Tool::Mesh&&e.selected_attachment().and_then(|id|e.project.scene.attachment(&id)).is_some_and(|a|a.name=="body")&&self.mesh_goal.as_ref().zip(artist_body(&e.project.scene)).is_some_and(|(old,new)|body_split(old,new))}else{self.now_number>self.number&&e.tool==Tool::Mesh},
    "weights"=>self.weight_changed(e),
-   "deform"=>self.low&&self.high&&e.project.scene.attachments.iter().any(|a|a.mesh.is_some())&&(!self.artist||!e.pose_dirty),
+   "deform"=>self.low&&self.high&&self.authored_deform&&e.mode==Mode::Animate&&!e.pose_dirty&&e.time>=1.8,
    "keys"=>self.sig!=self.initial&&clip.is_some_and(|a|if self.artist{artist_three_keys(&e.project.scene,a,"upper-back-arm")}else{a.tracks.iter().any(|t|t.keys.len()>=3)}),
    "curve"=>self.sig!=self.initial&&self.now_number==self.number&&self.graph&&(!self.artist||clip.is_some_and(|a|artist_curve(&e.project.scene,a))),
    "timing"=>self.sig!=self.initial&&self.now_number==self.number&&(!self.artist||clip.is_some_and(|a|timing_ready(&e.project.scene,a))),
@@ -223,6 +237,27 @@ impl Live {
 
 #[cfg(test)]
 mod tests {
+ #[test]fn sparse_deform_practice_requires_midpoint_and_neutral_endpoints(){
+  use crate::ui::course::practice::Exercise;
+  let mut p=Exercise::RibbonDeform.project().unwrap();
+  let id=p.scene.attachments.iter().find(|a|a.name=="Ribbon art").unwrap().id.clone();
+  let a=p.scene.animations.iter().find(|a|a.name=="Deform practice").unwrap();let aid=a.id.clone();
+  assert!(!deform_practice_ready(&p.scene,a,"Ribbon art"));
+  let mut values=a.deform_tracks[0].keys[0].value.as_ref().clone();values[0]=[2.,3.];
+  p.scene.animation_mut(&aid).unwrap().set_deform(&id,1.,values).unwrap();p.synchronize_version();p.validate().unwrap();
+  assert!(deform_practice_ready(&p.scene,p.scene.animation(&aid).unwrap(),"Ribbon art"));
+  let a=p.scene.animation_mut(&aid).unwrap();let mut wrong=a.deform_tracks[0].keys[2].value.as_ref().clone();wrong[0]=[1.,1.];a.set_deform(&id,2.,wrong).unwrap();
+  assert!(!deform_practice_ready(&p.scene,p.scene.animation(&aid).unwrap(),"Ribbon art"));
+ }
+ #[cfg(feature="private-course-art")]
+ #[test]fn owl_deform_practice_preserves_original_rig_and_art(){
+  use crate::ui::course::practice::Exercise;
+  let old=Exercise::Owl.project().unwrap();let p=Exercise::OwlDeform.project().unwrap();
+  assert_eq!(old.textures,p.textures);assert_eq!(old.scene.bones,p.scene.bones);assert_eq!(old.scene.attachments,p.scene.attachments);assert_eq!(&p.scene.animations[..old.scene.animations.len()],&old.scene.animations);
+  let a=p.scene.animations.last().unwrap();assert_eq!(a.name,"Deform practice");assert_eq!(a.deform_tracks[0].keys.len(),2);
+  assert!(!deform_practice_ready(&p.scene,a,"body"));
+ }
+
  use super::*;
  use crate::ui::course::practice::Exercise;
  use ply::model::Interpolation;

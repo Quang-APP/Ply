@@ -23,14 +23,47 @@ capture(){
   test -n "$window"
   xdotool windowsize "$window" "$w" "$h"
   xdotool windowfocus "$window"
-  sleep 1
+  sleep 3
   # X11 must advertise the desktop ID and the embedded 128px icon.
   xprop -id "$window" WM_CLASS _NET_WM_ICON >"$out/$name-window-properties.txt"
   grep -F '"io.github.quangapp.Ply"' "$out/$name-window-properties.txt"
   grep -Eq 'Icon [(]128 x 128[)]' "$out/$name-window-properties.txt"
-  import -window "$window" "$out/$name.png"
+  # Background preview decode may need a few frames on the software renderer.
+  # Verify settled pixels (not a mock-up or an unpainted frame).
+  for attempt in $(seq 1 12); do
+    import -window "$window" "$out/$name.png"
+    sleep 0.15
+    import -window "$window" "$out/$name-settling.png"
+    if compare -metric AE "$out/$name.png" "$out/$name-settling.png" null: 2>/dev/null; then break; fi
+  done
+  rm -f "$out/$name-settling.png"
   # Reject an unpainted/blank window. Store actual frame for human visual review.
   test "$(identify -format '%k' "$out/$name.png")" -gt 50
+  # The compact zoom buttons are visible on the native timeline footer.
+  if [ "$name" = default-en ]; then
+    xdotool mousemove --window "$window" "$((w-99))" "$((h-18))" click 1
+    xdotool mousemove --window "$window" "$((w/2))" 85
+    sleep 0.3
+    import -window "$window" "$out/$name-zoom.png"
+    # A zoom button must actually change the ruler, not merely its hover state.
+    local crop="$((w-220))x80+210+$((h-170))"
+    convert "$out/$name.png" -crop "$crop" +repage "$out/$name-ruler-before.png"
+    convert "$out/$name-zoom.png" -crop "$crop" +repage "$out/$name-ruler-zoom.png"
+    if compare -metric AE "$out/$name-ruler-before.png" "$out/$name-ruler-zoom.png" null: 2>/dev/null; then echo "Timeline zoom did not change the ruler"; return 1; fi
+    xdotool mousemove --window "$window" "$((w*48/100))" "$((h-18))" mousedown 1
+    sleep 0.12
+    xdotool mousemove --window "$window" "$((w*64/100))" "$((h-18))"
+    sleep 0.2
+    xdotool mouseup 1 mousemove --window "$window" "$((w/2))" 85
+    sleep 0.3
+    import -window "$window" "$out/$name-range.png"
+    convert "$out/$name-range.png" -crop "$crop" +repage "$out/$name-ruler-range.png"
+    if compare -metric AE "$out/$name-ruler-zoom.png" "$out/$name-ruler-range.png" null: 2>/dev/null; then echo "Timeline range drag did not pan the ruler"; return 1; fi
+    rm -f "$out/$name-ruler-before.png" "$out/$name-ruler-zoom.png" "$out/$name-ruler-range.png"
+    # Fit returns the view to the full timeline before Learn screenshots.
+    xdotool mousemove --window "$window" "$((w-75))" "$((h-18))" click 1
+    xdotool mousemove --window "$window" "$((w/2))" 85
+  fi
   xdotool key F2
   sleep 0.7
   import -window "$window" "$out/$name-learn.png"

@@ -9,7 +9,30 @@ use glam::Vec2 as GVec;
 #[derive(Clone,Copy,PartialEq,Eq,Debug)]pub enum MeshOp{Move,Insert,Remove,Outline,Weights}
 #[derive(Clone,PartialEq,Eq,Debug)]pub enum Selection{None,Bone(Id),Slot(Id),Attachment(Id),Skin(Id),Ik(Id),Event(usize)}
 #[derive(Clone,Copy,PartialEq,Eq)]pub enum Tree{Bones,Slots,Skins,Ik,Assets}
-#[derive(Clone)]struct Snapshot{project:Project,revision:u64}
+#[derive(Clone)]struct Snapshot{project:Project,revision:u64,deep_bytes:usize}
+const HISTORY_BYTES:usize=128*1024*1024;
+const PREVIEW_PIXELS:u64=32*1024*1024;
+struct PreviewJob{ name:String, bytes:Arc<Vec<u8>>, size:[u32;2], rx:mpsc::Receiver<Result<(image::RgbaImage,mesh_edit::AlphaMask)>> }
+// Conservative deep allocation estimate; shared image and deform buffers are
+// accounted separately by Arc identity so repeated small edits stay cheap.
+fn deep_history_bytes(p:&Project)->usize{
+ let r=&p.scene;let mut n=4096usize+p.name.len();
+ n+=(r.bones.len()+r.slots.len()+r.attachments.len()+r.skins.len()+r.animations.len()+r.constraints.len()+r.live_ik.len()+r.transform_constraints.len()+r.path_constraints.len()+r.clipping.len()+r.mixes.len()+r.skin_sets.len())*512;
+ n+=r.bones.iter().map(|b|b.name.len()+b.id.len()+b.parent.as_ref().map_or(0,String::len)).sum::<usize>();
+ n+=r.slots.iter().map(|v|v.name.len()+v.id.len()+v.bone.len()+v.attachment.as_ref().map_or(0,String::len)).sum::<usize>();
+ for a in &r.attachments{n+=a.name.len()+a.id.len()+a.slot.len()+a.texture.len();if let Some(m)=&a.mesh{n+=m.vertices.len()*64+m.triangles.len()*4;for v in &m.vertices{n+=v.weights.iter().map(|w|64+w.bone.len()).sum::<usize>();}}}
+ for a in &r.animations{n+=a.name.len()+a.id.len();for t in &a.tracks{n+=96+t.bone.len()+t.keys.len()*40;}for t in &a.visibility_tracks{n+=96+t.slot.len()+t.keys.len()*16;}for t in &a.color_tracks{n+=96+t.slot.len()+t.keys.len()*64;}for t in &a.attachment_tracks{n+=96+t.slot.len()+t.keys.iter().map(|k|48+k.value.as_ref().map_or(0,String::len)).sum::<usize>();}for k in &a.draw_order_keys{n+=64+k.value.iter().map(|id|32+id.len()).sum::<usize>();}for t in &a.deform_tracks{n+=96+t.attachment.len()+t.keys.len()*64;}n+=a.events.iter().map(|e|64+e.name.len()+e.value.len()).sum::<usize>();}
+ for skin in &r.skins{n+=skin.slots.iter().map(|(k,v)|128+k.len()+v.len()).sum::<usize>();}
+ for path in &r.path_constraints{n+=path.points.iter().map(|v|96+v.bone.len()+v.weights.iter().map(|w|64+w.bone.len()).sum::<usize>()).sum::<usize>()+path.followers.iter().map(|v|64+v.bone.len()).sum::<usize>();}
+ n+=r.clipping.iter().map(|v|v.polygon.len()*8).sum::<usize>();
+ for m in &r.mixes{for layer in &m.layers{n+=256+layer.mask.as_ref().map_or(0,|ids|ids.iter().map(|id|32+id.len()).sum::<usize>());if let mixing::MixSource::Directional{points,..}=&layer.source{n+=points.iter().map(|p|48+p.animation.len()).sum::<usize>();}}}
+ n+=p.links.iter().map(|l|512+l.assets.iter().map(|a|128+a.asset_id.len()+a.attachment.len()).sum::<usize>()).sum::<usize>();
+ n+=p.textures.keys().map(|k|128+k.len()).sum::<usize>()+p.notices.iter().map(|(k,v)|128+k.len()+v.len()).sum::<usize>();n
+}
+fn preview_dimensions(width:u32,height:u32,scale:f64,max:u32)->[u32;2]{
+ let scale=scale.min(max as f64/width.max(height)as f64).min(1.);
+ [(width as f64*scale).floor().max(1.)as u32,(height as f64*scale).floor().max(1.)as u32]
+}
 #[derive(Clone,Copy,Debug)]pub struct KeySelect{pub track:usize,pub key:usize}
 #[derive(Clone,Copy,Debug)]pub enum EditTarget{Bone,Attachment}
 #[derive(Clone,Debug)]pub enum CanvasDrag{
@@ -21,14 +44,19 @@ use glam::Vec2 as GVec;
  Deform{index:usize,start:GVec,origin:GVec,basis:glam::Mat2,key:AdvancedKeyRef},
 }
 #[derive(Clone,Debug)]pub enum TimelineDrag{Batch{keys:Vec<TimelineKey>,start_x:f32,anchor:f32,min:f32,max:f32,applied:f32},Curve{track:usize,key:usize,handle:usize}}
-#[derive(Clone,Debug)]pub enum Pending{New,Demo,CourseExercise(course::Exercise),Open,OpenAt(PathBuf),Quit}
+#[derive(Clone,Debug)]pub enum Pending{New,Demo,CourseExercise(course::Exercise),CourseReference(course::Exercise),ResumePractice,ResumeThen(Box<Pending>),Open,OpenAt(PathBuf),Quit}
 #[derive(Clone,Debug)]pub enum Dialog{Confirm(Pending),Animation,Ik,LiveConstraint(u8),Event,FilePath,Help,RefreshResize(usize),MeshReplace}
 enum Reply{
- Open(Result<(Project,Option<PathBuf>,Option<FileStamp>)>),CourseOpen(Result<Project>),
+ Open(Result<(Project,Option<PathBuf>,Option<FileStamp>)>),CourseOpen(Result<Project>,bool),
  Save(Result<(PathBuf,FileStamp,u64)>),Import(Result<(String,Texture,Option<Id>,bool)>),
  Export(u8,Result<String>),Refresh(Result<(Project,RefreshReport,usize)>),MeshAuto(Result<(Id,Mesh,bool)>),Cancelled,
 }
 struct Worker{rx:mpsc::Receiver<Reply>,label:&'static str}
+struct ParkedPractice{
+ project:Project,path:Option<PathBuf>,stamp:Option<FileStamp>,revision:u64,saved_revision:u64,next_revision:u64,
+ undo:VecDeque<Snapshot>,redo:Vec<Snapshot>,camera:Camera,mode:Mode,skin:Option<Id>,animation:Option<Id>,
+ selection:Selection,time:f32,tool:Tool,tree:Tree,zoom:f32,offset:f32,mix_open:bool,mix_id:Option<Id>,export_epoch:u64,key:Option<KeySelect>,advanced_key:Option<AdvancedKeyRef>,selected_keys:Vec<TimelineKey>,mesh_camera:Option<Camera>,mesh_op:MeshOp,graph:bool,
+}
 #[derive(Clone,Copy)]pub struct Camera{pub pan:Vec2,pub zoom:f32,pub fit:bool,pub auto_fit:bool,pub last_size:Vec2}
 impl Default for Camera{fn default()->Self{Self{pan:Vec2::ZERO,zoom:1.,fit:true,auto_fit:true,last_size:Vec2::ZERO}}}
 pub struct Editor {
@@ -38,9 +66,10 @@ pub struct Editor {
  pub timeline_h:f32,pub timeline_collapsed:bool,pub inspector_split:f32,pub tree:Tree,pub collapsed:HashSet<Id>,pub timeline_zoom:f32,pub timeline_offset:f32,pub status:String,pub bad:bool,pub dark:bool,pub vi:bool,
  pub frame_time:Instant,pub pose_dirty:bool,pub selected_link:usize,pub dialog:Option<Dialog>,pub draft_name:String,pub draft_value:String,pub draft_duration:f32,pub draft_upper:Option<Id>,pub draft_lower:Option<Id>,pub draft_target:Option<Id>,pub constraint_point:usize,pub constraint_follower:usize,pub constraint_reveal:bool,pub constraint_weight_bone:Option<Id>,pub constraint_weight_value:f32,pub mesh_cols:u32,pub mesh_rows:u32,pub weight_bone:Option<Id>,pub weight_value:f32,pub path_action:u8,pub texture_dirty:bool,pub pose_epoch:u64,pub onion_cache:Option<(u64,DrawList,DrawList)>,
  pub textures:HashMap<String,(Arc<Vec<u8>>,egui::TextureHandle)>,pub alpha_masks:HashMap<String,mesh_edit::AlphaMask>,
+ preview_desired:std::collections::BTreeMap<String,[u32;2]>,preview_job:Option<PreviewJob>,preview_lru:VecDeque<String>,preview_failed:HashMap<String,(Arc<Vec<u8>>,[u32;2])>,
  pub mesh_op:MeshOp,pub mesh_outline:Vec<GVec>,pub mesh_preview:Option<(Id,u64,PreparedDraw)>,pub mesh_edges:Option<(Id,Arc<Vec<(u32,u32,bool)>>)>,pub mesh_reveal_asset:bool,pub brush_radius:f32,pub brush_strength:f32,pub brush_erase:bool,pub weight_select_only:bool,
  mesh_camera:Option<Camera>,pending_mesh:Option<(Id,Option<Mesh>)>,pending_mesh_fallback:bool,
- learn:Option<course::Course>,learn_open:bool,learn_width:f32,course_doc_epoch:u64,course_export_epoch:u64,
+ learn:Option<course::Course>,reference_return:Option<ParkedPractice>,learn_open:bool,learn_width:f32,course_doc_epoch:u64,course_export_epoch:u64,
  path:Option<PathBuf>,stamp:Option<FileStamp>,revision:u64,next_revision:u64,saved_revision:u64,undo:VecDeque<Snapshot>,redo:Vec<Snapshot>,gesture:Option<Snapshot>,worker:Option<Worker>,after_save:Option<Pending>,quit:bool,last_title:String,popup_was_open:bool,
 }
 fn open_source(path:&Path)->Result<(Project,Option<PathBuf>,Option<FileStamp>)>{
@@ -57,7 +86,7 @@ impl Editor{
   let rig=project.validate().expect("valid project");let pose=rig.evaluate(&project.scene,None,0.,false);let skin=mixing::active_skin(&project.scene).map(str::to_owned);let mut draw=DrawList::new(&project.scene,&rig,skin.as_deref());draw.deform(&project.scene,&pose);
   let selection=project.scene.bones.iter().find(|b|b.name=="Torso").or(project.scene.bones.first()).map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);
   let anim=project.scene.animations.iter().find(|a|a.name=="Wave").or(project.scene.animations.first()).map(|a|a.id.clone());
-  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,frame_time:Instant::now(),pose_dirty:false,selected_link:0,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,learn:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false}
+  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,frame_time:Instant::now(),pose_dirty:false,selected_link:0,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,learn:None,reference_return:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false}
  }
  pub(super) fn course_stamp(&self)->(u64,u64,u64){(self.course_doc_epoch,self.revision,self.course_export_epoch)}
  pub(super) fn course_edit_in_progress(&self)->bool{self.gesture.is_some()}
@@ -150,7 +179,7 @@ impl Editor{
  pub fn selected_mix(&self)->Option<&MixPreset>{self.mix_id.as_ref().and_then(|id|self.project.scene.mixes.iter().find(|m|m.id==*id))}
  pub fn duration(&self)->f32{if self.mix_open{self.selected_mix().map(|m|m.duration).unwrap_or(1.)}else{self.current_animation().map(|a|a.duration).unwrap_or(1.)}}
  pub fn toggle_mixer(&mut self){
-  self.finish_gesture();self.playing=false;self.pose_dirty=true;self.time=0.;self.clear_timeline_selection();self.onion=false;
+  self.finish_gesture();self.playing=false;self.pose_dirty=true;self.texture_dirty=true;self.time=0.;self.clear_timeline_selection();self.onion=false;
   if self.mix_open{self.mix_open=false;return}
   if self.project.scene.animations.is_empty(){self.say(tr("Create an animation first"),true);return}
   self.set_mode(Mode::Animate);self.set_tool(Tool::Select);self.mix_open=true;self.timeline_collapsed=false;
@@ -168,8 +197,26 @@ impl Editor{
  
  pub fn set_time(&mut self,t:f32){self.time=t.clamp(0.,self.duration());self.pose_dirty=true;}
  pub fn snap_time(&self,t:f32)->f32{let t=if self.snap{(t*self.fps as f32).round()/self.fps as f32}else{t};t.clamp(0.,self.duration())}
- fn snapshot(&self)->Snapshot{Snapshot{project:self.project.clone(),revision:self.revision}}
- fn push_undo(&mut self,s:Snapshot){self.undo.push_back(s);while self.undo.len()>48{self.undo.pop_front();}self.redo.clear();self.revision=self.next_revision;self.next_revision=self.next_revision.wrapping_add(1).max(1);}
+ fn snapshot(&self)->Snapshot{Snapshot{project:self.project.clone(),revision:self.revision,deep_bytes:deep_history_bytes(&self.project)}}
+ fn history_usage(&self)->usize{
+  let mut images=HashSet::new();let mut deforms=HashSet::new();
+  for p in std::iter::once(&self.project).chain(self.reference_return.iter().map(|p|&p.project)){
+   for t in p.textures.values(){images.insert(Arc::as_ptr(&t.png) as usize);}
+   for k in p.scene.animations.iter().flat_map(|a|&a.deform_tracks).flat_map(|t|&t.keys){deforms.insert(Arc::as_ptr(&k.value) as usize);}
+  }
+  let mut bytes=0usize;
+  for snapshot in self.undo.iter().chain(&self.redo).chain(self.reference_return.iter().flat_map(|p|p.undo.iter().chain(&p.redo))){
+   bytes=bytes.saturating_add(snapshot.deep_bytes);
+   for t in snapshot.project.textures.values(){if images.insert(Arc::as_ptr(&t.png) as usize){bytes=bytes.saturating_add(t.png.len());}}
+   for k in snapshot.project.scene.animations.iter().flat_map(|a|&a.deform_tracks).flat_map(|t|&t.keys){if deforms.insert(Arc::as_ptr(&k.value) as usize){bytes=bytes.saturating_add(k.value.len()*8);}}
+  }bytes
+ }
+ fn trim_history(&mut self){
+  while self.undo.len()+self.redo.len()+self.reference_return.as_ref().map_or(0,|p|p.undo.len()+p.redo.len())>48||self.history_usage()>HISTORY_BYTES{
+   if self.undo.pop_front().is_none(){if self.redo.is_empty(){break}self.redo.remove(0);}
+  }
+ }
+ fn push_undo(&mut self,s:Snapshot){self.undo.push_back(s);self.redo.clear();self.trim_history();if self.undo.is_empty(){self.say(tr("Undo memory budget reached"),true);}self.revision=self.next_revision;self.next_revision=self.next_revision.wrapping_add(1).max(1);}
  pub fn rebuild(&mut self)->Result<()>{
   self.rig=self.project.validate()?;self.mix_plan=None;self.draw=DrawList::new(&self.project.scene,&self.rig,self.skin.as_deref());self.pose_dirty=true;
   self.textures.retain(|name,(bytes,_)|self.project.textures.get(name).is_some_and(|t|Arc::ptr_eq(&t.png,bytes)));self.alpha_masks.retain(|name,_|self.textures.contains_key(name));self.texture_dirty=true;self.onion_cache=None;self.mesh_preview=None;self.mesh_edges=None;Ok(())
@@ -178,7 +225,7 @@ impl Editor{
   self.finish_gesture();let before=self.snapshot();
   if let Err(e)=op(&mut self.project){self.project=before.project;self.say(e,true);return false}
   self.project.synchronize_version();if self.project==before.project{return false}
-  if !structure&&(self.project.scene.advanced()||self.project.scene.requires_v3()){if let Err(e)=self.project.scene.validate(){self.project=before.project;self.say(e,true);return false}}
+  if !structure{if let Err(e)=self.project.scene.validate(){self.project=before.project;self.say(e,true);return false}}
   if structure||self.mode==Mode::Setup&&self.project.scene.animations.iter().any(|a|!a.deform_tracks.is_empty()){if let Err(e)=self.rebuild(){self.project=before.project;let _=self.rebuild();self.say(e,true);return false}}
   self.push_undo(before);self.mix_plan=None;self.pose_dirty=true;self.texture_dirty=true;true
  }
@@ -186,8 +233,8 @@ impl Editor{
  pub fn finish_gesture(&mut self){
   if let Some(s)=self.gesture.take(){self.project.synchronize_version();if self.project!=s.project{if let Err(e)=self.project.validate(){self.project=s.project;let _=self.rebuild();self.say(e,true);}else{self.push_undo(s);self.mix_plan=None;self.pose_dirty=true;if self.mode==Mode::Setup&&self.project.scene.animations.iter().any(|a|!a.deform_tracks.is_empty()){let _=self.rebuild();}}}}
  }
- pub fn undo(&mut self){self.finish_gesture();if let Some(s)=self.undo.pop_back(){let now=self.snapshot();self.redo.push(now);self.project=s.project;self.revision=s.revision;self.reconcile();}}
- pub fn redo(&mut self){self.finish_gesture();if let Some(s)=self.redo.pop(){let now=self.snapshot();self.undo.push_back(now);self.project=s.project;self.revision=s.revision;self.reconcile();}}
+ pub fn undo(&mut self){self.finish_gesture();if let Some(s)=self.undo.pop_back(){let now=self.snapshot();self.redo.push(now);self.project=s.project;self.revision=s.revision;self.trim_history();self.reconcile();}}
+ pub fn redo(&mut self){self.finish_gesture();if let Some(s)=self.redo.pop(){let now=self.snapshot();self.undo.push_back(now);self.project=s.project;self.revision=s.revision;self.trim_history();self.reconcile();}}
  fn reconcile(&mut self){
   if self.anim.as_ref().is_none_or(|id|self.project.scene.animation(id).is_none()){self.anim=self.project.scene.animations.first().map(|a|a.id.clone())}
   if self.skin.as_ref().is_some_and(|id|!self.project.scene.skins.iter().any(|s|s.id==*id)&&!self.project.scene.skin_sets.iter().any(|s|s.id==*id)){self.skin=mixing::active_skin(&self.project.scene).map(str::to_owned)}
@@ -208,7 +255,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
  pub fn set_bone_transform(&mut self,id:&str,t:Transform,properties:&[Property]){if self.mix_open{return}
   if !t.valid(){return}let Some(i)=self.rig.by_id.get(id).copied()else{return};
   if self.mode==Mode::Setup{self.project.scene.bones[i].rest=t}
-  else if let Some(aid)=self.anim.clone(){let time=self.time;let a=self.project.scene.animation_mut(&aid).unwrap();for &property in properties{let _=a.set_key(id,property,time,t.get(property));}}
+  else if let Some(aid)=self.anim.clone(){let time=self.time;let rest=self.project.scene.bones[i].rest;let a=self.project.scene.animation_mut(&aid).unwrap();for &property in properties{let _=a.author_key(id,property,time,t.get(property),rest.get(property));}}
   self.pose_dirty=true;
  }
  pub fn slot_state(&self,id:&str)->Option<SlotPose>{self.rig.slot_by_id.get(id).and_then(|&i|self.pose.slots.get(i)).copied()}
@@ -257,19 +304,36 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
   if let Some(k)=a.deform_tracks.get_mut(key.track.track).and_then(|t|t.keys.get_mut(key.key)){if let Some(v)=Arc::make_mut(&mut k.value).get_mut(index){*v=offset.to_array();self.pose_dirty=true;}}
  }
  pub fn key_pose(&mut self){if self.mix_open||self.mode!=Mode::Animate{return}if self.tool==Tool::Mesh{if let Some(id)=self.selected_attachment(){self.key_deform(&id,false);return}}if let Some(id)=self.selected_slot(){self.key_slot(&id);return}let Some(id)=self.selected_bone()else{return};let Some(t)=self.bone_transform(&id)else{return};if self.anim.is_none(){return}self.begin_gesture();self.set_bone_transform(&id,t,&Property::ALL);self.finish_gesture();}
- pub fn set_mode(&mut self,m:Mode){if self.mode!=m{if m==Mode::Setup{self.mix_open=false;}self.finish_gesture();self.mesh_outline.clear();self.mesh_preview=None;if m==Mode::Animate{if let Some(camera)=self.mesh_camera.take(){self.camera=camera;}}else if self.tool==Tool::Mesh{self.mesh_camera=Some(self.camera);self.camera.fit=true;self.mesh_op=MeshOp::Move;}self.mode=m;self.playing=false;self.pose_dirty=true;self.clear_timeline_selection();if m==Mode::Animate&&self.anim.is_none(){self.dialog=Some(Dialog::Animation);self.draft_name="Animation".into();self.draft_duration=2.;}}}
+ pub fn set_mode(&mut self,m:Mode){if self.mode!=m{if m==Mode::Setup{self.mix_open=false;}self.finish_gesture();self.mesh_outline.clear();self.mesh_preview=None;if m==Mode::Animate{if let Some(camera)=self.mesh_camera.take(){self.camera=camera;}}else if self.tool==Tool::Mesh{self.mesh_camera=Some(self.camera);self.camera.fit=true;self.mesh_op=MeshOp::Move;}self.mode=m;self.playing=false;self.pose_dirty=true;self.texture_dirty=true;self.clear_timeline_selection();if m==Mode::Animate&&self.anim.is_none(){self.dialog=Some(Dialog::Animation);self.draft_name="Animation".into();self.draft_duration=2.;}}}
  pub fn set_skin(&mut self,id:Option<Id>){self.skin=id;self.draw=DrawList::new(&self.project.scene,&self.rig,self.skin.as_deref());self.pose_dirty=true;self.texture_dirty=true;self.onion_cache=None;}
  fn dirty(&self)->bool{self.revision!=self.saved_revision||self.gesture.as_ref().is_some_and(|g|g.project!=self.project)}
  pub fn busy(&self)->bool{self.worker.is_some()}
- fn perform_pending(&mut self,ctx:&Context,a:Pending){
+ fn perform_pending(&mut self,ctx:&Context,mut a:Pending){
   self.playing=false;self.finish_gesture();
+  if matches!(a,Pending::CourseReference(_))&&self.reference_return.is_none(){self.do_pending(ctx,a);return}
+  if self.reference_return.is_some()&&!matches!(a,Pending::CourseReference(_)|Pending::ResumePractice|Pending::ResumeThen(_)){a=Pending::ResumeThen(Box::new(a));}
   if self.dirty(){self.dialog=Some(Dialog::Confirm(a));return}
   self.do_pending(ctx,a)
+ }
+ fn park_practice(&mut self){
+  if self.reference_return.is_some(){return}
+  let project=std::mem::replace(&mut self.project,Project::empty("Untitled",Canvas::default()));
+  self.reference_return=Some(ParkedPractice{project,path:self.path.take(),stamp:self.stamp.take(),revision:self.revision,saved_revision:self.saved_revision,next_revision:self.next_revision,
+   undo:std::mem::take(&mut self.undo),redo:std::mem::take(&mut self.redo),camera:self.camera,mode:self.mode,skin:self.skin.clone(),animation:self.anim.clone(),selection:self.selection.clone(),time:self.time,tool:self.tool,tree:self.tree,zoom:self.timeline_zoom,offset:self.timeline_offset,mix_open:self.mix_open,mix_id:self.mix_id.clone(),export_epoch:self.course_export_epoch,key:self.key,advanced_key:self.advanced_key,selected_keys:self.selected_keys.clone(),mesh_camera:self.mesh_camera,mesh_op:self.mesh_op,graph:self.graph});
+ }
+ fn resume_practice(&mut self){
+  if let Some(p)=self.reference_return.take(){
+   self.replace(p.project,p.path,p.stamp);self.revision=p.revision;self.saved_revision=p.saved_revision;self.next_revision=p.next_revision;self.undo=p.undo;self.redo=p.redo;self.camera=p.camera;self.mode=p.mode;self.skin=p.skin;self.anim=p.animation;self.selection=p.selection;self.time=p.time;self.tool=p.tool;self.tree=p.tree;self.timeline_zoom=p.zoom;self.timeline_offset=p.offset;self.mix_open=p.mix_open;self.mix_id=p.mix_id;self.course_export_epoch=p.export_epoch;self.mesh_camera=p.mesh_camera;self.mesh_op=p.mesh_op;self.graph=p.graph;self.reconcile();self.key=p.key;self.advanced_key=p.advanced_key;self.selected_keys=p.selected_keys;
+   if let Some(mut c)=self.learn.take(){c.reference_returned(self);self.learn=Some(c);}
+  }
  }
  fn do_pending(&mut self,ctx:&Context,a:Pending){match a{
   Pending::New=>{self.replace(Project::empty("Untitled",Canvas::default()),None,None);if let Some(mut c)=self.learn.take(){c.project_changed(self);self.learn=Some(c);}},
   Pending::Demo=>match course::Exercise::Klea.project(){Ok(p)=>{self.replace(p,None,None);if let Some(mut c)=self.learn.take(){c.project_changed(self);self.learn=Some(c);}},Err(e)=>self.say(e,true)},
-  Pending::CourseExercise(exercise)=>self.worker(ctx,"Open project",move||Reply::CourseOpen(exercise.project())),
+  Pending::CourseExercise(exercise)=>self.worker(ctx,"Open project",move||Reply::CourseOpen(exercise.project(),false)),
+  Pending::CourseReference(exercise)=>self.worker(ctx,"Open reference copy",move||Reply::CourseOpen(exercise.project(),true)),
+  Pending::ResumePractice=>self.resume_practice(),
+  Pending::ResumeThen(next)=>{self.resume_practice();self.perform_pending(ctx,*next);},
   Pending::Open=>self.worker(ctx,"Open project",||{
     let Some(path)=rfd::FileDialog::new().add_filter("Ply / Smock",&["ply","json"]).pick_file()else{return Reply::Cancelled};
     Reply::Open(open_source(&path))
@@ -278,7 +342,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
   Pending::Quit=>{self.quit=true;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
  }}
  fn replace(&mut self,p:Project,path:Option<PathBuf>,stamp:Option<FileStamp>){
-  self.project=p;self.path=path;self.stamp=stamp;self.revision=0;self.saved_revision=0;self.next_revision=1;self.undo.clear();self.redo.clear();self.gesture=None;self.camera.fit=true;self.textures.clear();self.alpha_masks.clear();self.mode=Mode::Setup;self.mesh_preview=None;self.mesh_outline.clear();self.mesh_camera=None;self.tool=Tool::Select;self.time=0.;self.playing=false;self.skin=mixing::active_skin(&self.project.scene).map(str::to_owned);self.mix_open=false;self.mix_id=None;self.mix_plan=None;self.anim=self.project.scene.animations.first().map(|a|a.id.clone());self.selection=self.project.scene.bones.first().map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);self.reconcile();self.say("",false);self.course_doc_epoch=self.course_doc_epoch.wrapping_add(1);
+  self.project=p;self.path=path;self.stamp=stamp;self.revision=0;self.saved_revision=0;self.next_revision=1;self.undo.clear();self.redo.clear();self.gesture=None;self.camera.fit=true;self.textures.clear();self.alpha_masks.clear();self.preview_desired.clear();self.preview_lru.clear();self.preview_failed.clear();self.mode=Mode::Setup;self.mesh_preview=None;self.mesh_outline.clear();self.mesh_camera=None;self.tool=Tool::Select;self.time=0.;self.playing=false;self.skin=mixing::active_skin(&self.project.scene).map(str::to_owned);self.mix_open=false;self.mix_id=None;self.mix_plan=None;self.anim=self.project.scene.animations.first().map(|a|a.id.clone());self.selection=self.project.scene.bones.first().map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);self.reconcile();self.say("",false);self.course_doc_epoch=self.course_doc_epoch.wrapping_add(1);
  }
  fn worker(&mut self,ctx:&Context,label:&'static str,f:impl FnOnce()->Reply+Send+'static){
   if self.worker.is_some(){return}self.finish_gesture();self.playing=false;let (tx,rx)=mpsc::channel();let c=ctx.clone();
@@ -291,7 +355,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
   if let Some(r)=res{self.worker=None;match r{
    Reply::Cancelled=>{self.after_save=None},
    Reply::Open(Ok((p,path,stamp)))=>{self.replace(p,path,stamp);if let Some(mut c)=self.learn.take(){c.project_changed(self);self.learn=Some(c);}},
-   Reply::CourseOpen(Ok(p))=>{self.replace(p,None,None);if let Some(mut c)=self.learn.take(){c.start_live(self,true);self.learn=Some(c);}},
+   Reply::CourseOpen(Ok(p),reference)=>{if reference{self.park_practice();}self.replace(p,None,None);if let Some(mut c)=self.learn.take(){if reference{c.reference_opened();}else{c.start_live(self,true);}self.learn=Some(c);}},
    Reply::Save(Ok((path,stamp,rev)))=>{self.path=Some(path);self.stamp=Some(stamp);self.saved_revision=rev;self.say(tr("Project saved"),false);if let Some(p)=self.after_save.take(){self.do_pending(ctx,p)}},
    Reply::Import(Ok((name,t,bone_or_slot,alt)))=>{
     if alt{let Some(slot)=bone_or_slot else{return};let mut result=None;if self.edit(true,|p|{result=Some(p.add_alternate(&slot,name,t)?);Ok(())}){if let Some(a)=result{self.set_selection(Selection::Attachment(a));}}}
@@ -302,7 +366,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
    Reply::Export(kind,Ok(s))=>{if kind==0{self.course_export_epoch=self.course_export_epoch.wrapping_add(1);}self.say(s,false)},
    Reply::MeshAuto(Ok((id,m,fallback)))=>{self.request_mesh(id,Some(m));if fallback{if matches!(self.dialog,Some(Dialog::MeshReplace)){self.pending_mesh_fallback=true;}else{self.say(tr("Auto-fit used a regular grid to avoid poor triangles."),false);}}},
    Reply::Refresh(Ok((p,r,i)))=>{let info=format!("{} {} · {} {}{}",r.updated,tr("updated"),r.added,tr("added"),if r.missing.is_empty(){String::new()}else{format!(" · {} {}",r.missing.len(),tr("missing; retained"))});self.edit(true,|old|{*old=p;Ok(())});let mut detail=info;if !r.resized.is_empty(){detail.push_str(&format!(" · {}: {}",tr("Resized textures"),r.resized.join(", ")));self.selected_link=i;}if !r.moved.is_empty(){detail.push_str(&format!(" · {}: {}",tr("Crop origin changed; rig anchor retained"),r.moved.join(", ")));}self.say(detail,!r.resized.is_empty()||!r.missing.is_empty()||!r.moved.is_empty());},
-   Reply::Open(Err(e))|Reply::CourseOpen(Err(e))|Reply::Import(Err(e))|Reply::MeshAuto(Err(e))|Reply::Export(_,Err(e))|Reply::Refresh(Err(e))|Reply::Save(Err(e))=>{self.after_save=None;self.say(e,true)}
+   Reply::Open(Err(e))|Reply::CourseOpen(Err(e),_)|Reply::Import(Err(e))|Reply::MeshAuto(Err(e))|Reply::Export(_,Err(e))|Reply::Refresh(Err(e))|Reply::Save(Err(e))=>{self.after_save=None;self.say(e,true)}
   }}
  }
  pub fn save(&mut self,ctx:&Context,as_new:bool){
@@ -342,6 +406,15 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
  }
  pub fn refresh_link(&mut self,ctx:&Context,i:usize,resize:bool){
   let mut p=self.project.clone();self.worker(ctx,"Refresh Smock link",move||Reply::Refresh(document::refresh_smock(&mut p,i,resize).map(|r|(p,r,i))))
+ }
+ pub fn relink_smock(&mut self,ctx:&Context,i:usize){
+   let mut p=self.project.clone();self.worker(ctx,"Relink Smock source",move||{
+    let Some(path)=rfd::FileDialog::new().add_filter("Smock manifest",&["json"]).pick_file()else{return Reply::Cancelled};
+    Reply::Refresh(document::relink_smock(&mut p,i,&path).map(|r|(p,r,i)))
+   })
+ }
+ pub fn unlink_smock(&mut self,i:usize){
+  self.edit(true,|p|{if i>=p.links.len(){return Err("Unknown Smock link.".into())}p.links.remove(i);Ok(())});
  }
  pub fn open_smock(&mut self,i:usize){
   let Some(src)=self.project.links.get(i).and_then(|l|l.source_project.clone())else{self.say(tr("No Smock source linked"),true);return};
@@ -399,27 +472,87 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
  }
  fn tick(&mut self,ctx:&Context){
   if self.playing&&self.mode==Mode::Animate{
-   let dt=self.frame_time.elapsed().as_secs_f32().min(0.1);self.frame_time=Instant::now();let prev=self.time;
-   if self.mix_open{if let Some(m)=self.selected_mix(){let d=m.duration;let looping=m.looping;let mut next=prev+dt;let finished=!looping&&next>d;if next>d{if looping{next=next.rem_euclid(d)}else{next=d;}}
-    let event=self.mix_plan.as_ref().and_then(|p|p.last_event(&self.project.scene,m,prev,next,looping)).map(|(i,e)|format!("{} {} · {} · {}",tr("Layer"),i+1,e.name,e.value));
+   let dt=self.frame_time.elapsed().as_secs_f32();self.frame_time=Instant::now();let prev=self.time;
+   if self.mix_open{if let Some(m)=self.selected_mix(){let d=m.duration;let looping=m.looping;let mut next=prev+dt;let finished=!looping&&next>d;if next>=d{if looping{next=next.rem_euclid(d)}else{next=d;}}
+    let event=self.mix_plan.as_ref().and_then(|p|if looping&&prev+dt>=d{
+      p.last_event(&self.project.scene,m,-0.001,next,false).or_else(||p.last_event(&self.project.scene,m,if dt>=d{-0.001}else{prev},d,false))
+     }else{p.last_event(&self.project.scene,m,prev,next,false)}).map(|(i,e)|format!("{} {} · {} · {}",tr("Layer"),i+1,e.name,e.value));
     if finished{self.playing=false}self.time=next;self.pose_dirty=true;if let Some(event)=event{self.say(event,false)}
    }else{self.playing=false;}}
    else if let Some(a)=self.current_animation(){let duration=a.duration;let looping=a.looping;let mut next=prev+dt;
-    if next>duration{if looping{next=next.rem_euclid(duration)}else{next=duration;self.playing=false;}}
-    let event=self.current_animation().and_then(|a|crossed_events(a,prev,next,looping).last().map(|e|format!("{} · {}",e.name,e.value)));self.time=next;self.pose_dirty=true;if let Some(e)=event{self.say(e,false)}
+    if next>=duration{if looping{next=next.rem_euclid(duration)}else{next=duration;self.playing=false;}}
+    let event=self.current_animation().and_then(|a|{let last=if looping&&prev+dt>=duration{
+      crossed_events(a,-0.001,next,false).last().copied().or_else(||crossed_events(a,if dt>=duration{-0.001}else{prev},duration,false).last().copied())
+     }else{crossed_events(a,prev,next,false).last().copied()};last.map(|e|format!("{} · {}",e.name,e.value))});self.time=next;self.pose_dirty=true;if let Some(e)=event{self.say(e,false)}
    }else{self.playing=false}ctx.request_repaint_after(Duration::from_millis(16));
   }else{self.frame_time=Instant::now()}
   self.ensure_pose();
  }
+ pub(super) fn preview_status(&self)->Option<&'static str>{
+  let names=self.draw.items.iter().filter(|d|d.visible&&d.color[3]>0.).map(|d|self.project.scene.attachments[d.attachment].texture.as_str());
+  let selected=if self.tool==Tool::Mesh{self.selected_attachment().and_then(|id|self.project.scene.attachment(&id)).map(|a|a.texture.as_str())}else{None};
+  let mut missing=false;for n in names.chain(selected){if !self.textures.contains_key(n){if self.preview_failed.contains_key(n){return Some(tr("Artwork preview unavailable"))}missing=true;}}
+  missing.then(||tr("Loading artwork…"))
+ }
  fn prepare_textures(&mut self,ctx:&Context){
-  if !std::mem::take(&mut self.texture_dirty){return}
-  let mut names:Vec<_>=self.draw.items.iter().filter(|d|d.visible||self.onion).map(|d|self.project.scene.attachments[d.attachment].texture.clone()).collect();
-  if self.mesh_active(){if let Some(a)=self.selected_attachment().and_then(|id|self.project.scene.attachment(&id)){names.push(a.texture.clone());}}
-  if self.onion&&self.mode==Mode::Animate{if let Some(a)=self.current_animation(){let dt=1./self.fps.max(1)as f32;
-   for tr in &a.attachment_tracks{for time in [(self.time-dt).max(0.),(self.time+dt).min(a.duration)]{if let Some(Some(id))=sample_discrete(&tr.keys,time){if let Some(attachment)=self.project.scene.attachment(id){names.push(attachment.texture.clone())}}}}
+  if std::mem::take(&mut self.texture_dirty){
+   let mut names:Vec<_>=self.draw.items.iter().filter(|d|d.visible||self.onion).map(|d|self.project.scene.attachments[d.attachment].texture.clone()).collect();
+   if self.tool==Tool::Mesh{if let Some(a)=self.selected_attachment().and_then(|id|self.project.scene.attachment(&id)){names.push(a.texture.clone());}}
+   if self.onion&&self.mode==Mode::Animate{if let Some(a)=self.current_animation(){let dt=1./self.fps.max(1)as f32;
+    for tr in &a.attachment_tracks{for time in [(self.time-dt).max(0.),(self.time+dt).min(a.duration)]{if let Some(Some(id))=sample_discrete(&tr.keys,time){if let Some(attachment)=self.project.scene.attachment(id){names.push(attachment.texture.clone())}}}}
+   }}
+   names.sort();names.dedup();
+   let max=ctx.input(|i|i.max_texture_side).clamp(1,8192)as u32;
+   let required:Vec<_>=names.into_iter().filter_map(|n|self.project.textures.get(&n).map(|t|(n,preview_dimensions(t.width,t.height,1.,max)))).collect();
+   let total=required.iter().map(|(_,s)|s[0]as u64*s[1]as u64).sum::<u64>();
+   let scale=(PREVIEW_PIXELS as f64/total.max(1)as f64).sqrt().min(1.);
+   self.preview_desired=required.into_iter().map(|(n,s)|(n,preview_dimensions(s[0],s[1],scale,max))).collect();
+   // Prewarm swaps only in leftover space: an animation with thousands of
+   // alternate sprites must not downsample the artwork that is visible now.
+   let mut used=self.preview_desired.values().map(|s|s[0]as u64*s[1]as u64).sum::<u64>();
+   if self.mode==Mode::Animate&&used<PREVIEW_PIXELS{
+    let selected=self.selected_mix().filter(|_|self.mix_open);let mut warm=std::collections::BTreeSet::new();
+    for a in self.project.scene.animations.iter().filter(|a|if let Some(m)=selected{m.layers.iter().any(|l|l.references(&a.id))}else{self.anim.as_ref()==Some(&a.id)}){
+     for tr in &a.attachment_tracks{for key in &tr.keys{if let Some(att)=key.value.as_deref().and_then(|id|self.project.scene.attachment(id)){warm.insert(att.texture.as_str());}}}
+    }
+    for n in warm{if self.preview_desired.contains_key(n){continue}if let Some(t)=self.project.textures.get(n){let size=preview_dimensions(t.width,t.height,1.,max);let pixels=size[0]as u64*size[1]as u64;if used+pixels<=PREVIEW_PIXELS{used+=pixels;self.preview_desired.insert(n.to_owned(),size);}}}
+   }
+   self.preview_failed.retain(|n,(b,size)|self.preview_desired.get(n)==Some(size)&&self.project.textures.get(n).is_some_and(|t|Arc::ptr_eq(&t.png,b)));
+   self.textures.retain(|n,(b,h)|self.project.textures.get(n).is_some_and(|t|Arc::ptr_eq(&t.png,b))&&self.preview_desired.get(n).is_none_or(|size|h.resolution()==[size[0]as usize,size[1]as usize]));
+   self.preview_lru.retain(|n|self.textures.contains_key(n)&&!self.preview_desired.contains_key(n));
+   self.preview_lru.extend(self.preview_desired.keys().filter(|n|self.textures.contains_key(*n)).cloned());
+  }
+  let ready=self.preview_job.as_ref().map(|j|j.rx.try_recv());
+  if let Some(result)=ready{match result{
+   Ok(result)=>{let job=self.preview_job.take().unwrap();
+    if self.preview_desired.get(&job.name)==Some(&job.size)&&self.project.textures.get(&job.name).is_some_and(|t|Arc::ptr_eq(&t.png,&job.bytes)){
+     match result{Ok((img,mask))=>{
+      let pixels=job.size[0]as u64*job.size[1]as u64;
+      let mut current=self.textures.values().map(|(_,h)|{let s=h.resolution();s[0]as u64*s[1]as u64}).sum::<u64>();
+      while current+pixels>PREVIEW_PIXELS{
+       let Some(i)=self.preview_lru.iter().position(|n|!self.preview_desired.contains_key(n))else{break};let n=self.preview_lru.remove(i).unwrap();
+       if let Some((_,h))=self.textures.remove(&n){let s=h.resolution();current-=s[0]as u64*s[1]as u64;}self.alpha_masks.remove(&n);
+      }
+      // Avoid unbounded allocation even at an extremely small preview scale.
+      if current+pixels<=PREVIEW_PIXELS{
+       let h=ctx.load_texture(&job.name,egui::ColorImage::from_rgba_unmultiplied([img.width()as usize,img.height()as usize],img.as_raw()),egui::TextureOptions::LINEAR);
+       self.alpha_masks.insert(job.name.clone(),mask);self.textures.insert(job.name.clone(),(job.bytes,h));self.preview_lru.push_back(job.name);
+      }else{self.preview_failed.insert(job.name,(job.bytes,job.size));self.say(tr("Preview texture budget reached"),true);}
+     },Err(err)=>{self.preview_failed.insert(job.name,(job.bytes,job.size));self.say(err,true)}}
+    }
+   },Err(mpsc::TryRecvError::Disconnected)=>{if let Some(job)=self.preview_job.take(){if self.preview_desired.get(&job.name)==Some(&job.size)&&self.project.textures.get(&job.name).is_some_and(|t|Arc::ptr_eq(&t.png,&job.bytes)){self.preview_failed.insert(job.name,(job.bytes,job.size));self.say(tr("Preview decode failed"),true);}}},Err(mpsc::TryRecvError::Empty)=>{}
   }}
-  for n in names{let Some(t)=self.project.textures.get(&n)else{continue};if self.textures.get(&n).is_some_and(|(b,_)|Arc::ptr_eq(b,&t.png)){continue}
-   match t.decode(){Ok(img)=>{self.alpha_masks.insert(n.clone(),mesh_edit::AlphaMask::from_image(&img));let h=ctx.load_texture(&n,egui::ColorImage::from_rgba_unmultiplied([img.width()as usize,img.height()as usize],img.as_raw()),egui::TextureOptions::LINEAR);self.textures.insert(n,(t.png.clone(),h));},Err(e)=>self.say(e,true)}
+  self.alpha_masks.retain(|n,_|self.textures.contains_key(n));
+  if self.preview_job.is_none(){
+   let visible:HashSet<_>=self.draw.items.iter().filter(|d|d.visible&&d.color[3]>0.).map(|d|self.project.scene.attachments[d.attachment].texture.as_str()).collect();
+   let next=self.preview_desired.iter().filter(|(n,_)|!self.textures.contains_key(*n)&&!self.preview_failed.contains_key(*n)).min_by_key(|(n,_)|!visible.contains(n.as_str())).map(|(n,s)|(n.clone(),*s));
+   if let Some((name,size))=next{if let Some(t)=self.project.textures.get(&name).cloned(){
+    let bytes=t.png.clone();let (tx,rx)=mpsc::sync_channel(1);let c=ctx.clone();
+    match std::thread::Builder::new().name("ply-preview-decode".into()).spawn(move||{
+     let result=t.decode().map(|img|{let img=if [img.width(),img.height()]==size{img}else{image::imageops::resize(&img,size[0],size[1],image::imageops::FilterType::Triangle)};let mask=mesh_edit::AlphaMask::from_image(&img);(img,mask)});
+     let _=tx.send(result);c.request_repaint();
+    }){Ok(_)=>self.preview_job=Some(PreviewJob{name,bytes,size,rx}),Err(err)=>{self.preview_failed.insert(name,(bytes,size));self.say(err.to_string(),true);}}
+   }}
   }
  }
  fn header(&mut self,ui:&mut Ui,ctx:&Context){
@@ -478,7 +611,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
    ui.horizontal(|ui|{ui.label(egui::RichText::new(name).font(bold(17.)).color(t.text));ui.with_layout(Layout::right_to_left(Align::Center),|ui|{if icon(ui,icons::X,false,28.,tr("Cancel"),"Esc").clicked(){close=true;}});});
    rule(ui);
    match d{
-    Dialog::Confirm(a)=>{note(ui,tr("Save changes before continuing?"));ui.horizontal(|ui|{if button(ui,tr("Save"),true).clicked(){self.after_save=Some(a.clone());self.save(ctx,false);close=true}if button(ui,tr("Discard"),false).clicked(){self.do_pending(ctx,a.clone());close=true}if button(ui,tr("Cancel"),false).clicked(){close=true}});}
+    Dialog::Confirm(a)=>{note(ui,tr("Save changes before continuing?"));ui.horizontal(|ui|{if button(ui,tr("Save"),true).clicked(){self.after_save=Some(a.clone());self.save(ctx,false);close=true}if button(ui,tr("Discard"),false).clicked(){self.dialog=None;self.do_pending(ctx,a.clone());close=self.dialog.is_none()}if button(ui,tr("Cancel"),false).clicked(){close=true}});}
     Dialog::Animation=>{ui.label(tr("Name"));ui.text_edit_singleline(&mut self.draft_name);ui.horizontal(|ui|{ui.label(tr("Duration (s)"));ui.add(egui::DragValue::new(&mut self.draft_duration).range(0.01..=3600.).speed(0.1));});if button(ui,tr("Create"),true).clicked(){let name=self.draft_name.trim().to_owned();let d=self.draft_duration;let mut id=None;if self.edit(true,|p|{id=Some(p.add_animation(if name.is_empty(){"Animation"}else{&name},d)?);Ok(())}){self.anim=id;self.mode=Mode::Animate;self.time=0.;self.pose_dirty=true;close=true}}}
     Dialog::Ik=>{note(ui,tr("Select a connected upper and lower bone, and an independent target."));let mut opts=vec![(None,tr("Choose bone").to_owned())];opts.extend(self.project.scene.bones.iter().map(|b|(Some(b.id.clone()),b.name.clone())));
      for(label,id,v)in [(tr("Upper"),"ik-u",&mut self.draft_upper),(tr("Lower"),"ik-l",&mut self.draft_lower),(tr("Target"),"ik-t",&mut self.draft_target)]{ui.horizontal(|ui|{ui.label(label);combo(ui,id,v,&opts,190.);});}
@@ -578,7 +711,7 @@ impl eframe::App for Editor{
      }
     }}
     self.learn=Some(c);
-    if let Some(a)=action{match a{course::Action::Close=>{self.learn_open=false;ctx.request_repaint();},course::Action::Open(exercise)=>{self.perform_pending(&ctx,Pending::CourseExercise(exercise));ctx.request_repaint();}}}
+    if let Some(a)=action{match a{course::Action::Close=>{self.learn_open=false;ctx.request_repaint();},course::Action::Open(exercise)=>{self.perform_pending(&ctx,Pending::CourseExercise(exercise));ctx.request_repaint();},course::Action::Reference(exercise)=>{self.perform_pending(&ctx,Pending::CourseReference(exercise));ctx.request_repaint();},course::Action::ResumePractice=>{self.perform_pending(&ctx,Pending::ResumePractice);ctx.request_repaint();}}}
    }
   }
 
@@ -594,4 +727,58 @@ pub fn run(open:Option<PathBuf>,dark:bool,vi:bool)->Result<()>{
  let v=egui::ViewportBuilder::default().with_app_id("io.github.quangapp.Ply").with_icon(icon).with_title("Ply").with_inner_size([1360.,850.]).with_min_inner_size([820.,560.]).with_decorations(false).with_drag_and_drop(true);
  let o=eframe::NativeOptions{viewport:v,renderer:eframe::Renderer::Glow,multisampling:0,persist_window:false,centered:true,..Default::default()};
  eframe::run_native("Ply",o,Box::new(move|cc|Ok(Box::new(Editor::new(cc,open,dark,vi))))).map_err(|e|e.to_string())
+}
+
+#[cfg(test)]
+mod hardening_tests {
+ use super::*;
+ fn test_editor()->(Context,Editor,eframe::Frame){
+  let ctx=Context::default();let cc=eframe::CreationContext::_new_kittest(ctx.clone());
+  let mut e=Editor::new(&cc,None,true,false);
+  let mut project=Project::empty("UI fixture",Canvas{width:64,height:64});let root=project.scene.bones[0].id.clone();
+  for i in 0..2{let t=Texture::from_rgba(image::RgbaImage::from_pixel(16,16,image::Rgba([50+i*50,90,130,255]))).unwrap();project.add_image(format!("Part {i}"),&root,t,Transform::at(i as f32*16.,0.,0.),true).unwrap();}
+  let a=project.add_animation("Practice",2.).unwrap();project.scene.animation_mut(&a).unwrap().set_key(&root,Property::X,0.,0.).unwrap();
+  e.replace(project,None,None);(ctx,e,eframe::Frame::_new_kittest())
+ }
+ fn frame(ctx:&Context,e:&mut Editor,frame:&mut eframe::Frame,size:Vec2,events:Vec<egui::Event>)->Rect{
+  let screen=Rect::from_min_size(pos2(0.,0.),size);let mut bounds=screen;
+  let mut output=ctx.run_ui(egui::RawInput{screen_rect:Some(screen),events,..Default::default()},|ui|{
+   bounds=ui.max_rect();eframe::App::ui(e,ui,frame);
+  });
+  output.textures_delta.clear();
+  let primitives=ctx.tessellate(output.shapes,output.pixels_per_point);
+  assert!(!primitives.is_empty());
+  for item in primitives{if let egui::epaint::Primitive::Mesh(mesh)=item.primitive{
+   assert!(mesh.vertices.iter().all(|v|v.pos.x.is_finite()&&v.pos.y.is_finite()));
+  }}
+  bounds
+ }
+ fn click(ctx:&Context,e:&mut Editor,f:&mut eframe::Frame,size:Vec2,p:Pos2){
+  frame(ctx,e,f,size,vec![egui::Event::PointerMoved(p),egui::Event::PointerButton{pos:p,button:egui::PointerButton::Primary,pressed:true,modifiers:egui::Modifiers::NONE}]);
+  frame(ctx,e,f,size,vec![egui::Event::PointerButton{pos:p,button:egui::PointerButton::Primary,pressed:false,modifiers:egui::Modifiers::NONE}]);
+ }
+ #[test]fn actual_editor_timeline_button_and_reference_return_at_compact_width(){
+  let (ctx,mut e,mut f)=test_editor();let size=vec2(820.,516.);
+  let rect=frame(&ctx,&mut e,&mut f,size,vec![]);
+  let plus=pos2(rect.right()-7.-125.+35.,rect.bottom()-4.-26.+2.+11.);
+  click(&ctx,&mut e,&mut f,size,plus);
+  assert_eq!(e.timeline_zoom,2.,"actual compact timeline + control is reachable");
+  let fit=plus+vec2(24.,0.);click(&ctx,&mut e,&mut f,size,fit);assert_eq!(e.timeline_zoom,1.);
+  e.edit(false,|p|{p.name="Unsaved practice".into();Ok(())});assert!(e.dirty());
+  e.timeline_zoom=4.;e.timeline_offset=0.3;let revision=e.revision;let undo=e.undo.len();let project=e.project.clone();
+  e.park_practice();e.replace(Project::empty("Reference",Canvas::default()),None,None);
+  e.resume_practice();
+  assert_eq!(e.project,project);assert_eq!(e.revision,revision);assert!(e.dirty());assert_eq!(e.undo.len(),undo);assert_eq!(e.timeline_zoom,4.);assert_eq!(e.timeline_offset,0.3);
+  e.tree=Tree::Assets;frame(&ctx,&mut e,&mut f,size,vec![]);
+  for _ in 0..120{if e.preview_status().is_none(){break}std::thread::sleep(Duration::from_millis(5));frame(&ctx,&mut e,&mut f,size,vec![]);}
+  assert!(e.preview_status().is_none());assert_eq!(e.textures.len(),2);assert_eq!(e.alpha_masks.len(),2);
+ }
+ #[test]fn preview_and_shared_history_budgets_are_bounded(){
+  let (_,mut e,_)=test_editor();
+  assert_eq!(preview_dimensions(8192,4096,0.5,2048),[2048,1024]);
+  let mut s=e.snapshot();s.deep_bytes=HISTORY_BYTES/2+1;
+  e.undo.push_back(s.clone());e.undo.push_back(s.clone());e.trim_history();assert_eq!(e.undo.len(),1);
+  e.park_practice();e.replace(Project::empty("Reference",Canvas::default()),None,None);
+  e.undo.push_back(s);e.trim_history();assert!(e.undo.is_empty(),"parked and reference history share one budget");assert_eq!(e.reference_return.as_ref().unwrap().undo.len(),1);
+ }
 }

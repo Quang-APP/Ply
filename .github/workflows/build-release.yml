@@ -159,12 +159,14 @@ jobs:
           echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  $RUNNER_TEMP/$file" | sha256sum --check -
           unzip -q "$RUNNER_TEMP/$file" -d "$RUNNER_TEMP/godot"
           "$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64" --version
+      - name: Rust exporter toolchain
+        run: rustup update stable
       - name: Verify clean import, runtime transitions, paths, constraints and real pixels
         shell: bash
         run: |
           set -euo pipefail
           export GODOT_BIN="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
-          export PLY_PIXEL_QA=1 LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2
+          export PLY_PIXEL_QA=1 PLY_REGENERATE=1 LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2
           xvfb-run -a -s "-screen 0 1280x720x24" bash godot/tests/verify.sh
   release:
     if: github.ref == 'refs/heads/main'

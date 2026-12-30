@@ -53,3 +53,14 @@ fn draw_cache_matches_reference_and_runtime_rejects_bad_inputs(){
  let mut bad=p.scene.clone();let a=bad.attachments.iter_mut().find(|a|a.mesh.is_some()).unwrap();a.mesh.as_mut().unwrap().triangles[0]=999999;assert!(bad.validate().is_err());
  let cache=document::RasterCache::new(&p).unwrap();let img=document::render(&p,&rig,&pose,None,&cache).unwrap();assert!(img.pixels().any(|x|x[3]>0));
 }
+
+#[test]
+fn authoring_midclip_key_preserves_rest_and_existing_keys() {
+ let mut a=Animation::new("a".into(),"Practice".into(),2.);
+ a.author_key("bone",Property::X,1.,8.,2.).unwrap();
+ let t=a.track("bone",Property::X).unwrap();assert_eq!(t.keys.len(),2);assert_eq!(t.sample(0.),Some(2.));assert_eq!(t.sample(0.5),Some(5.));
+ a.author_key("bone",Property::X,2.,2.,2.).unwrap();
+ let before=a.clone();assert!(a.move_key(0,2,1.).is_err());assert_eq!(a,before,"collision must not delete either key");
+ // Original importer sampling semantics remain unchanged.
+ let mut imported=Animation::new("i".into(),"Source".into(),2.);imported.set_key("bone",Property::X,1.,8.).unwrap();assert_eq!(imported.track("bone",Property::X).unwrap().sample(0.),Some(8.));
+}

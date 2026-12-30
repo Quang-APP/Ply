@@ -248,12 +248,19 @@ impl Animation {
         let tr=self.tracks.iter_mut().find(|t|t.bone==bone&&t.property==property).unwrap();
         tr.set_key(time,value);Ok(())
     }
+    /// Authoring-only helper: preserve the rest pose before a first mid-clip key.
+    /// Existing imported sparse-track sampling semantics are deliberately unchanged.
+    pub fn author_key(&mut self,bone:&str,property:Property,time:f32,value:f32,rest:f32)->Result<()>{
+        key_time(time,self.duration)?;if !finite(value)||!finite(rest){return Err("Invalid key value.".into())}
+        if time>EPS&&self.track(bone,property).is_none_or(|t|t.keys.is_empty()){self.set_key(bone,property,0.,rest)?;}
+        self.set_key(bone,property,time,value)
+    }
     pub fn move_key(&mut self,track:usize,key:usize,time:f32)->Result<usize>{
         if !finite(time)||time<0.||time>self.duration{return Err("Key is outside the animation range.".into())}
         let t=self.tracks.get_mut(track).ok_or("Missing track")?;
         if key>=t.keys.len(){return Err("Missing key".into())}
+        if t.keys.iter().enumerate().any(|(i,x)|i!=key&&(x.time-time).abs()<EPS){return Err("Another key already occupies this time.".into())}
         let mut k=t.keys.remove(key);k.time=time;
-        let duplicate=t.keys.iter().position(|x|(x.time-time).abs()<EPS);if let Some(i)=duplicate{t.keys.remove(i);}
         let i=t.keys.partition_point(|x|x.time<time);t.keys.insert(i,k);Ok(i)
     }
     pub fn duration_set(&mut self,duration:f32)->Result<()>{

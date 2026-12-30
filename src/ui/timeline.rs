@@ -31,7 +31,7 @@ fn header(e:&mut Editor,ui:&mut Ui,ctx:&Context,r:Rect){
    if !narrow&&icon(ui,icons::END,false,27.,tr("Last frame"),"").clicked(){jump(e,2)}
   });divider(ui);
   let mut anim=e.anim.clone();let mut opts=vec![(None,tr("No animation").into())];opts.extend(e.project.scene.animations.iter().map(|a|(Some(a.id.clone()),a.name.clone())));
-  if combo(ui,"animation-clip",&mut anim,&opts,if compact{96.}else{112.}){e.anim=anim;e.time=0.;e.playing=false;e.pose_dirty=true;e.clear_timeline_selection();e.timeline_offset=0.;}
+  if combo(ui,"animation-clip",&mut anim,&opts,if compact{96.}else{112.}){e.anim=anim;e.time=0.;e.playing=false;e.pose_dirty=true;e.texture_dirty=true;e.clear_timeline_selection();e.timeline_offset=0.;}
   if icon(ui,icons::PLUS,false,26.,tr("New animation"),"").clicked(){e.draft_name=format!("Animation {}",e.project.scene.animations.len()+1);e.draft_duration=2.;e.dialog=Some(Dialog::Animation);}
   if !narrow{if let Some(id)=e.anim.clone(){
    if let Some(a)=e.current_animation(){let looped=a.looping;let mut d=a.duration;
@@ -84,7 +84,7 @@ fn header(e:&mut Editor,ui:&mut Ui,ctx:&Context,r:Rect){
 fn grid_ticks(axis:&Axis)->f32{let px=(axis.right-axis.left)/axis.span.max(0.001);let mut step=0.05;for s in [0.1,0.2,0.5,1.,2.,5.,10.,20.,60.,120.,300.,600.]{if step*px>=55.{break}step=s;}step}
 fn ruler(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis){
  let t=theme();let p=ui.painter();p.rect_filled(r,0.,t.raised);let step=grid_ticks(axis);let mut time=(axis.start/step).floor()*step;
- while time<=axis.start+axis.span+step&&time<=e.duration()+0.0001{let x=axis.x(time);if x>=axis.left&&x<=axis.right{p.line_segment([pos2(x,r.bottom()-8.),pos2(x,r.bottom())],Stroke::new(1.,t.dim));p.text(pos2(x+3.,r.top()+3.),Align2::LEFT_TOP,format!("{time:.2}"),font(11.),t.dim);}time+=step}
+ while time<=axis.start+axis.span+step&&time<=e.duration()+0.0001{let x=axis.x(time);if x>=axis.left&&x<=axis.right{p.line_segment([pos2(x,r.bottom()-8.),pos2(x,r.bottom())],Stroke::new(1.,t.dim));let label=p.layout_no_wrap(format!("{time:.2}"),font(11.),t.dim);if x+3.+label.size().x<=r.right(){p.galley(pos2(x+3.,r.top()+3.),label,t.dim);}}time+=step}
  let at=axis.x(e.time);if at>=axis.left&&at<=axis.right{p.line_segment([pos2(at,r.top()),pos2(at,r.bottom())],Stroke::new(1.4,t.on));p.add(egui::Shape::convex_polygon(vec![pos2(at-4.,r.top()),pos2(at+4.,r.top()),pos2(at,r.top()+7.)],t.on,Stroke::NONE));}
  let resp=ui.interact(r,egui::Id::unique("timeline-ruler"),egui::Sense::click_and_drag());
  if resp.clicked()||resp.dragged(){if let Some(p)=resp.interact_pointer_pos(){e.playing=false;e.set_time(e.snap_time(axis.time(p.x)));}}
@@ -229,18 +229,22 @@ fn graph(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,labels:f32){
   }
  }}
 }
+fn timeline_zoom(e:&mut Editor,scale:f32,anchor:f32,fraction:f32){
+ let d=e.duration();e.timeline_zoom=(e.timeline_zoom*scale).clamp(1.,64.);let span=d/e.timeline_zoom;
+ e.timeline_offset=(anchor-fraction.clamp(0.,1.)*span).clamp(0.,(d-span).max(0.));
+}
 pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect,ctx:&Context){
  let t=theme();let h=34.;let head=Rect::from_min_max(r.min,pos2(r.right(),r.top()+h));{let mut c=child(ui,"timeline-header",head);header(e,&mut c,ctx,r);}
  if e.timeline_collapsed{return}
  let label_width=197f32.min(r.width()*0.25);
- let body=Rect::from_min_max(pos2(r.left(),head.bottom()+3.),pos2(r.right(),r.bottom()-18.));
+ let body=Rect::from_min_max(pos2(r.left(),head.bottom()+3.),pos2(r.right(),r.bottom()-29.));
  let ruler_r=Rect::from_min_max(pos2(r.left()+label_width,body.top()),pos2(body.right(),body.top()+23.));
  let tracks=Rect::from_min_max(pos2(body.left(),ruler_r.bottom()),body.right_bottom());
  if body.height()<30.{return}
  let dur=e.duration();let scroll=ctx.input(|i|i.smooth_scroll_delta);let mods=ctx.input(|i|i.modifiers);
  if ctx.input(|i|i.pointer.hover_pos().is_some_and(|p|body.contains(p))){
-  if mods.ctrl&&scroll.y.abs()>0.1{e.timeline_zoom=(e.timeline_zoom*(scroll.y*0.002).exp()).clamp(1.,64.);e.timeline_offset=(e.time-dur/e.timeline_zoom*0.5).clamp(0.,(dur-dur/e.timeline_zoom).max(0.));}
-  else if mods.shift&&scroll.y.abs()>0.1{e.timeline_offset=(e.timeline_offset-scroll.y/500.*dur/e.timeline_zoom).clamp(0.,(dur-dur/e.timeline_zoom).max(0.));}
+  if mods.ctrl&&scroll.y.abs()>0.1{let x=ctx.input(|i|i.pointer.hover_pos()).map_or(ruler_r.center().x,|p|p.x);let fraction=((x-ruler_r.left()-12.)/(ruler_r.width()-26.).max(1.)).clamp(0.,1.);let anchor=e.timeline_offset+dur/e.timeline_zoom*fraction;timeline_zoom(e,(scroll.y*0.002).exp(),anchor,fraction);ctx.input_mut(|i|i.smooth_scroll_delta.y=0.);}
+  else if mods.shift&&scroll.y.abs()>0.1{e.timeline_offset=(e.timeline_offset-scroll.y/500.*dur/e.timeline_zoom).clamp(0.,(dur-dur/e.timeline_zoom).max(0.));ctx.input_mut(|i|i.smooth_scroll_delta.y=0.);}
  }
  let span=(dur/e.timeline_zoom).max(0.01);e.timeline_offset=e.timeline_offset.clamp(0.,(dur-span).max(0.));let axis=Axis{left:ruler_r.left()+12.,right:ruler_r.right()-14.,start:e.timeline_offset,span};
  ui.painter().rect_filled(Rect::from_min_max(body.min,pos2(ruler_r.left(),ruler_r.bottom())),0.,t.raised);
@@ -248,9 +252,31 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect,ctx:&Context){
  ruler(e,ui,ruler_r,&axis);
  {let mut c=child(ui,"tl-tracks",tracks);if e.graph{graph(e,&mut c,tracks,&axis,label_width)}else{dope(e,&mut c,tracks,&axis,label_width)}}
  if ctx.input(|i|i.pointer.any_released())&&e.timeline_drag.take().is_some(){e.finish_gesture();}
- let footer=Rect::from_min_max(pos2(r.left(),r.bottom()-17.),r.max);
+ let footer=Rect::from_min_max(pos2(r.left(),r.bottom()-26.),r.max);
  ui.painter().rect_filled(footer,0.,t.panel);ui.painter().hline(footer.x_range(),footer.top(),Stroke::new(1.,t.line));
  let text=if e.status.is_empty(){if e.mode==Mode::Setup{tr("Setup · rest pose")}else{tr("Animate · edits key the playhead")}}else{&e.status};
- ui.painter().with_clip_rect(footer).text(footer.left_center()+vec2(4.,0.),Align2::LEFT_CENTER,text,font(11.),if e.bad{t.bad}else if e.status==tr("Project saved")||e.status.starts_with("Exported "){t.good}else{t.dim});
- let state=format!("{}%",(e.timeline_zoom*100.)as i32);ui.painter().text(footer.right_center()-vec2(4.,0.),Align2::RIGHT_CENTER,state,font(11.),t.dim);
+ let controls=Rect::from_min_max(pos2(footer.right()-125.,footer.top()+2.),footer.right_bottom());
+ let range=Rect::from_min_max(pos2((footer.left()+footer.width()*0.43).min(controls.left()-70.),footer.top()+6.),pos2(controls.left()-9.,footer.bottom()-5.));
+ let status=Rect::from_min_max(footer.min,pos2(range.left()-8.,footer.bottom()));
+ ui.painter().with_clip_rect(status).text(status.left_center()+vec2(4.,0.),Align2::LEFT_CENTER,text,font(11.),if e.bad{t.bad}else if e.status==tr("Project saved")||e.status.starts_with("Exported "){t.good}else{t.dim});
+ ui.interact(status,egui::Id::unique("timeline-status"),egui::Sense::hover()).on_hover_text(text);
+ let fraction=(1./e.timeline_zoom).clamp(0.015,1.);let span=dur*fraction;
+ let thumb_w=(range.width()*fraction).max(12.).min(range.width());
+ let thumb_x=range.left()+(range.width()-thumb_w)*(e.timeline_offset/(dur-span).max(0.001)).clamp(0.,1.);
+ let thumb=Rect::from_min_size(pos2(thumb_x,range.top()),vec2(thumb_w,range.height()));
+ ui.painter().rect_filled(range.shrink2(vec2(0.,4.)),3.,t.raised);ui.painter().rect_filled(thumb.shrink2(vec2(0.,4.)),3.,if e.timeline_zoom>1.{t.dim.gamma_multiply(0.62)}else{t.line});
+ let response=ui.interact(range,egui::Id::unique("timeline-range"),egui::Sense::click_and_drag()).on_hover_text(tr("Drag timeline range · Shift+wheel"));
+ let grab_id=egui::Id::unique("timeline-range-grab");
+ if response.drag_started(){let press=ctx.input(|i|i.pointer.press_origin()).unwrap_or(thumb.center());let grab=if thumb.contains(press){press.x-thumb.left()}else{thumb_w*0.5};ctx.data_mut(|d|d.insert_temp(grab_id,grab));}
+ if (response.clicked()||response.dragged())&&e.timeline_zoom>1.{if let Some(p)=response.interact_pointer_pos(){
+  let grab=if response.dragged(){ctx.data(|d|d.get_temp::<f32>(grab_id)).unwrap_or(thumb_w*0.5)}else if thumb.contains(p){p.x-thumb.left()}else{thumb_w*0.5};
+  e.timeline_offset=(((p.x-range.left()-grab)/(range.width()-thumb_w).max(1.)).clamp(0.,1.)*(dur-span)).clamp(0.,(dur-span).max(0.));
+ }}
+ if response.drag_stopped(){ctx.data_mut(|d|d.remove::<f32>(grab_id));}
+ let mut c=child(ui,"timeline-zoom-controls",controls);c.horizontal(|ui|{ui.spacing_mut().item_spacing.x=2.;
+  if icon(ui,icons::MINUS,false,22.,tr("Zoom out timeline"),"Ctrl+wheel").clicked(){timeline_zoom(e,0.5,e.time,0.5)}
+  if icon(ui,icons::PLUS,false,22.,tr("Zoom in timeline"),"Ctrl+wheel").clicked(){timeline_zoom(e,2.,e.time,0.5)}
+  if icon(ui,icons::FIT,false,22.,tr("Fit entire timeline"),"").clicked(){e.timeline_zoom=1.;e.timeline_offset=0.;}
+  ui.add_sized([44.,22.],egui::Label::new(egui::RichText::new(format!("{}%",(e.timeline_zoom*100.)as i32)).size(11.).color(t.dim)).truncate());
+ });
 }

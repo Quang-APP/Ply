@@ -154,3 +154,30 @@ fn portable_notices_survive_rename_save_and_every_export() {
     let mut bad_q=q.clone();bad_q.notices.insert("large.txt".into(),"x".repeat(65537));assert!(bad_q.validate().is_err());
     assert_eq!(ply::sample::klea().unwrap().notices["Klea-LICENSE.md"].as_bytes(),include_bytes!("../assets/course/Klea-LICENSE.md"));
 }
+
+#[test]
+fn relink_moved_smock_manifest_is_transactional_and_preserves_rig() {
+ let t=Scratch::new();let original=t.0.join("original");fs::create_dir(&original).unwrap();
+ let m=fixture(&original);let mut p=document::from_smock(&m).unwrap();
+ let old=p.scene.clone();let moved=t.0.join("moved");fs::rename(&original,&moved).unwrap();
+ assert!(document::refresh_smock(&mut p,0,false).is_err());
+ let report=document::relink_smock(&mut p,0,&moved.join("manifest.json")).unwrap();
+ assert_eq!(report.updated,2);assert_eq!(p.scene,old);assert_eq!(p.links[0].manifest,fs::canonicalize(moved.join("manifest.json")).unwrap());
+ let incompatible=t.0.join("incompatible");fs::create_dir(&incompatible).unwrap();let bad=fixture(&incompatible);
+ write_manifest(&bad,json!([{"id":"not-the-source","name":"Other","image":"base.png","x":0,"y":0,"width":4,"height":4,"visible":true}]));
+ let old=p.clone();assert!(document::relink_smock(&mut p,0,&bad).is_err());assert_eq!(p,old);
+}
+
+#[test]
+fn runtime_export_rejects_over_budget_and_windows_path_collisions_before_publish(){
+ let t=Scratch::new();let mut p=Project::empty("Budget",Canvas{width:64,height:64});let root=p.scene.bones[0].id.clone();
+ // Header-only stand-ins make this a preflight test without allocating huge images.
+ let mut header=vec![0u8;33];header[..8].copy_from_slice(&[137,80,78,71,13,10,26,10]);header[12..16].copy_from_slice(b"IHDR");header[16..20].copy_from_slice(&4096u32.to_be_bytes());header[20..24].copy_from_slice(&4096u32.to_be_bytes());
+ for i in 0..5{p.add_image(format!("Texture {i}"),&root,document::Texture{width:4096,height:4096,png:std::sync::Arc::new(header.clone())},Transform::default(),true).unwrap();}
+ p.validate().unwrap();
+ let dst=t.0.join("budget");assert!(document::export_runtime(&dst,&p).unwrap_err().contains("64-Mpixel"));assert!(!dst.exists());
+ let mut q=document::from_smock(&fixture(&t.0)).unwrap();
+ let old=q.scene.attachments[0].texture.clone();let tex=q.textures.remove(&old).unwrap();
+ q.scene.attachments[0].texture="textures/CON.png".into();q.textures.insert("textures/CON.png".into(),tex);
+ assert!(document::runtime_export_json(&q).unwrap_err().contains("portable"));
+}

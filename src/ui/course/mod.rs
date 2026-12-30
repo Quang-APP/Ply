@@ -14,12 +14,12 @@ use plan::{Text,STAGES,lessons};
 use demo::Play;
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum Action { Close, Open(Exercise) }
+pub enum Action { Close, Open(Exercise), Reference(Exercise), ResumePractice }
 #[derive(Clone,Copy,PartialEq,Eq)]
 enum Page { Path, Lesson(usize) }
 pub struct Course{
  page:Page,active:Option<usize>,store:store::Store,demo:Play,details:bool,show_demo:bool,
- live:Option<live::Live>,reviewed:bool,
+ live:Option<live::Live>,reviewed:bool,reference:bool,
 }
 fn q(en:&'static str,vi:&'static str)->&'static str{Text(en,vi).s()}
 /// A flat utility-panel disclosure, aligned with the surrounding text.
@@ -60,7 +60,12 @@ fn artist_cue(id:&str,phase:u8)->Option<&'static str>{Some(match id{
  "walk"=>if phase==0{q("Animate walk; scrub near the start.","Hoạt ảnh walk; kéo gần đầu.")}else{q("Scrub past 70%; compare the supporting leg.","Kéo qua 70%; so sánh chân chịu lực.")},
  "mesh"=>q("In Assets choose body. Press M, 2, then click inside one triangle.","Trong Tài nguyên chọn body. Nhấn M, 2 rồi bấm trong một tam giác."),
  "weights"=>q("Assets > body, M, W. Inspect a two-weight vertex; adjust one influence slightly and Set normalized weight.","Tài nguyên > body, M, W. Xem đỉnh hai trọng số; chỉnh nhẹ một ảnh hưởng rồi Đặt trọng số chuẩn hóa."),
- "deform"=>if phase==0{q("In Animate choose the authored left pose.","Trong Hoạt ảnh chọn dáng gốc left.")}else{q("Choose right. Inspect the beak, eye fit and feather contour.","Chọn right. Xem mỏ, viền mắt và lông.")},
+ "deform"=>match phase{
+ 0=>q("In Animate choose the authored left pose.","Trong Hoạt ảnh chọn dáng gốc left."),
+ 1=>q("Choose right. Inspect the beak, eye fit and feather contour.","Chọn right. Xem mỏ, viền mắt và lông."),
+ 2=>q("Choose Deform practice. At 1 s select body in Assets, press M and gently drag one mesh vertex.","Chọn Deform practice. Tại 1 giây chọn body trong Tài nguyên, nhấn M rồi kéo nhẹ một đỉnh."),
+ _=>q("Scrub to 2 s; the original contour should return.","Kéo đến 2 giây; đường viền ban đầu phải trở lại.")
+ },
  "keys"=>q("Make a 2 s clip. Select upper-back-arm; K at 0, R at 1 s, then K at 2 s.","Tạo clip 2 giây. Chọn upper-back-arm; K ở 0, R ở 1 giây rồi K ở 2 giây."),
  "curve"=>q("Arm timing practice: set a rotation key to Bézier, open Curve.","Arm timing practice: đổi key xoay sang Bézier, mở Đường cong."),
  "timing"=>q("Move the middle rotation key from 0.8 s toward 1.2 s.","Dời key xoay giữa từ 0,8 giây về 1,2 giây."),
@@ -95,7 +100,12 @@ fn cue(id:&str,phase:u8,guide:bool,mechanical:bool)->&'static str{if artist_less
  "walk"=>if phase==0{q("Select Walk in Animate and scrub near the start.","Chọn Walk trong Hoạt ảnh rồi kéo gần đầu clip.")}else{q("Scrub near the end. Compare the poses.","Kéo gần cuối clip. So sánh tư thế.")},
  "mesh"=>q("Select Ribbon art in Assets. Press M, then create a mesh in Edit.","Chọn Ribbon art ở Tài nguyên. Nhấn M, rồi tạo lưới trong Chỉnh sửa."),
  "weights"=>q("M, then Weights and Inspect weights. Select a vertex and set a new normalized weight.","Nhấn M, mở Trọng số và Kiểm tra trọng số. Chọn đỉnh rồi đặt trọng số chuẩn hóa mới."),
- "deform"=>if phase==0{q("Animate Wind and scrub near the start.","Chọn Wind trong Hoạt ảnh rồi kéo gần đầu.")}else{q("Scrub near the end. Inspect the deformation.","Kéo gần cuối. Kiểm tra biến dạng.")},
+ "deform"=>match phase{
+ 0=>q("Animate Wind and scrub near the start.","Chọn Wind trong Hoạt ảnh rồi kéo gần đầu."),
+ 1=>q("Scrub near the end. Inspect the deformation.","Kéo gần cuối. Kiểm tra biến dạng."),
+ 2=>q("Choose Deform practice. At 1 s select Ribbon art, press M and gently drag a vertex.","Chọn Deform practice. Tại 1 giây chọn Ribbon art, nhấn M rồi kéo nhẹ một đỉnh."),
+ _=>q("Scrub to 2 s; the original contour should return.","Kéo đến 2 giây; đường viền ban đầu phải trở lại.")
+ },
  "keys"=>q("Create a 2 s clip. Press K at 0, rotate at 1 s, then K at 2 s.","Tạo clip 2 giây. Nhấn K tại 0, xoay ở 1 giây, rồi K tại 2 giây."),
  "curve"=>q("Choose a key, change its interpolation and open the Curve graph.","Chọn key, đổi nội suy và mở đồ thị đường cong."),
  "timing"=>q("Drag a key diamond to a new time in the timeline.","Kéo hình thoi key đến thời điểm mới trên dòng thời gian."),
@@ -127,7 +137,7 @@ impl Course{
  pub fn new()->Self{
   let store=store::Store::open();
   let active=store.progress.last.as_ref().and_then(|id|lessons().iter().position(|l|l.id==id&&!store.progress.done.contains(l.id)));
-  Self{page:active.map(Page::Lesson).unwrap_or(Page::Path),active,store,demo:Play::default(),details:false,show_demo:false,live:None,reviewed:false}
+  Self{page:active.map(Page::Lesson).unwrap_or(Page::Path),active,store,demo:Play::default(),details:false,show_demo:false,live:None,reviewed:false,reference:false}
  }
  fn done(&self,i:usize)->bool{self.store.progress.done.contains(lessons()[i].id)}
  fn open(&mut self,i:usize){
@@ -137,23 +147,26 @@ impl Course{
  }
  fn toggle_details(&mut self){self.details=!self.details;if !self.details{self.pause()}}
  pub fn pause(&mut self){self.demo.playing=false}
- pub fn target_guide(&self)->Option<(glam::Vec2,glam::Vec2)>{if matches!(self.page,Page::Lesson(_)){self.live.as_ref().and_then(live::Live::guide)}else{None}}
- pub fn active_focus(&self)->Option<Focus>{if self.live.as_ref().is_some_and(|l|!l.passed){if let Page::Lesson(i)=self.page{return Some(live::focus(lessons()[i].id));}}None}
- pub fn start_live(&mut self,e:&Editor,fixture:bool){if let Page::Lesson(i)=self.page{self.live=Some(live::Live::new(e,lessons()[i].id,fixture));self.reviewed=false;self.store.visit(lessons()[i].id,2);}}
+ pub fn target_guide(&self)->Option<(glam::Vec2,glam::Vec2)>{if !self.reference&&matches!(self.page,Page::Lesson(_)){self.live.as_ref().and_then(live::Live::guide)}else{None}}
+ pub fn active_focus(&self)->Option<Focus>{if !self.reference&&self.live.as_ref().is_some_and(|l|!l.passed){if let Page::Lesson(i)=self.page{return Some(live::focus(lessons()[i].id));}}None}
+ pub fn reference_opened(&mut self){self.reference=true;self.pause();}
+ pub fn reference_returned(&mut self,e:&Editor){self.reference=false;if let Some(l)=&mut self.live{l.rebind_doc(e);}}
+ pub fn start_live(&mut self,e:&Editor,fixture:bool){self.reference=false;if let Page::Lesson(i)=self.page{self.live=Some(live::Live::new(e,lessons()[i].id,fixture));self.reviewed=false;self.store.visit(lessons()[i].id,2);}}
  pub fn project_changed(&mut self,e:&Editor){
   if let Page::Lesson(i)=self.page{if lessons()[i].id=="smock"{self.start_live(e,false);return}}
   self.live=None;self.reviewed=false;
  }
- fn observe(&mut self,e:&Editor){let Page::Lesson(i)=self.page else{return};if let Some(l)=&mut self.live{
+ fn observe(&mut self,e:&Editor){if self.reference{return}let Page::Lesson(i)=self.page else{return};if let Some(l)=&mut self.live{
   if !l.same_doc(e){self.live=None;self.reviewed=false;}else{l.update(e,lessons()[i].id);}
  }}
  fn menu(&mut self,ui:&mut Ui,i:usize,e:Option<&Editor>,action:&mut Option<Action>){
   let l=lessons()[i];let (starter,finished)=l.exercises();
   let r=icon(ui,icons::DOTS,false,26.,q("Practice options","Tùy chọn luyện tập"),"");
   popup(&r,218.,|ui|{
+   if self.reference{if menu_row(ui,q("Return to practice","Trở lại bài luyện"),"",Some(icons::LEFT)).clicked(){ui.close();*action=Some(Action::ResumePractice)}return}
    if l.id!="smock"&&menu_row(ui,q("Open practice copy","Mở bản luyện tập"),"",Some(icons::FOLDER)).clicked(){ui.close();*action=Some(Action::Open(starter))}
    if !artist_lesson(l.id)&&!advanced::is_advanced(l.id)&&menu_row(ui,if self.live.is_some(){q("Restart current check","Kiểm tra lại dự án")}else{q("Use current project","Dùng dự án hiện tại")},"",Some(icons::UNDO)).clicked(){ui.close();if let Some(e)=e{self.start_live(e,false)}}
-   if let Some(f)=finished{if menu_row(ui,q("Open reference copy","Mở bản tham khảo"),"",Some(icons::COPY)).clicked(){ui.close();*action=Some(Action::Open(f))}}
+   if let Some(f)=finished{if menu_row(ui,q("Open reference copy","Mở bản tham khảo"),"",Some(icons::COPY)).clicked(){ui.close();*action=Some(Action::Reference(f))}}
   });
  }
  pub fn dock(&mut self,ui:&mut Ui,r:Rect,e:Option<&Editor>)->Option<Action>{
@@ -163,7 +176,7 @@ impl Course{
   {let mut u=child(ui,"learn-dock-header",top.shrink2(vec2(6.,3.)));u.horizontal(|ui|{
    match self.page{
     Page::Path=>{ui.label(egui::RichText::new(q("Learn","Học")).font(bold(14.)));note(ui,&format!("{}/{}",self.store.progress.done.len(),lessons().len()));},
-    Page::Lesson(i)=>{if icon(ui,icons::LEFT,false,26.,q("Lesson outline","Danh sách bài"),"").clicked(){self.page=Page::Path;self.pause();}
+    Page::Lesson(i)=>{if ui.add_enabled_ui(!self.reference,|ui|icon(ui,icons::LEFT,false,26.,q("Lesson outline","Danh sách bài"),"")).inner.clicked(){self.page=Page::Path;self.pause();}
       ui.label(egui::RichText::new(format!("{:02}/{}",i+1,lessons().len())).font(font(13.)).color(t.dim));}
    }
    ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
@@ -188,10 +201,10 @@ impl Course{
    ui.painter().hline(footer.x_range(),footer.top(),egui::Stroke::new(1.,t.line));
    let mut u=child(ui,"learn-dock-footer",footer.shrink2(vec2(7.,6.)));
    u.horizontal(|ui|{
-    ui.add_enabled_ui(i>0,|ui|{if icon(ui,icons::LEFT,false,26.,q("Previous lesson","Bài trước"),"").clicked(){self.open(i-1)}});
+    ui.add_enabled_ui(i>0&&!self.reference,|ui|{if icon(ui,icons::LEFT,false,26.,q("Previous lesson","Bài trước"),"").clicked(){self.open(i-1)}});
     ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
      let ready=self.live.as_ref().is_some_and(|l|l.passed)&&self.reviewed;
-     ui.add_enabled_ui(ready||self.done(i),|ui|{
+     ui.add_enabled_ui(!self.reference&&(ready||self.done(i)),|ui|{
       if button(ui,if i+1<lessons().len(){q("Next lesson","Bài tiếp theo")}else{q("Finish","Hoàn thành")},true).clicked(){
        if ready{self.store.complete(lessons()[i].id);}
        if i+1<lessons().len(){self.open(i+1)}else{self.page=Page::Path;self.pause()}
@@ -225,11 +238,16 @@ impl Course{
  fn lesson(&mut self,ui:&mut Ui,i:usize,e:Option<&Editor>,action:&mut Option<Action>){
   let l=lessons()[i];let t=theme();
   ui.add(egui::Label::new(egui::RichText::new(l.name.s()).font(bold(16.)).color(t.text)).wrap());
-  if let Some(artist)=l.exercises().0.artist_name().filter(|_|practice::PRIVATE_ART){
+  if let Some(artist)=(if self.reference{l.exercises().1}else{Some(l.exercises().0)}).and_then(Exercise::artist_name).filter(|_|practice::PRIVATE_ART){
    note(ui,&format!("{artist} · Esoteric Software"));
    note(ui,q("Private noncommercial study","Bài tập riêng phi thương mại"));
   }
   ui.add_space(8.);
+  if self.reference{
+   note(ui,q("Reference copy · your practice is kept","Bản tham khảo · bài luyện được giữ"));
+   ui.add_space(6.);if button(ui,q("Return to practice","Trở lại bài luyện"),true).clicked(){*action=Some(Action::ResumePractice)}
+   return
+  }
   let active=self.live.is_some();let passed=self.live.as_ref().is_some_and(|l|l.passed);
   if passed{
    ui.horizontal(|ui|{
@@ -286,7 +304,7 @@ impl Course{
  use super::*;
  #[test]fn details_and_outline_preserve_observation(){
   let mut c=Course{page:Page::Lesson(3),active:Some(3),store:store::Store::at(None),demo:Play::default(),details:false,show_demo:false,
-   live:Some(live::Live::completed_for_test()),reviewed:true};
+   live:Some(live::Live::completed_for_test()),reviewed:true,reference:false};
   c.toggle_details();assert!(c.details&&c.reviewed&&c.live.as_ref().unwrap().passed);
   c.toggle_details();c.page=Page::Path;c.open(3);
   assert!(!c.details&&c.reviewed&&c.live.as_ref().unwrap().passed);
@@ -313,11 +331,11 @@ impl Course{
   for (size,dark,vi) in [(vec2(218.,516.),false,true),(vec2(230.,806.),true,false),(vec2(218.,516.),true,false),(vec2(230.,806.),false,true)]{
    let ctx=egui::Context::default();super::super::theme::setup(&ctx,dark);super::super::i18n::set_vi(vi);
    let frame=Rect::from_min_size(pos2(0.,0.),size);
-   let mut c=Course{page:Page::Path,active:None,store:store::Store::at(None),demo:Play::default(),details:false,show_demo:false,live:None,reviewed:false};
+   let mut c=Course{page:Page::Path,active:None,store:store::Store::at(None),demo:Play::default(),details:false,show_demo:false,live:None,reviewed:false,reference:false};
    for page in [Page::Path].into_iter().chain((0..lessons().len()).map(Page::Lesson)){
     c.page=page;
-    for mode in if matches!(page,Page::Lesson(_)){0..4}else{0..1}{
-     c.details=mode==1||mode==2;c.show_demo=mode==2;c.live=if mode==3{Some(live::Live::completed_for_test())}else{None};c.demo.value=0.42;c.demo.choice=1;
+    for mode in if matches!(page,Page::Lesson(_)){0..5}else{0..1}{
+     c.reference=mode==4;c.details=mode==1||mode==2;c.show_demo=mode==2;c.live=if mode==3{Some(live::Live::completed_for_test())}else{None};c.demo.value=0.42;c.demo.choice=1;
      let mut out=ctx.run_ui(egui::RawInput{screen_rect:Some(frame),..Default::default()},|ui|{let _=c.dock(ui,frame,None);});
      // Tessellate geometry without a renderer; explicitly discard texture uploads.
      out.textures_delta.clear();

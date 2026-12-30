@@ -46,7 +46,7 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
   glyph(ui,icons::BLEND,tr("Animation mixer"));title(ui,tr("Mixer"));
   ui.add_enabled_ui(e.selected_mix().is_some(),|ui|{if icon(ui,if e.playing{icons::PAUSE}else{icons::PLAY},e.playing,31.,tr("Play / pause"),"Space").clicked(){e.playing=!e.playing;e.frame_time=std::time::Instant::now();}});
   let mut id=e.mix_id.clone();let choices=e.project.scene.mixes.iter().map(|m|(Some(m.id.clone()),m.name.clone())).collect::<Vec<_>>();
-  if combo(ui,"mix-select",&mut id,&choices,110.){e.mix_id=id;e.time=0.;e.pose_dirty=true;}
+  if combo(ui,"mix-select",&mut id,&choices,110.){e.mix_id=id;e.time=0.;e.pose_dirty=true;e.texture_dirty=true;}
   if icon(ui,icons::PLUS,false,26.,tr("New mix"),"").clicked(){e.add_mix();}
   ui.add_enabled_ui(e.selected_mix().is_some(),|ui|{if icon(ui,icons::TRASH,false,26.,tr("Delete mix"),"").clicked(){e.remove_mix();}});
   let mut time=e.time;let d=e.duration();let width=(ui.available_width()-78.).clamp(45.,280.);

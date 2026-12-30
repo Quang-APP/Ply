@@ -227,10 +227,10 @@ fn ik(e:&mut Editor,ui:&mut Ui,id:Id){
  if button(ui,tr("Delete IK"),false).clicked(){e.delete()}
 }
 fn key(e:&mut Editor,ui:&mut Ui,k:KeySelect){
- let Some(aid)=e.anim.clone()else{return};let Some(a)=e.current_animation()else{return};let Some(track)=a.tracks.get(k.track).cloned()else{return};let Some(mut value)=track.keys.get(k.key).cloned()else{return};let dur=a.duration;
- title(ui,&format!("{} · {}",tr("Keyframe"),match track.property {Property::X=>"X",Property::Y=>"Y",Property::Rotation=>tr("Rotation"),Property::ScaleX=>tr("Scale X"),Property::ScaleY=>tr("Scale Y")}));note(ui,e.project.scene.bone(&track.bone).map(|b|b.name.as_str()).unwrap_or(&track.bone));
+ let Some(aid)=e.anim.clone()else{return};let Some(a)=e.current_animation()else{return};let Some(track)=a.tracks.get(k.track)else{return};let Some(mut value)=track.keys.get(k.key).cloned()else{return};let property=track.property;let bone=track.bone.clone();let dur=a.duration;
+ title(ui,&format!("{} · {}",tr("Keyframe"),match property {Property::X=>"X",Property::Y=>"Y",Property::Rotation=>tr("Rotation"),Property::ScaleX=>tr("Scale X"),Property::ScaleY=>tr("Scale Y")}));note(ui,e.project.scene.bone(&bone).map(|b|b.name.as_str()).unwrap_or(&bone));
  let mut t=value.time;let r=number(ui,tr("Time (s)"),&mut t,0.,dur,0.01);if r.changed(){let mut new=None;if e.edit(false,|p|{new=Some(p.scene.animation_mut(&aid).unwrap().move_key(k.track,k.key,t)?);Ok(())}){e.key=new.map(|key|KeySelect{track:k.track,key});e.selected_keys=new.map(|key|vec![TimelineKey{track:TimelineTrack::Bone(k.track),key}]).unwrap_or_default();e.set_time(t);}return}
- let rotation=track.property==Property::Rotation;let mut v=if rotation{value.value.to_degrees()}else{value.value};
+ let rotation=property==Property::Rotation;let mut v=if rotation{value.value.to_degrees()}else{value.value};
  let r=number(ui,tr("Value"),&mut v,-100000.,100000.,0.1);if r.changed(){value.value=if rotation{v.to_radians()}else{v};let val=value.clone();edit_result(e,&r,false,|p|{p.scene.animation_mut(&aid).unwrap().tracks[k.track].keys[k.key]=val;Ok(())});}
  let opts=vec![(Interpolation::Linear,tr("Linear").into()),(Interpolation::Step,tr("Step").into()),(Interpolation::Bezier,tr("Bezier").into())];let mut interp=value.interpolation;
  note(ui,tr("Interpolation"));if combo(ui,"key-interpolation",&mut interp,&opts,ui.available_width()){value.interpolation=interp;let val=value.clone();e.edit(false,|p|{p.scene.animation_mut(&aid).unwrap().tracks[k.track].keys[k.key]=val;Ok(())});}
@@ -334,16 +334,24 @@ fn hierarchy(e:&mut Editor,ui:&mut Ui,ctx:&Context){
     let selected=matches!(&e.selection,Selection::Slot(id)if *id==s.id);if row(ui,&s.name,0.,selected,Some(icons::SLOT),31.).clicked(){e.set_selection(Selection::Slot(s.id.clone()));}});}
   });
  }
+  Tree::Assets=>{if !e.project.links.is_empty(){egui::ScrollArea::vertical().id_salt("ply-links").max_height(120.).show(ui,|ui|{title(ui,tr("Smock links"));let links=e.project.links.clone();for(i,l)in links.iter().enumerate(){ui.push_id(i,|ui|{let name=l.manifest.parent().and_then(|p|p.file_name()).and_then(|n|n.to_str()).unwrap_or("Smock");ui.horizontal(|ui|{glyph(ui,icons::LINK,tr("Smock links"));ui.add(egui::Label::new(name).truncate()).on_hover_text(l.manifest.display().to_string());});ui.horizontal(|ui|{if icon(ui,icons::SYNC,false,29.,tr("Refresh textures"),"").clicked(){e.refresh_link(ctx,i,false)}if icon(ui,icons::SCALE,false,29.,tr("Accept resized textures"),"").clicked(){e.dialog=Some(Dialog::RefreshResize(i))}if icon(ui,icons::FOLDER,false,29.,tr("Relink Smock source"),"").clicked(){e.relink_smock(ctx,i)}if l.source_project.is_some()&&icon(ui,icons::BRUSH,false,29.,tr("Edit in Smock"),"").clicked(){e.open_smock(i)}if icon(ui,icons::TRASH,false,29.,tr("Unlink, keep textures"),"").clicked(){e.unlink_smock(i)}});});}rule(ui);});}
+    let n=e.project.scene.attachments.len();
+    let reveal=if e.mesh_reveal_asset{e.selected_attachment().and_then(|id|e.project.scene.attachments.iter().position(|a|a.id==id))}else{None};
+    let mut scroll=egui::ScrollArea::vertical().id_salt("ply-assets-virtual").auto_shrink([false,false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible);
+    if let Some(i)=reveal{scroll=scroll.vertical_scroll_offset((i.saturating_sub(2)*32)as f32);e.mesh_reveal_asset=false;}
+    scroll.show_rows(ui,30.,n,|ui,range|{ui.spacing_mut().item_spacing.y=2.;for i in range{
+      let a=&e.project.scene.attachments[i];let(id,name,texture)=(a.id.clone(),a.name.clone(),a.texture.clone());let selected=matches!(&e.selection,Selection::Attachment(s)if *s==id);
+      ui.horizontal(|ui|{let(r,_)=ui.allocate_exact_size(vec2(27.,27.),egui::Sense::hover());ui.painter().rect_filled(r,4.,theme().table);
+       if let Some((_,texture))=e.textures.get(&texture){let dim=texture.resolution_vec2();let scale=(27./dim.x).min(27./dim.y);ui.painter().image(texture.id(),Rect::from_center_size(r.center(),dim*scale),Rect::from_min_max(pos2(0.,0.),pos2(1.,1.)),egui::Color32::WHITE);}else{icons::IMAGE.paint(ui.painter(),r.center(),12.,false,theme().dim);}
+       if row(ui,&name,0.,selected,None,30.).clicked(){e.set_selection(Selection::Attachment(id));}
+      });
+    }});
+  },
  _=>{egui::ScrollArea::vertical().id_salt("ply-other-tree").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible).auto_shrink([false,false]).show(ui,|ui|match e.tree{
   Tree::Skins=>{let skins=e.project.scene.skins.clone();for s in skins{let selected=e.skin.as_ref()==Some(&s.id);if row(ui,&s.name,0.,selected,Some(icons::LAYERS),30.).clicked(){e.set_skin(Some(s.id.clone()));e.set_selection(Selection::Skin(s.id));}}
     if !e.project.scene.skin_sets.is_empty(){rule(ui);title(ui,tr("Skin sets"));let sets=e.project.scene.skin_sets.clone();for s in sets{let selected=e.skin.as_ref()==Some(&s.id);if row(ui,&s.name,0.,selected,Some(icons::MERGE),30.).clicked(){e.set_skin(Some(s.id.clone()));e.set_selection(Selection::Skin(s.id));}}}},
   Tree::Ik=>{let items:Vec<_>=e.project.scene.constraints.iter().map(|c|(&c.id,&c.name,icons::IK)).chain(e.project.scene.live_ik.iter().map(|c|(&c.id,&c.name,icons::IK))).chain(e.project.scene.transform_constraints.iter().map(|c|(&c.id,&c.name,icons::LINK))).chain(e.project.scene.path_constraints.iter().map(|c|(&c.id,&c.name,icons::PATH))).chain(e.project.scene.clipping.iter().map(|c|(&c.id,&c.name,icons::CLIP))).map(|(i,n,ico)|(i.clone(),n.clone(),ico)).collect();for (id,name,ico) in items{let selected=matches!(&e.selection,Selection::Ik(i)if *i==id);let resp=row(ui,&name,0.,selected,Some(ico),30.);if selected&&e.constraint_reveal{resp.scroll_to_me(Some(egui::Align::Center));e.constraint_reveal=false;}if resp.clicked(){e.set_selection(Selection::Ik(id));e.constraint_point=0;e.constraint_follower=0;e.constraint_weight_bone=None;}}},
-  Tree::Assets=>{if !e.project.links.is_empty(){title(ui,tr("Smock links"));let links=e.project.links.clone();for(i,l)in links.iter().enumerate(){ui.push_id(i,|ui|{let name=l.manifest.parent().and_then(|p|p.file_name()).and_then(|n|n.to_str()).unwrap_or("Smock");ui.horizontal(|ui|{glyph(ui,icons::LINK,tr("Smock links"));ui.add(egui::Label::new(name).truncate()).on_hover_text(l.manifest.display().to_string());});ui.horizontal(|ui|{if icon(ui,icons::SYNC,false,29.,tr("Refresh textures"),"").clicked(){e.refresh_link(ctx,i,false)}if icon(ui,icons::SCALE,false,29.,tr("Accept resized textures"),"").clicked(){e.dialog=Some(Dialog::RefreshResize(i))}if l.source_project.is_some()&&icon(ui,icons::BRUSH,false,29.,tr("Edit in Smock"),"").clicked(){e.open_smock(i)}});});}rule(ui);}
-    let assets=e.project.scene.attachments.clone();for a in assets{let selected=matches!(&e.selection,Selection::Attachment(id)if *id==a.id);
-      ui.horizontal(|ui|{if let Some((_,texture))=e.textures.get(&a.texture){let(r,_)=ui.allocate_exact_size(vec2(27.,27.),egui::Sense::hover());let dim=texture.resolution_vec2();let scale=(27./dim.x).min(27./dim.y);ui.painter().rect_filled(r,4.,theme().table);ui.painter().image(texture.id(),Rect::from_center_size(r.center(),dim*scale),Rect::from_min_max(pos2(0.,0.),pos2(1.,1.)),egui::Color32::WHITE);}
-       let resp=row(ui,&a.name,0.,selected,None,30.);if selected&&e.mesh_reveal_asset{resp.scroll_to_me(Some(egui::Align::Center));e.mesh_reveal_asset=false;}if resp.clicked(){e.set_selection(Selection::Attachment(a.id.clone()));}});
-    }
-  },
+
   _=>{}
  });}
  }

@@ -328,3 +328,16 @@ Shared texture|Ảnh dùng chung
 attachments|ảnh gắn
 
 Vertex inserted|Đã chèn đỉnh
+
+Relink Smock source|Liên kết lại nguồn Smock
+Unlink, keep textures|Bỏ liên kết, giữ ảnh
+Preview texture budget reached|Đạt giới hạn ảnh xem trước
+Preview decode failed|Không thể đọc ảnh xem trước
+Zoom out timeline|Thu nhỏ dòng thời gian
+Zoom in timeline|Phóng to dòng thời gian
+Fit entire timeline|Hiện toàn bộ dòng thời gian
+Drag timeline range · Shift+wheel|Kéo phạm vi dòng thời gian · Shift+cuộn
+Open reference copy|Mở bản tham khảo
+Undo memory budget reached|Đạt giới hạn bộ nhớ hoàn tác
+Artwork preview unavailable|Không thể xem trước hình
+Loading artwork…|Đang tải hình…

@@ -8,6 +8,31 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/project" "$work/home" "$work/cache"
 tar -C "$here" --exclude=.godot --exclude=__pycache__ --exclude=.qa-cache --exclude=.qa-config --exclude=.qa-data --exclude='*.log' -cf - . | tar -C "$work/project" -xf -
+# Regenerate the native portable fixtures with this checkout's Rust model and
+# exporter, then import them in the disposable copy. Leave tracked fixtures unchanged.
+if [ "${PLY_REGENERATE:-0}" = 1 ]; then
+    root="$(cd "$here/.." && pwd)"
+    fresh="$work/fresh"
+    mkdir -p "$fresh"
+    export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
+    generate() {
+        (cd "$root" && cargo run --locked --no-default-features --example "$1" -- "${@:2}")
+    }
+    generate export_demo "$fresh/core_export"
+    generate export_advanced "$fresh/core_slots_v2"
+    generate export_deform "$fresh/core_deform_v2"
+    generate export_ik_v3 "$fresh/ik.ply" "$fresh/ik_v3"
+    generate export_mix "$fresh/mix_v3"
+    generate export_clip_fixture "$fresh/clipping_v3"
+    generate export_constraints "$root/assets/course/Lumen-MotionLab.ply" "$fresh/lumen_v3"
+    generate export_constraints "$root/assets/course/Kelp-PathStudy.ply" "$fresh/kelp_v3"
+    generate weighted_path_study "$fresh/weighted.ply"
+    generate export_constraints "$fresh/weighted.ply" "$fresh/weighted_path_v3"
+    for name in core_export core_slots_v2 core_deform_v2 ik_v3 mix_v3 clipping_v3 lumen_v3 kelp_v3 weighted_path_v3; do
+        rm -rf "$work/project/tests/fixtures/$name"
+        cp -a "$fresh/$name" "$work/project/tests/fixtures/$name"
+    done
+fi
 export HOME="$work/home" XDG_CACHE_HOME="$work/cache"
 run() {
     local log="$1"; shift

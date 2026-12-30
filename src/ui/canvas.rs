@@ -37,7 +37,7 @@ fn hit_slot(e:&Editor,v:&View,p:Pos2)->Option<Id>{
  let p=v.world(p);
  for d in e.draw.items.iter().rev(){
   let s=&e.project.scene.slots[d.slot];if !d.visible||d.color[3]<=0.{continue}
-  let texture=&e.project.scene.attachments[d.attachment].texture;
+  let texture=&e.project.scene.attachments[d.attachment].texture;if !e.textures.contains_key(texture){continue}
   let (positions,uv,indices)=d.render_geometry();for q in indices.chunks_exact(3){let(i,j,k)=(q[0]as usize,q[1]as usize,q[2]as usize);if let Some(uv)=triangle_uv(p,positions[i],positions[j],positions[k],[uv[i],uv[j],uv[k]]){if e.alpha_masks.get(texture).is_none_or(|mask|mask.covered_uv(uv)){return Some(s.id.clone())}}}
  }None
 }
@@ -310,6 +310,7 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
   }}
  }
  e.ensure_pose();e.ensure_mesh_preview();let p=ui.painter().with_clip_rect(r);draw_grid(e,&p,r,&v);
+ if let Some(status)=e.preview_status(){p.text(r.center(),egui::Align2::CENTER_CENTER,status,font(13.),theme().dim);return}
  if e.onion&&e.mode==Mode::Animate&&!e.playing{
   if e.onion_cache.as_ref().is_none_or(|(epoch,_,_)|*epoch!=e.pose_epoch){
    let (_,mut prev,mut next)=e.onion_cache.take().unwrap_or_else(||(0,e.draw.clone(),e.draw.clone()));if let Some(a)=e.current_animation(){let dt=1./e.fps.max(1)as f32;let pa=e.rig.evaluate(&e.project.scene,Some(a),(e.time-dt).clamp(0.,a.duration),false);let pb=e.rig.evaluate(&e.project.scene,Some(a),(e.time+dt).clamp(0.,a.duration),false);prev.deform(&e.project.scene,&pa);next.deform(&e.project.scene,&pb);e.onion_cache=Some((e.pose_epoch,prev,next));}

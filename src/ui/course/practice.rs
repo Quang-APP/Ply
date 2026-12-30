@@ -4,17 +4,17 @@ use glam::{Affine2,Vec2};
 use image::{Rgba,RgbaImage};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum Exercise { Arm,ArmParent,ArmBind,ArmDone,Ribbon,RibbonDone,Courier,ArmIdle,ArmAction,CourierLab,Lumen,Kelp,Klea,Alien,AlienKeys,AlienTiming,Owl,OwlIdle,OwlSwap,OwlMix,AlienIk,AlienMix,Speedy,Goblin,Goblingirl,Outfit,Windmill,WindmillLink,OwlClip,Vine,Coin }
+pub enum Exercise { Arm,ArmParent,ArmBind,ArmDone,Ribbon,RibbonDone,RibbonDeform,Courier,ArmIdle,ArmAction,CourierLab,Lumen,Kelp,Klea,Alien,AlienKeys,AlienTiming,Owl,OwlIdle,OwlSwap,OwlMix,OwlDeform,AlienIk,AlienMix,Speedy,Goblin,Goblingirl,Outfit,Windmill,WindmillLink,OwlClip,Vine,Coin }
 impl Exercise {
  pub fn project(self)->Result<Project>{match self {
-    Self::Arm=>arm(0),Self::ArmParent=>arm(1),Self::ArmBind=>arm(2),Self::ArmDone=>arm(3),Self::Ribbon=>ribbon(false),Self::RibbonDone=>ribbon(true),
+    Self::Arm=>arm(0),Self::ArmParent=>arm(1),Self::ArmBind=>arm(2),Self::ArmDone=>arm(3),Self::Ribbon=>ribbon(false),Self::RibbonDone=>ribbon(true),Self::RibbonDeform=>deform_practice(ribbon(true)?,"Ribbon art"),
     Self::Courier=>sample::courier(),
     Self::ArmIdle=>arm_idle(),Self::ArmAction=>arm_action(),
     Self::CourierLab=>courier_lab(),
     Self::Lumen=>embedded(include_bytes!("../../../assets/course/Lumen-MotionLab.ply")),
     Self::Kelp=>embedded(include_bytes!("../../../assets/course/Kelp-PathStudy.ply")),
     Self::Klea=>sample::klea(),
-    Self::Alien|Self::AlienKeys|Self::AlienTiming|Self::Owl|Self::OwlIdle|Self::OwlSwap|Self::OwlMix|Self::AlienIk|Self::AlienMix|Self::Speedy|Self::Goblin|Self::Goblingirl|Self::Outfit|Self::Windmill|Self::WindmillLink|Self::OwlClip|Self::Vine|Self::Coin=>artist(self),
+    Self::Alien|Self::AlienKeys|Self::AlienTiming|Self::Owl|Self::OwlIdle|Self::OwlSwap|Self::OwlMix|Self::OwlDeform|Self::AlienIk|Self::AlienMix|Self::Speedy|Self::Goblin|Self::Goblingirl|Self::Outfit|Self::Windmill|Self::WindmillLink|Self::OwlClip|Self::Vine|Self::Coin=>artist(self),
  }}
 }
 // Noncommercial artist examples are optional, embedded once as immutable
@@ -24,7 +24,7 @@ pub const PRIVATE_ART:bool=cfg!(feature="private-course-art");
 impl Exercise{
  pub fn artist_name(self)->Option<&'static str>{match self{
   Self::Alien|Self::AlienKeys|Self::AlienTiming|Self::AlienIk|Self::AlienMix=>Some("Alien"),
-  Self::Owl|Self::OwlIdle|Self::OwlSwap|Self::OwlMix|Self::OwlClip=>Some("Owl"),Self::Speedy=>Some("Speedy"),Self::Goblin|Self::Goblingirl=>Some("Goblins"),Self::Outfit=>Some("Mix-and-match"),Self::Windmill|Self::WindmillLink=>Some("Windmill"),Self::Vine=>Some("Vine"),Self::Coin=>Some("Coin"),_=>None
+  Self::Owl|Self::OwlIdle|Self::OwlSwap|Self::OwlMix|Self::OwlDeform|Self::OwlClip=>Some("Owl"),Self::Speedy=>Some("Speedy"),Self::Goblin|Self::Goblingirl=>Some("Goblins"),Self::Outfit=>Some("Mix-and-match"),Self::Windmill|Self::WindmillLink=>Some("Windmill"),Self::Vine=>Some("Vine"),Self::Coin=>Some("Coin"),_=>None
  }}
 }
 #[cfg(not(feature="private-course-art"))]
@@ -125,7 +125,8 @@ fn artist(e:Exercise)->Result<Project>{
    for a in &mut p.scene.attachments{if r.clear_weights_of_attachments.contains(&a.id){if let Some(m)=&mut a.mesh{for v in &mut m.vertices{v.weights.clear();}}}}
    p.scene.animations=r.animations;p.scene.clipping=r.clipping;p.scene.mixes.clear();
   }
-  Exercise::OwlIdle=>{
+  Exercise::OwlDeform=>{p=deform_practice(p,"body")?;},
+   Exercise::OwlIdle=>{
    p.name="Owl · tail idle practice · Esoteric Software (noncommercial)".into();
    p.scene.animations.clear();p.scene.mixes.clear();
   }
@@ -263,6 +264,14 @@ fn ribbon(done:bool)->Result<Project>{
   }
  }
  let _=slot;p.validate()?;Ok(p)
+}
+fn deform_practice(mut p:Project,name:&str)->Result<Project>{
+ let a=p.scene.attachments.iter().find(|a|a.name==name&&a.mesh.is_some()).ok_or("Missing practice mesh")?;
+ let id=a.id.clone();let n=a.mesh.as_ref().unwrap().vertices.len();
+ let aid=p.add_animation("Deform practice",2.)?;
+ let anim=p.scene.animation_mut(&aid).unwrap();
+ anim.set_deform(&id,0.,vec![[0.,0.];n])?;anim.set_deform(&id,2.,vec![[0.,0.];n])?;
+ p.synchronize_version();p.validate()?;Ok(p)
 }
 #[cfg(test)]mod tests{
  use super::*;

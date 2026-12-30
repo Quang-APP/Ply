@@ -234,10 +234,23 @@ pub fn from_smock(path:&Path)->Result<Project>{
         link.assets.push(LinkedAsset{asset_id:a.id,attachment,width:a.width,height:a.height,source_x:a.x,source_y:a.y});}
     p.links.push(link);p.validate()?;Ok(p)
 }
+/// Relink an moved Smock source only when all existing stable asset IDs match.
+pub fn relink_smock(project:&mut Project,index:usize,path:&Path)->Result<RefreshReport>{
+    let path=canonical_manifest(path)?;let (m,textures)=manifest(&path)?;
+    let mut next=project.clone();let link=next.links.get_mut(index).ok_or("Unknown Smock link")?;
+    let present:HashSet<_>=m.assets.iter().map(|a|a.id.as_str()).collect();
+    if link.assets.is_empty()||link.assets.iter().any(|a|!present.contains(a.asset_id.as_str())){return Err("Selected manifest does not match the linked stable asset IDs.".into())}
+    link.manifest=path;
+    let report=refresh_smock_parsed(&mut next,index,false,m,textures)?;*project=next;Ok(report)
+}
 /// Explicit, transactional stable-ID refresh. Existing rig geometry and ordering are never rewritten.
 pub fn refresh_smock(project:&mut Project,index:usize,accept_resize:bool)->Result<RefreshReport>{
+    let old=project.links.get(index).ok_or("Unknown Smock link")?;
+    let (m,textures)=manifest(&old.manifest)?;refresh_smock_parsed(project,index,accept_resize,m,textures)
+}
+fn refresh_smock_parsed(project:&mut Project,index:usize,accept_resize:bool,m:Manifest,textures:Vec<Texture>)->Result<RefreshReport>{
     let mut next=project.clone();let old=next.links.get(index).ok_or("Unknown Smock link")?.clone();
-    let (m,textures)=manifest(&old.manifest)?;let source=source_path(&m,&old.manifest);
+    let source=source_path(&m,&old.manifest);
     let mut report=RefreshReport::default();let mut link=old.clone();link.source_project=source;
     let present:HashSet<_>=m.assets.iter().map(|a|a.id.clone()).collect();
     for l in &old.assets{if !present.contains(&l.asset_id){report.missing.push(l.asset_id.clone())}}
@@ -262,17 +275,30 @@ pub fn refresh_smock(project:&mut Project,index:usize,accept_resize:bool)->Resul
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub struct FileStamp {len:u64,modified:Option<SystemTime>,hash:u64}
-pub fn stamp(path:&Path)->Result<FileStamp>{
-    let b=read_limited(path,MAX_PROJECT_BYTES)?;let m=fs::metadata(path).map_err(err)?;
-    let mut hash=0xcbf29ce484222325u64;for x in b{hash^=x as u64;hash=hash.wrapping_mul(0x100000001b3)}
-    Ok(FileStamp{len:m.len(),modified:m.modified().ok(),hash})
+fn same_file_metadata(a:&fs::Metadata,b:&fs::Metadata)->bool{
+    if a.len()!=b.len()||a.modified().ok()!=b.modified().ok(){return false}
+    #[cfg(unix)]{use std::os::unix::fs::MetadataExt;if a.dev()!=b.dev()||a.ino()!=b.ino(){return false}}
+    true
 }
+fn read_stamped(path:&Path,keep:bool)->Result<(Vec<u8>,FileStamp,fs::Metadata)>{
+    let mut f=File::open(path).map_err(err)?;let before=f.metadata().map_err(err)?;
+    if !before.is_file()||before.len()>MAX_PROJECT_BYTES{return Err("Project file exceeds the size limit.".into())}
+    let mut bytes=Vec::with_capacity(if keep{before.len() as usize}else{0});
+    let mut hash=0xcbf29ce484222325u64;let mut total=0u64;let mut buf=[0u8;64*1024];
+    loop{let n=f.read(&mut buf).map_err(err)?;if n==0{break}total+=n as u64;if total>MAX_PROJECT_BYTES{return Err("Project exceeds the size limit.".into())}
+      for x in &buf[..n]{hash^=*x as u64;hash=hash.wrapping_mul(0x100000001b3)}
+      if keep{bytes.extend_from_slice(&buf[..n]);}
+    }
+    let after=f.metadata().map_err(err)?;let current=fs::metadata(path).map_err(err)?;
+    if total!=before.len()||!same_file_metadata(&before,&after)||!same_file_metadata(&after,&current){return Err("Project changed while reading. Please reopen.".into())}
+    Ok((bytes,FileStamp{len:total,modified:after.modified().ok(),hash},after))
+}
+pub fn stamp(path:&Path)->Result<FileStamp>{read_stamped(path,false).map(|(_,s,_)|s)}
 pub fn load(path:&Path)->Result<(Project,FileStamp)>{
-    let before=stamp(path)?;let bytes=read_limited(path,MAX_PROJECT_BYTES)?;
-    let p:Project=serde_json::from_slice(&bytes).map_err(err)?;
+    let (bytes,stamp,meta)=read_stamped(path,true)?;
+    let p:Project=serde_json::from_slice(&bytes).map_err(err)?;drop(bytes);
     p.validate()?;for t in p.textures.values(){t.decode()?;}
-    let after=stamp(path)?;let mut hash=0xcbf29ce484222325u64;for x in bytes{hash^=x as u64;hash=hash.wrapping_mul(0x100000001b3);}
-    if before!=after||hash!=after.hash{return Err("Project changed while opening. Please reopen.".into())}Ok((p,after))
+    if !same_file_metadata(&meta,&fs::metadata(path).map_err(err)?){return Err("Project changed while opening. Please reopen.".into())}Ok((p,stamp))
 }
 struct Staged(PathBuf);impl Drop for Staged{fn drop(&mut self){let _=if self.0.is_dir(){fs::remove_dir_all(&self.0)}else{fs::remove_file(&self.0)};}}
 fn parent(path:&Path)->Result<&Path>{let p=path.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new("."));if p.is_dir(){Ok(p)}else{Err("Destination folder does not exist.".into())}}
@@ -304,10 +330,42 @@ fn write_notices(stage:&Path,p:&Project)->Result<()>{
     }
     Ok(())
 }
+/// Runtime compatibility preflight mirrors the Godot importer budgets without
+/// rejecting large native projects that only need editor/atlas/sequence work.
+pub fn runtime_export_json(p:&Project)->Result<Vec<u8>>{
+    p.validate()?;
+    let mut seen=HashSet::new();let mut pixels=0u64;let mut paths=HashSet::new();
+    for a in &p.scene.attachments{if seen.insert(&a.texture){
+        let t=&p.textures[&a.texture];pixels+=t.width as u64*t.height as u64;
+        if pixels>64*1024*1024{return Err("Godot runtime export exceeds its 64-Mpixel texture budget. Reduce textures or split the rig.".into())}
+        // Windows/macOS filesystems may merge case variants and reject reserved names.
+        let lower=a.texture.to_lowercase();
+        if !paths.insert(lower.clone())||lower.split('/').any(|part|{
+            let stem=part.split('.').next().unwrap_or_default();
+            part.ends_with(['.',' '])||part.contains(['<','>','"','|','?','*'])||matches!(stem,"con"|"prn"|"aux"|"nul")||
+            (stem.len()==4&&(stem.starts_with("com")||stem.starts_with("lpt"))&&matches!(stem.as_bytes()[3],b'1'..=b'9'))
+        }){return Err("Texture paths are not portable across supported Godot platforms.".into())}
+    }}
+    if p.scene.animations.iter().map(|a|a.events.len()).sum::<usize>()>100_000{return Err("Godot runtime export exceeds its combined event budget.".into())}
+    if p.scene.attachments.iter().filter_map(|a|a.mesh.as_ref()).flat_map(|m|&m.vertices).map(|v|v.weights.len()).sum::<usize>()>1_000_000{return Err("Godot runtime export exceeds its mesh influence budget.".into())}
+    let names=p.scene.bones.iter().map(|a|a.name.as_str()).chain(p.scene.slots.iter().map(|a|a.name.as_str())).chain(p.scene.attachments.iter().map(|a|a.name.as_str())).chain(p.scene.animations.iter().map(|a|a.name.as_str())).chain(p.scene.skins.iter().map(|a|a.name.as_str())).chain(p.scene.constraints.iter().map(|a|a.name.as_str())).chain(p.scene.live_ik.iter().map(|a|a.name.as_str())).chain(p.scene.transform_constraints.iter().map(|a|a.name.as_str())).chain(p.scene.path_constraints.iter().map(|a|a.name.as_str())).chain(p.scene.clipping.iter().map(|a|a.name.as_str())).chain(p.scene.mixes.iter().map(|a|a.name.as_str())).chain(p.scene.skin_sets.iter().map(|a|a.name.as_str()));
+    if names.into_iter().any(|name|name.chars().count()>4096){return Err("Godot runtime names must contain no more than 4096 characters.".into())}
+    // Compact JSON with bounded output avoids allocating an arbitrarily large
+    // intermediate export only to discover that Godot cannot import it.
+    struct JsonBudget(Vec<u8>);
+    impl Write for JsonBudget{
+      fn write(&mut self,b:&[u8])->std::io::Result<usize>{
+       if self.0.len().saturating_add(b.len())>64*1024*1024{return Err(std::io::Error::other("Godot runtime JSON exceeds 64 MiB. Split the rig or reduce dense keys."))}
+       self.0.extend_from_slice(b);Ok(b.len())
+      }fn flush(&mut self)->std::io::Result<()>{Ok(())}
+    }
+    let mut out=JsonBudget(Vec::new());serde_json::to_writer(&mut out,&p.scene).map_err(err)?;
+    Ok(out.0)
+}
 pub fn export_runtime(dest:&Path,p:&Project)->Result<PathBuf>{
-    p.validate()?;let stage=stage_dir(dest)?;
+    let json=runtime_export_json(p)?;let stage=stage_dir(dest)?;
     let mut used=HashSet::new();for a in &p.scene.attachments{if used.insert(&a.texture){let t=&p.textures[&a.texture];write_file(&stage.0.join(&a.texture),&t.png)?;}}
-    write_file(&stage.0.join("rig.plyanim"),&serde_json::to_vec_pretty(&p.scene).map_err(err)?)?;
+    write_file(&stage.0.join("rig.plyanim"),&json)?;
     write_notices(&stage.0,p)?;
     publish_dir(&stage,dest)?;Ok(dest.join("rig.plyanim"))
 }
