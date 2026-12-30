@@ -1,4 +1,4 @@
-use ply::{document::{self,FileStamp,Project,RefreshReport,Texture},model::*,mixing::{self,MixPlan,MixScratch,MixPreset,MixLayer},mesh_edit,sample};
+use ply::{document::{self,FileStamp,Project,RefreshReport,Texture},model::*,mixing::{self,MixPlan,MixScratch,MixPreset,MixLayer},mesh_edit};
 use super::{canvas,course,icons,i18n::{self,tr},inspector,theme::*,timeline,widgets::*};
 use egui::{Align,Layout,Rect,Ui,Vec2,Pos2,Context,Color32,vec2,pos2};
 use std::{collections::{HashMap,HashSet,VecDeque},path::{Path,PathBuf},sync::{Arc,mpsc},time::{Instant,Duration}};
@@ -51,8 +51,8 @@ impl Editor{
  fn new(cc:&eframe::CreationContext<'_>,open:Option<PathBuf>,dark:bool,vi:bool)->Self{
   setup(&cc.egui_ctx,dark);i18n::set_vi(vi);
   let (project,path,stamp,status,bad)=match open{
-   Some(path)=>match open_source(&path){Ok((p,f,s))=>(p,f,s,String::new(),false),Err(e)=>(sample::courier().unwrap_or_else(|_|Project::empty("Untitled",Canvas::default())),None,None,e,true)},
-   None=>(sample::courier().unwrap_or_else(|_|Project::empty("Untitled",Canvas::default())),None,None,String::new(),false)
+   Some(path)=>match open_source(&path){Ok((p,f,s))=>(p,f,s,String::new(),false),Err(e)=>(course::Exercise::Klea.project().unwrap_or_else(|_|Project::empty("Untitled",Canvas::default())),None,None,e,true)},
+   None=>(course::Exercise::Klea.project().unwrap_or_else(|_|Project::empty("Untitled",Canvas::default())),None,None,String::new(),false)
   };
   let rig=project.validate().expect("valid project");let pose=rig.evaluate(&project.scene,None,0.,false);let skin=mixing::active_skin(&project.scene).map(str::to_owned);let mut draw=DrawList::new(&project.scene,&rig,skin.as_deref());draw.deform(&project.scene,&pose);
   let selection=project.scene.bones.iter().find(|b|b.name=="Torso").or(project.scene.bones.first()).map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);
@@ -268,7 +268,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
  }
  fn do_pending(&mut self,ctx:&Context,a:Pending){match a{
   Pending::New=>{self.replace(Project::empty("Untitled",Canvas::default()),None,None);if let Some(mut c)=self.learn.take(){c.project_changed(self);self.learn=Some(c);}},
-  Pending::Demo=>match sample::courier(){Ok(p)=>{self.replace(p,None,None);if let Some(mut c)=self.learn.take(){c.project_changed(self);self.learn=Some(c);}},Err(e)=>self.say(e,true)},
+  Pending::Demo=>match course::Exercise::Klea.project(){Ok(p)=>{self.replace(p,None,None);if let Some(mut c)=self.learn.take(){c.project_changed(self);self.learn=Some(c);}},Err(e)=>self.say(e,true)},
   Pending::CourseExercise(exercise)=>self.worker(ctx,"Open project",move||Reply::CourseOpen(exercise.project())),
   Pending::Open=>self.worker(ctx,"Open project",||{
     let Some(path)=rfd::FileDialog::new().add_filter("Ply / Smock",&["ply","json"]).pick_file()else{return Reply::Cancelled};

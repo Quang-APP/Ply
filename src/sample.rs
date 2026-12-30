@@ -1,7 +1,15 @@
-//! Original articulated clockwork courier, provided as a portable editable sample.
+//! Default licensed artist sample and legacy technical regression rig.
 use crate::{document::{Project,Texture},model::*};
 use glam::{Affine2,Vec2};
 
+/// Original CC BY authored walk, used by the editor and CLI. Validate the
+/// portable document now; the editor lazily decodes visible textures.
+pub fn klea()->Result<Project>{
+    let mut p:Project=serde_json::from_slice(include_bytes!("../assets/course/Klea.ply")).map_err(|e|e.to_string())?;
+    p.notices.insert("Klea-LICENSE.md".into(),include_str!("../assets/course/Klea-LICENSE.md").into());
+    p.notices.insert("Klea-ATTRIBUTION.txt".into(),include_str!("../assets/course/Klea-ATTRIBUTION.txt").into());
+    p.validate()?;Ok(p)
+}
 fn bone(p:&mut Project,name:&str,parent:&str,a:[f32;2],b:[f32;2])->Result<Id>{
     p.add_bone(name.into(),Some(parent.into()),Vec2::from_array(a),Vec2::from_array(b))
 }

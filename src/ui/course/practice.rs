@@ -4,7 +4,7 @@ use glam::{Affine2,Vec2};
 use image::{Rgba,RgbaImage};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum Exercise { Arm,ArmParent,ArmBind,ArmDone,Ribbon,RibbonDone,Courier,ArmIdle,ArmAction,CourierLab,Lumen,Kelp,Klea,Alien,AlienKeys,AlienTiming,Owl,OwlIdle,OwlSwap,OwlMix }
+pub enum Exercise { Arm,ArmParent,ArmBind,ArmDone,Ribbon,RibbonDone,Courier,ArmIdle,ArmAction,CourierLab,Lumen,Kelp,Klea,Alien,AlienKeys,AlienTiming,Owl,OwlIdle,OwlSwap,OwlMix,AlienIk,AlienMix,Speedy,Goblin,Goblingirl,Outfit,Windmill,WindmillLink,OwlClip,Vine,Coin }
 impl Exercise {
  pub fn project(self)->Result<Project>{match self {
     Self::Arm=>arm(0),Self::ArmParent=>arm(1),Self::ArmBind=>arm(2),Self::ArmDone=>arm(3),Self::Ribbon=>ribbon(false),Self::RibbonDone=>ribbon(true),
@@ -13,8 +13,8 @@ impl Exercise {
     Self::CourierLab=>courier_lab(),
     Self::Lumen=>embedded(include_bytes!("../../../assets/course/Lumen-MotionLab.ply")),
     Self::Kelp=>embedded(include_bytes!("../../../assets/course/Kelp-PathStudy.ply")),
-    Self::Klea=>embedded(include_bytes!("../../../assets/course/Klea.ply")),
-    Self::Alien|Self::AlienKeys|Self::AlienTiming|Self::Owl|Self::OwlIdle|Self::OwlSwap|Self::OwlMix=>artist(self),
+    Self::Klea=>sample::klea(),
+    Self::Alien|Self::AlienKeys|Self::AlienTiming|Self::Owl|Self::OwlIdle|Self::OwlSwap|Self::OwlMix|Self::AlienIk|Self::AlienMix|Self::Speedy|Self::Goblin|Self::Goblingirl|Self::Outfit|Self::Windmill|Self::WindmillLink|Self::OwlClip|Self::Vine|Self::Coin=>artist(self),
  }}
 }
 // Noncommercial artist examples are optional, embedded once as immutable
@@ -23,8 +23,8 @@ impl Exercise {
 pub const PRIVATE_ART:bool=cfg!(feature="private-course-art");
 impl Exercise{
  pub fn artist_name(self)->Option<&'static str>{match self{
-  Self::Alien|Self::AlienKeys|Self::AlienTiming=>Some("Alien"),
-  Self::Owl|Self::OwlIdle|Self::OwlSwap|Self::OwlMix=>Some("Owl"),_=>None
+  Self::Alien|Self::AlienKeys|Self::AlienTiming|Self::AlienIk|Self::AlienMix=>Some("Alien"),
+  Self::Owl|Self::OwlIdle|Self::OwlSwap|Self::OwlMix|Self::OwlClip=>Some("Owl"),Self::Speedy=>Some("Speedy"),Self::Goblin|Self::Goblingirl=>Some("Goblins"),Self::Outfit=>Some("Mix-and-match"),Self::Windmill|Self::WindmillLink=>Some("Windmill"),Self::Vine=>Some("Vine"),Self::Coin=>Some("Coin"),_=>None
  }}
 }
 #[cfg(not(feature="private-course-art"))]
@@ -33,7 +33,17 @@ fn artist(_e:Exercise)->Result<Project>{Err("Private noncommercial course art is
 fn artist(e:Exercise)->Result<Project>{
  use ply::mixing::{MixMode,MixSource};
  let n=e.artist_name().ok_or("Not an artist exercise")?;
- let mut p=embedded(if n=="Alien"{include_bytes!("../../../assets/course/private-art/Alien.ply")}else{include_bytes!("../../../assets/course/private-art/Owl.ply")})?;
+ let mut p=embedded(match e {
+  Exercise::Speedy=>include_bytes!("../../../assets/course/private-art/Speedy.ply"),
+  Exercise::Goblin=>include_bytes!("../../../assets/course/private-art/Goblin.ply"),
+  Exercise::Goblingirl=>include_bytes!("../../../assets/course/private-art/Goblingirl.ply"),
+  Exercise::Outfit=>include_bytes!("../../../assets/course/private-art/Mix-and-match.ply"),
+  Exercise::Windmill|Exercise::WindmillLink=>include_bytes!("../../../assets/course/private-art/Windmill.ply"),
+  Exercise::Vine=>include_bytes!("../../../assets/course/private-art/Vine.ply"),
+  Exercise::Coin=>include_bytes!("../../../assets/course/private-art/Coin.ply"),
+  _ if n=="Alien"=>include_bytes!("../../../assets/course/private-art/Alien.ply"),
+  _=>include_bytes!("../../../assets/course/private-art/Owl.ply")
+ })?;
  // Native editor's XY pad is mathematical (positive Y points up). Map
  // source pose names to visual screen directions; names are from the owl's
  // own orientation. Only the course mix control mapping changes.
@@ -52,6 +62,68 @@ fn artist(e:Exercise)->Result<Project>{
     let a=p.scene.animation_mut(&aid).ok_or("Missing clip")?;
     for (t,v) in [(0.,bone.rest.rotation),(0.8,bone.rest.rotation+0.26),(2.,bone.rest.rotation)]{a.set_key(&bone.id,Property::Rotation,t,v)?;}
    }
+  }
+  Exercise::AlienIk=>{
+   // New native teaching constraint on the original rigid artwork. The
+   // original source near-collinear arm has a 0.11 px child offset. Normalize
+   // it to the supported analytic chain and preserve the world bind geometry.
+   p.name="Alien · live IK practice · Esoteric Software (noncommercial)".into();
+   p.scene.animations.clear();p.scene.mixes.clear();
+   let old=p.validate()?.bind_world;
+   let lower=p.scene.bones.iter().position(|b|b.name=="lower-back-arm").ok_or("Missing forearm")?;
+   let upper=p.scene.bones.iter().position(|b|b.name=="upper-back-arm").ok_or("Missing upper arm")?;
+   p.scene.bones[lower].rest.x=p.scene.bones[upper].length;p.scene.bones[lower].rest.y=0.;
+   let rig=p.validate()?;let new=&rig.bind_world;let root=p.scene.bones[0].id.clone();
+   for a in &mut p.scene.attachments{
+    let slot=p.scene.slots.iter().find(|s|s.id==a.slot).ok_or("Missing slot")?;
+    let i=rig.by_id[&slot.bone];
+    if i==lower{a.transform=Transform::from_affine(new[i].inverse()*old[i]*a.transform.affine())?;}
+    if let Some(mesh)=&mut a.mesh{for v in &mut mesh.vertices{for w in &mut v.weights{
+     let i=rig.by_id[&w.bone];if i==lower{let q=new[i].inverse().transform_point2(old[i].transform_point2(Vec2::new(w.x,w.y)));w.x=q.x;w.y=q.y;}
+    }}}
+   }
+   let u=p.scene.bones[upper].id.clone();let l=p.scene.bones[lower].id.clone();
+   let end=new[lower].transform_point2(Vec2::new(p.scene.bones[lower].length,0.));
+   let target=p.add_bone("Hand target".into(),Some(root),end,end+Vec2::X*10.)?;
+   p.scene.constraints.push(Ik{id:"practice-arm-ik".into(),name:"Hand target IK".into(),upper:u,lower:l,target,mix:1.,bend:-1});
+   p.add_animation("Reach practice",2.)?;
+  }
+  Exercise::AlienMix=>{
+   use ply::mixing::{MixLayer,MixPreset};
+   p.name="Alien · live composition practice · Esoteric Software (noncommercial)".into();
+   let run="anim-run".to_owned();let jump="anim-jump".to_owned();
+   let mut enter=MixLayer::clip(jump);enter.start=1.;enter.end=Some(2.5);enter.fade_out=0.3;
+   let gesture=p.add_animation("Arm gesture practice",2.)?;
+   let bone=p.scene.bones.iter().find(|b|b.name=="upper-back-arm").ok_or("Missing arm")?.clone();
+   for (t,v) in [(0.,bone.rest.rotation),(1.,bone.rest.rotation+0.26),(2.,bone.rest.rotation)]{p.scene.animation_mut(&gesture).unwrap().set_key(&bone.id,Property::Rotation,t,v)?;}
+   p.scene.mixes=vec![
+    MixPreset{id:"practice-transition".into(),name:"Transition practice".into(),duration:3.,looping:true,layers:vec![MixLayer::clip(run.clone()),enter]},
+    MixPreset{id:"practice-layer".into(),name:"Layer practice".into(),duration:2.,looping:true,layers:vec![MixLayer::clip(run),MixLayer::clip(gesture)]}
+   ];
+  }
+  Exercise::WindmillLink=>{
+   // Derive the reviewed starter from the same sparse art payload; no
+   // duplicated texture bytes or dense reference clip.
+   p.name="Windmill · rotation-link exercise · Esoteric Software".into();
+   p.scene.animations.truncate(1);let a=&mut p.scene.animations[0];
+   a.id="practice-live-link".into();a.name="Blade rotation · live link".into();a.tracks.retain(|t|t.bone=="b91");
+   p.scene.transform_constraints.push(ply::constraints::TransformConstraint{
+    id:"link-rotation".into(),name:"Synchronize blades".into(),bone:"b92".into(),target:"b91".into(),
+    translate_mix:0.,rotate_mix:0.,scale_mix:0.,offset:Transform::default()
+   });
+  }
+  Exercise::OwlClip=>{
+   // Small verified scene-only derivative. The 27 original textures remain
+   // embedded exactly once in Owl.ply. No raster mask or baked clip.
+   #[derive(serde::Deserialize)]
+   struct Retarget{id:Id,bone:Id}
+   #[derive(serde::Deserialize)]
+   struct Recipe{name:String,new_bone:Bone,new_slot:Slot,new_slot_index:usize,retarget_slots:Vec<Retarget>,clear_weights_of_attachments:Vec<Id>,animations:Vec<Animation>,clipping:Vec<ply::clipping::ClipWindow>}
+   let r:Recipe=serde_json::from_str(include_str!("../../../assets/course/private-art/Owl-clipping-delta.json")).map_err(|e|e.to_string())?;
+   p.name=r.name;p.scene.bones.push(r.new_bone);p.scene.slots.insert(r.new_slot_index,r.new_slot);
+   for target in r.retarget_slots{p.scene.slots.iter_mut().find(|s|s.id==target.id).ok_or("Missing aperture slot")?.bone=target.bone;}
+   for a in &mut p.scene.attachments{if r.clear_weights_of_attachments.contains(&a.id){if let Some(m)=&mut a.mesh{for v in &mut m.vertices{v.weights.clear();}}}}
+   p.scene.animations=r.animations;p.scene.clipping=r.clipping;p.scene.mixes.clear();
   }
   Exercise::OwlIdle=>{
    p.name="Owl · tail idle practice · Esoteric Software (noncommercial)".into();
@@ -73,6 +145,19 @@ fn artist(e:Exercise)->Result<Project>{
   }
   _=>{}
  }
+ let notice=match n{
+  "Alien"=>include_str!("../../../assets/course/private-art/Alien-LICENSE.txt"),
+  "Owl"=>include_str!("../../../assets/course/private-art/Owl-LICENSE.txt"),
+  "Speedy"=>include_str!("../../../assets/course/private-art/Speedy-LICENSE.txt"),
+  "Goblins"=>include_str!("../../../assets/course/private-art/Goblins-LICENSE.txt"),
+  "Mix-and-match"=>include_str!("../../../assets/course/private-art/Mix-and-match-LICENSE.txt"),
+  "Windmill"=>include_str!("../../../assets/course/private-art/Windmill-LICENSE.txt"),
+  "Vine"=>include_str!("../../../assets/course/private-art/Vine-LICENSE.txt"),
+  "Coin"=>include_str!("../../../assets/course/private-art/Coin-LICENSE.txt"),
+  _=>return Err("Missing artist notice".into())
+ };
+ p.notices.insert(format!("{n}-LICENSE.txt"),notice.into());
+ p.notices.insert("ATTRIBUTION.txt".into(),include_str!("../../../assets/course/private-art/ATTRIBUTION.txt").into());
  p.synchronize_version();p.validate()?;Ok(p)
 }
 // The mechanical action and starter derive from the same course rig; no
@@ -191,8 +276,43 @@ fn ribbon(done:bool)->Result<Project>{
    let p=e.project().unwrap();p.validate().unwrap();assert_eq!(p.textures,if e.artist_name()==Some("Alien"){alien.textures.clone()}else{owl.textures.clone()});
    let encoded=serde_json::to_vec(&p).unwrap();let copy:Project=serde_json::from_slice(&encoded).unwrap();assert_eq!(p,copy);
   }
+  for e in [Exercise::Speedy,Exercise::Goblin,Exercise::Goblingirl,Exercise::Outfit,Exercise::Windmill,Exercise::WindmillLink,Exercise::AlienIk,Exercise::AlienMix,Exercise::OwlClip,Exercise::Vine,Exercise::Coin]{let p=e.project().unwrap();p.validate().unwrap();for t in p.textures.values(){t.decode().unwrap();}}
+  let p=Exercise::Speedy.project().unwrap();assert_eq!(p.scene.animations.iter().map(|a|a.tracks.iter().map(|t|t.keys.len()).sum::<usize>()).collect::<Vec<_>>(),vec![311,172,108]);
+  let p=Exercise::WindmillLink.project().unwrap();assert_eq!(p.scene.animations[0].tracks.len(),1);assert_eq!(p.scene.animations[0].tracks[0].keys.len(),4);assert_eq!(p.scene.transform_constraints[0].rotate_mix,0.);
+  let p=Exercise::Goblingirl.project().unwrap();assert_eq!(p.scene.animations[0].tracks.iter().map(|t|t.keys.len()).sum::<usize>(),162);
+  let p=Exercise::AlienIk.project().unwrap();let rig=p.validate().unwrap();let pose=rig.evaluate(&p.scene,None,0.,false);assert_eq!(pose.skipped_ik,0);let c=&p.scene.constraints[0];let end=pose.world[rig.by_id[&c.lower]].transform_point2(Vec2::new(p.scene.bone(&c.lower).unwrap().length,0.));assert!(end.distance(pose.world[rig.by_id[&c.target]].translation)<0.1);
+  let p=Exercise::OwlClip.project().unwrap();assert_eq!(p.textures,owl.textures);assert_eq!(p.scene.clipping.len(),2);assert_eq!(p.scene.clipping[1].end_slot,"slot:901");assert_eq!(p.scene.animations[0].tracks[0].keys.len(),3);
+  let p=Exercise::Vine.project().unwrap();assert_eq!(p.scene.path_constraints[0].points.len(),16);assert_eq!(p.scene.path_constraints[0].followers.len(),13);assert_eq!(p.scene.animations[0].tracks.iter().map(|t|t.keys.len()).sum::<usize>(),20);
+  let p=Exercise::Coin.project().unwrap();assert_eq!(p.textures.len(),1);assert_eq!(p.scene.path_constraints[0].followers.len(),5);assert!(p.scene.path_constraints[0].closed);assert_eq!(p.scene.animations[0].tracks[0].keys.len(),2);
   assert!(Exercise::AlienKeys.project().unwrap().scene.animations.is_empty());
   assert!(Exercise::OwlIdle.project().unwrap().scene.animations.is_empty());
+ }
+ #[cfg(feature="private-course-art")]
+ #[test]fn artist_rasters_and_portable_notices(){
+  let output=std::env::var_os("PLY_QA_FRAMES").map(std::path::PathBuf::from);
+  if let Some(d)=&output{std::fs::create_dir_all(d).unwrap();}
+  let capture=|p:&Project,skin:Option<&str>,clip:Option<&str>,time:f32,label:&str|{
+   let rig=p.validate().unwrap();let pose=rig.evaluate(&p.scene,clip.and_then(|id|p.scene.animation(id)),time,false);
+   let cache=ply::document::RasterCache::new(p).unwrap();let img=ply::document::render(p,&rig,&pose,skin,&cache).unwrap();
+   let count=img.pixels().filter(|p|p.0[3]>0).count();assert!(count>120,"{label}");assert_eq!(pose.skipped_ik,0,"{label}");assert_eq!(pose.skipped_constraints,0,"{label}");
+   if let Some(d)=&output{image::imageops::thumbnail(&img,480,480).save(d.join(format!("{label}.png"))).unwrap();}
+   img
+  };
+  for (e,clip,t,label) in [
+   (Exercise::Klea,"animation:73",0.23,"01-klea"),(Exercise::Goblin,"anim-walk",0.33,"02-goblin"),(Exercise::Goblingirl,"anim-walk",0.67,"03-goblingirl"),
+   (Exercise::Speedy,"anim-run-rough",0.27,"04-speedy-rough"),(Exercise::Speedy,"anim-run-linear",0.36,"05-speedy-linear"),(Exercise::Speedy,"anim-run",0.5,"06-speedy-polished"),
+   (Exercise::Coin,"orbit",0.75,"07-coin"),(Exercise::Vine,"sway",1.,"08-vine-a"),(Exercise::Vine,"sway",2.,"09-vine-b"),
+   (Exercise::Alien,"anim-run",0.1,"10-alien"),(Exercise::Owl,"anim-left",0.,"11-owl-left"),(Exercise::Windmill,"practice-blades",2.5,"12-windmill")
+  ]{
+    let p=e.project().unwrap();assert!(!p.notices.is_empty());let data=serde_json::to_vec(&p).unwrap();let q:Project=serde_json::from_slice(&data).unwrap();assert_eq!(q.notices,p.notices);capture(&p,None,Some(clip),t,label);
+  }
+  let p=Exercise::Outfit.project().unwrap();
+  for (i,skin) in ["set-Cobalt traveler","set-Amber traveler","set-Spring dress","set-Blue cape","full-skins/girl-spring-dress"].iter().enumerate(){capture(&p,Some(skin),None,0.,&format!("13-outfit-{i}"));}
+  let mut p=Exercise::OwlClip.project().unwrap();let a=capture(&p,None,Some("animation:904"),1.,"14-owl-clip-before");p.scene.clipping[1].end_slot="s15".into();let b=capture(&p,None,Some("animation:904"),1.,"15-owl-clip-after");assert_ne!(a,b);
+  let mut p=Exercise::WindmillLink.project().unwrap();let a=capture(&p,None,Some("practice-live-link"),1.767,"16-windmill-link-before");p.scene.transform_constraints[0].rotate_mix=1.;let b=capture(&p,None,Some("practice-live-link"),1.767,"17-windmill-link-after");assert_ne!(a,b);
+  let mut p=Exercise::AlienIk.project().unwrap();let rig=p.validate().unwrap();let before=rig.evaluate(&p.scene,None,0.,false);let c=p.scene.constraints[0].clone();let target=p.scene.bone(&c.target).unwrap().clone();let id=p.scene.animations[0].id.clone();
+  p.scene.animations[0].set_key(&target.id,Property::X,1.,target.rest.x-10.).unwrap();let after=rig.evaluate(&p.scene,Some(&p.scene.animations[0]),1.,false);let lower=rig.by_id[&c.lower];let end=after.world[lower].transform_point2(Vec2::new(p.scene.bone(&c.lower).unwrap().length,0.));assert!(end.distance(after.world[rig.by_id[&c.target]].translation)<0.15);assert!(before.world[lower].translation.distance(after.world[lower].translation)>1.);
+  capture(&p,None,Some(&id),1.,"18-alien-ik");
  }
  #[test]fn high_resolution_plate_preserves_world_joint_centers(){
   for stage in [0,3]{

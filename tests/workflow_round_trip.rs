@@ -135,3 +135,22 @@ fn actual_smock_bridge_fixture_and_refresh() {
     assert_eq!(p.textures[&key].width,44);
     assert!(p.textures[&key].decode().unwrap().pixels().any(|pixel|pixel[3]==200));
 }
+
+#[test]
+fn portable_notices_survive_rename_save_and_every_export() {
+    let t=Scratch::new();let m=fixture(&t.0);let mut p=document::from_smock(&m).unwrap();
+    let old=serde_json::to_vec(&p).unwrap();assert!(!String::from_utf8_lossy(&old).contains("notices"));
+    let old_roundtrip:Project=serde_json::from_slice(&old).unwrap();assert_eq!(old_roundtrip,p);
+    let notice="Copyright example\r\nKeep this notice.\r\n";
+    p.notices.insert("ART-LICENSE.txt".into(),notice.into());p.name="Renamed rig".into();
+    let anim=p.add_animation("Hold",1.).unwrap();
+    let save=t.0.join("renamed.ply");document::save(&save,&p,None).unwrap();let(q,_)=document::load(&save).unwrap();assert_eq!(q,p);
+    document::export_runtime(&t.0.join("runtime"),&q).unwrap();
+    document::export_atlas(&t.0.join("atlas"),&q).unwrap();
+    document::export_sequence(&t.0.join("sequence"),&q,&anim,1,None).unwrap();
+    for dir in ["runtime","atlas","sequence"]{assert_eq!(fs::read(t.0.join(dir).join("licenses/ART-LICENSE.txt")).unwrap(),notice.as_bytes());}
+    for bad in ["../escape.txt","/tmp/escape.txt","folder\\bad.txt","CON.txt","NUL.md","license.exe","bad.txt."]{let mut bad_q=q.clone();bad_q.notices.insert(bad.into(),"bad".into());assert!(bad_q.validate().is_err(),"{bad}");}
+    let mut bad_q=q.clone();bad_q.notices.insert("art-license.txt".into(),"duplicate".into());assert!(bad_q.validate().is_err());
+    let mut bad_q=q.clone();bad_q.notices.insert("large.txt".into(),"x".repeat(65537));assert!(bad_q.validate().is_err());
+    assert_eq!(ply::sample::klea().unwrap().notices["Klea-LICENSE.md"].as_bytes(),include_bytes!("../assets/course/Klea-LICENSE.md"));
+}

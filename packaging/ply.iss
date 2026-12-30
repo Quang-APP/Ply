@@ -32,6 +32,12 @@ Source: "..\assets\course\Klea-LICENSE.md"; DestDir: "{app}\assets\course"; Flag
 Source: "..\assets\course\Klea-ATTRIBUTION.txt"; DestDir: "{app}\assets\course"; Flags: ignoreversion
 Source: "..\assets\course\private-art\Alien-LICENSE.txt"; DestDir: "{app}\assets\course\private-art"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\assets\course\private-art\Owl-LICENSE.txt"; DestDir: "{app}\assets\course\private-art"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\assets\course\private-art\Speedy-LICENSE.txt"; DestDir: "{app}\assets\course\private-art"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\assets\course\private-art\Goblins-LICENSE.txt"; DestDir: "{app}\assets\course\private-art"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\assets\course\private-art\Mix-and-match-LICENSE.txt"; DestDir: "{app}\assets\course\private-art"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\assets\course\private-art\Windmill-LICENSE.txt"; DestDir: "{app}\assets\course\private-art"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\assets\course\private-art\Vine-LICENSE.txt"; DestDir: "{app}\assets\course\private-art"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\assets\course\private-art\Coin-LICENSE.txt"; DestDir: "{app}\assets\course\private-art"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\assets\course\private-art\ATTRIBUTION.txt"; DestDir: "{app}\assets\course\private-art"; Flags: ignoreversion skipifsourcedoesntexist
 [Icons]
 Name: "{userprograms}\Ply"; Filename: "{app}\ply.exe"; WorkingDir: "{app}"

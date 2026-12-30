@@ -24,7 +24,7 @@ jobs:
         run: |
           rustup update stable
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libwayland-dev libvulkan1 mesa-vulkan-drivers libgtk-3-dev libxcb1-dev desktop-file-utils
+          sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libwayland-dev libvulkan1 mesa-vulkan-drivers libgtk-3-dev libxcb1-dev desktop-file-utils xvfb xauth xdotool imagemagick libgl1-mesa-dri
       - uses: Swatinem/rust-cache@v2
       - name: Test and build
         shell: bash
@@ -32,6 +32,15 @@ jobs:
           cargo test --locked -j 2
           cargo test --locked --no-default-features --features desktop --bin ply -j 2
           cargo build --release --locked -j 2
+      - name: Capture actual native editor and Learn layout
+        shell: bash
+        run: timeout 120s xvfb-run -a -s "-screen 0 1440x1000x24" bash packaging/native-ui-smoke.sh target/release/ply native-ui-qa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ply-native-ui-qa
+          path: native-ui-qa/
+          if-no-files-found: warn
       - name: Package and verify clean installation
         shell: bash
         run: |
@@ -43,7 +52,7 @@ jobs:
           HOME="$check/home" XDG_DATA_HOME="$check/data" sh install.sh
           cmp assets/course/Klea-LICENSE.md "$check/data/ply/assets/course/Klea-LICENSE.md"
           cmp assets/course/Klea-ATTRIBUTION.txt "$check/data/ply/assets/course/Klea-ATTRIBUTION.txt"
-          for notice in Alien-LICENSE.txt Owl-LICENSE.txt ATTRIBUTION.txt; do
+          for notice in Alien-LICENSE.txt Owl-LICENSE.txt Speedy-LICENSE.txt Goblins-LICENSE.txt Mix-and-match-LICENSE.txt Windmill-LICENSE.txt Vine-LICENSE.txt Coin-LICENSE.txt ATTRIBUTION.txt; do
             cmp "assets/course/private-art/$notice" "$check/data/ply/assets/course/private-art/$notice"
           done
           desktop-file-validate "$check/data/applications/io.github.quangapp.Ply.desktop"
@@ -51,7 +60,7 @@ jobs:
           HOME="$check/home" XDG_DATA_HOME="$check/data" sh uninstall.sh
           test ! -e "$check/data/ply/assets/course/Klea-LICENSE.md"
           test ! -e "$check/data/ply/assets/course/Klea-ATTRIBUTION.txt"
-          for notice in Alien-LICENSE.txt Owl-LICENSE.txt ATTRIBUTION.txt; do
+          for notice in Alien-LICENSE.txt Owl-LICENSE.txt Speedy-LICENSE.txt Goblins-LICENSE.txt Mix-and-match-LICENSE.txt Windmill-LICENSE.txt Vine-LICENSE.txt Coin-LICENSE.txt ATTRIBUTION.txt; do
             test ! -e "$check/data/ply/assets/course/private-art/$notice"
           done
           test ! -e "$check/home/.local/bin/ply"
@@ -96,7 +105,7 @@ jobs:
             $installed = (Get-FileHash "$check/assets/course/$notice" -Algorithm SHA256).Hash
             if ($source -ne $installed) { throw "Installed course notice mismatch: $notice" }
           }
-          foreach ($notice in 'Alien-LICENSE.txt','Owl-LICENSE.txt','ATTRIBUTION.txt') {
+          foreach ($notice in 'Alien-LICENSE.txt','Owl-LICENSE.txt','Speedy-LICENSE.txt','Goblins-LICENSE.txt','Mix-and-match-LICENSE.txt','Windmill-LICENSE.txt','Vine-LICENSE.txt','Coin-LICENSE.txt','ATTRIBUTION.txt') {
             $source = (Get-FileHash "assets/course/private-art/$notice" -Algorithm SHA256).Hash
             $installed = (Get-FileHash "$check/assets/course/private-art/$notice" -Algorithm SHA256).Hash
             if ($source -ne $installed) { throw "Installed private course notice mismatch: $notice" }
@@ -109,7 +118,7 @@ jobs:
           foreach ($notice in 'Klea-LICENSE.md','Klea-ATTRIBUTION.txt') {
             if (Test-Path "$check/assets/course/$notice") { throw "Course notice remained after uninstall: $notice" }
           }
-          foreach ($notice in 'Alien-LICENSE.txt','Owl-LICENSE.txt','ATTRIBUTION.txt') {
+          foreach ($notice in 'Alien-LICENSE.txt','Owl-LICENSE.txt','Speedy-LICENSE.txt','Goblins-LICENSE.txt','Mix-and-match-LICENSE.txt','Windmill-LICENSE.txt','Vine-LICENSE.txt','Coin-LICENSE.txt','ATTRIBUTION.txt') {
             if (Test-Path "$check/assets/course/private-art/$notice") { throw "Private course notice remained after uninstall: $notice" }
           }
           $portable = Join-Path $env:RUNNER_TEMP 'ply-portable'
@@ -118,7 +127,7 @@ jobs:
           Copy-Item assets/fonts/OFL-Bricolage.txt "$portable/assets/fonts/"
           Copy-Item assets/licenses/LUCIDE.txt "$portable/assets/licenses/"
           Copy-Item assets/course/Klea-LICENSE.md,assets/course/Klea-ATTRIBUTION.txt "$portable/assets/course/"
-          Copy-Item assets/course/private-art/Alien-LICENSE.txt,assets/course/private-art/Owl-LICENSE.txt,assets/course/private-art/ATTRIBUTION.txt "$portable/assets/course/private-art/"
+          Copy-Item assets/course/private-art/Alien-LICENSE.txt,assets/course/private-art/Owl-LICENSE.txt,assets/course/private-art/Speedy-LICENSE.txt,assets/course/private-art/Goblins-LICENSE.txt,assets/course/private-art/Mix-and-match-LICENSE.txt,assets/course/private-art/Windmill-LICENSE.txt,assets/course/private-art/Vine-LICENSE.txt,assets/course/private-art/Coin-LICENSE.txt,assets/course/private-art/ATTRIBUTION.txt "$portable/assets/course/private-art/"
           Compress-Archive -Path "$portable/*" -DestinationPath "dist/ply-$version-windows-x86_64-portable.zip"
       - uses: actions/upload-artifact@v4
         with:

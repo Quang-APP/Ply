@@ -42,10 +42,21 @@ fn disclosure(ui:&mut Ui,label:&str,open:bool)->egui::Response{
  ui.ctx().accesskit_node_builder(resp.id,|node|node.set_expanded(open^resp.clicked()));
  resp
 }
-fn artist_lesson(id:&str)->bool{practice::PRIVATE_ART&&matches!(id,"parts"|"walk"|"mesh"|"weights"|"deform"|"keys"|"curve"|"timing"|"idle"|"flight"|"event"|"swap"|"additive")}
+fn artist_lesson(id:&str)->bool{practice::PRIVATE_ART&&matches!(id,"parts"|"skin"|"fk"|"ik"|"walk"|"mesh"|"weights"|"deform"|"keys"|"curve"|"timing"|"idle"|"flight"|"event"|"swap"|"transition"|"layer"|"additive"|"skinset"|"transform"|"clip"|"path"|"reuse"|"closedpath")}
 fn prefer_current(id:&str)->bool{matches!(id,"view"|"parts"|"smock"|"finish")&&!artist_lesson(id)}
 fn artist_cue(id:&str,phase:u8)->Option<&'static str>{Some(match id{
  "parts"=>if phase==0{q("In Setup > Slots, hide front-thigh.","Trong Thiết lập > Slot, ẩn front-thigh.")}else{q("Inspect the knee overlap, then restore front-thigh.","Xem phần chồng ở gối, rồi hiện lại front-thigh.")},
+ "skin"=>q("Setup > Skins: activate full-skins/girl-spring-dress.","Thiết lập > Skin: chọn full-skins/girl-spring-dress rồi Dùng skin."),
+ "fk"=>q("Setup: select upper-back-arm and rotate it with R.","Thiết lập: chọn upper-back-arm rồi xoay bằng R."),
+ "ik"=>q("Animate Reach practice. Select Hand target and move it with G.","Hoạt ảnh Reach practice. Chọn Hand target rồi kéo bằng G."),
+ "transition"=>match phase{0=>q("F3: Transition practice. Set jump Fade in to 0.5 s.","F3: Transition practice. Đặt Tăng dần của jump là 0,5 giây."),1=>q("Scrub to 1.25 s; inspect the crossfade.","Kéo tới 1,25 giây; xem chuyển mượt."),_=>q("Scrub past 1.5 s; inspect the incoming jump.","Kéo qua 1,5 giây; xem động tác nhảy.")},
+ "layer"=>if phase==0{q("F3: Layer practice. Set arm-gesture Bone mask to upper-back-arm and weight 0.5.","F3: Layer practice. Chọn Mặt nạ xương upper-back-arm và trọng số 0,5.")}else{q("Scrub past 0.5 s and compare the running legs.","Kéo qua 0,5 giây và so sánh chân chạy.")},
+ "skinset"=>q("Setup > Skins: activate the Amber traveler set.","Thiết lập > Skin: chọn Amber traveler rồi Dùng bộ skin."),
+ "reuse"=>if phase==0{q("Assets: select coin-1-art then coin-2-art.","Tài nguyên: chọn coin-1-art rồi coin-2-art.")}else{q("Animate Orbit. Scrub near the middle.","Hoạt ảnh Orbit. Kéo đến giữa.")},
+ "path"=>if phase==0{q("Setup > Constraints: Weighted vine path. Drag a point near the upper bend sideways.","Thiết lập > Ràng buộc: Weighted vine path. Kéo một điểm ở khúc cong trên sang bên.")}else{q("Animate Sway. Scrub past 0.5 s.","Hoạt ảnh Sway. Kéo qua 0,5 giây.")},
+ "closedpath"=>match phase{0=>q("Animate Orbit. Select Orbit driver and at 0 s set Pose X to 0.12.","Hoạt ảnh Orbit. Chọn Orbit driver và tại 0 giây đặt Pose X = 0,12."),1=>q("At 4 s set Pose X to 1.12.","Tại 4 giây đặt Pose X = 1,12."),_=>q("Scrub above 3 s but before 4 s. Inspect spacing.","Kéo qua 3 giây nhưng trước 4 giây. Xem khoảng cách.")},
+ "clip"=>if phase==0{q("Setup > Constraints: Left eye aperture. Set Last slot to L_eye-light.","Thiết lập > Ràng buộc: Left eye aperture. Đặt Slot cuối là L_eye-light.")}else{q("Animate Gaze sweep. Scrub near 1 s to check both pupils.","Hoạt ảnh Gaze sweep. Kéo gần 1 giây, kiểm tra hai đồng tử.")},
+ "transform"=>if phase==0{q("Setup > Constraints: Synchronize blades. Set Rotation mix to 1.","Thiết lập > Ràng buộc: Synchronize blades. Đặt Trộn góc là 1.")}else{q("Animate Blade rotation · live link. Scrub past 0.5 s.","Hoạt ảnh Blade rotation · live link. Kéo qua 0,5 giây.")},
  "walk"=>if phase==0{q("Animate walk; scrub near the start.","Hoạt ảnh walk; kéo gần đầu.")}else{q("Scrub past 70%; compare the supporting leg.","Kéo qua 70%; so sánh chân chịu lực.")},
  "mesh"=>q("In Assets choose body. Press M, 2, then click inside one triangle.","Trong Tài nguyên chọn body. Nhấn M, 2 rồi bấm trong một tam giác."),
  "weights"=>q("Assets > body, M, W. Inspect a two-weight vertex; adjust one influence slightly and Set normalized weight.","Tài nguyên > body, M, W. Xem đỉnh hai trọng số; chỉnh nhẹ một ảnh hưởng rồi Đặt trọng số chuẩn hóa."),
@@ -242,14 +253,21 @@ impl Course{
   if self.details{
    note(ui,l.goal.s());ui.add_space(4.);ui.label(l.watch.s());ui.add_space(4.);
    ui.label(l.editor.s());
-   if l.id=="reuse"{ui.hyperlink_to(q("Peasant · ruberboy (CC0 source)","Peasant · ruberboy (nguồn CC0)"),"https://opengameart.org/content/peasantanimated");}
-   if matches!(l.id,"export"|"finish")||practice::PRIVATE_ART&&l.id=="walk"{
+   if l.id=="reuse"&&!practice::PRIVATE_ART{ui.hyperlink_to(q("Peasant · ruberboy (CC0 source)","Peasant · ruberboy (nguồn CC0)"),"https://opengameart.org/content/peasantanimated");}
+   if matches!(l.id,"export"|"finish"|"view")||practice::PRIVATE_ART&&l.id=="walk"{
     let credit=q("Reference: Klea by Skadii · CC BY 4.0. Converted to Ply; original artwork unchanged.","Tham khảo: Klea của Skadii · CC BY 4.0. Chuyển sang Ply; hình gốc giữ nguyên.");
     note(ui,credit);ui.hyperlink_to("Skadii · original source","https://rigby2d.com/demos/#community-klea");ui.hyperlink_to(q("CC BY 4.0 license","Giấy phép CC BY 4.0"),"https://creativecommons.org/licenses/by/4.0/");
    }
    if let Some(artist)=l.exercises().0.artist_name().filter(|_|practice::PRIVATE_ART){
-    note(ui,q("Original artist art and rig adapted to Ply. Authored constraints sampled into keys; not live source constraints. Keep the original license with copies and exports. No commercial use.","Hình và rig họa sĩ gốc được chuyển sang Ply. Ràng buộc gốc đã bake thành key, không trực tiếp. Giữ giấy phép gốc cùng bản sao và tệp xuất. Không dùng thương mại."));
-    let url=if artist=="Alien"{"https://github.com/EsotericSoftware/spine-runtimes/tree/4.2/examples/alien"}else{"https://github.com/EsotericSoftware/spine-runtimes/tree/4.2/examples/owl"};
+    let explanation=match artist{
+     "Alien"|"Owl"=>q("Finished source motions contain baked reference keys; practice variants are separate, editable Ply exercises.","Clip gốc có key tham chiếu đã bake; bài tập là bản Ply riêng có thể chỉnh sửa."),
+     "Goblins"|"Speedy"=>q("Source-authored sparse curves preserved; a few exact curve splits represent the source easing.","Giữ đường cong thưa gốc; chia chính xác một số đoạn để giữ easing."),
+     "Mix-and-match"=>q("Original outfits and sparse blink; source constraints resolved in the setup pose, not live.","Trang phục và blink thưa gốc; ràng buộc gốc đã giải ở dáng nghỉ, không trực tiếp."),
+     "Windmill"=>q("Sparse source blade and leaf tracks; live link is a separate Ply teaching constraint.","Track cánh và lá thưa gốc; liên kết trực tiếp là bài tập ràng buộc riêng của Ply."),
+     _=>q("Original art with native Ply teaching controls.","Hình gốc cùng điều khiển luyện tập Ply.")
+    };
+    note(ui,explanation);note(ui,q("The original notice travels with new practice copies and exports. No commercial use.","Giấy phép gốc đi cùng bản luyện tập mới và tệp xuất. Không dùng thương mại."));
+    let url=format!("https://github.com/EsotericSoftware/spine-runtimes/tree/4.2/examples/{}",artist.to_ascii_lowercase());
     ui.hyperlink_to(q("Original artwork and license","Hình gốc và giấy phép"),url);
    }
    note(ui,q("Practice copies use the usual unsaved-changes check.","Mở bản luyện tập có kiểm tra thay đổi chưa lưu."));

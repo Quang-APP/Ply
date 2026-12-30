@@ -19,6 +19,7 @@ fn signature_scene(p:&Runtime,id:&str)->u64{
  match id{
   "parts"=>{let specific=p.slots.iter().any(|s|s.name=="front-thigh");for s in p.slots.iter().filter(|s|!specific||s.name=="front-thigh"){s.id.hash(&mut h);s.visible.hash(&mut h)}},
   "skin"=>{for s in &p.skins{s.id.hash(&mut h);s.slots.hash(&mut h)}}
+  "fk" if p.bones.iter().any(|b|b.name=="upper-back-arm")=>{if let Some(b)=p.bones.iter().find(|b|b.name=="upper-back-arm"){b.id.hash(&mut h);hash_f(&mut h,b.rest.rotation);}},
   "fk"|"ik"=>{for b in &p.bones{if id=="fk"||p.constraints.iter().any(|c|c.target==b.id){b.id.hash(&mut h);if id=="fk"{hash_f(&mut h,b.rest.rotation)}else{hash_f(&mut h,b.rest.x);hash_f(&mut h,b.rest.y);}}}for a in &p.animations{for t in &a.tracks{if (id=="fk"&&t.property==Property::Rotation)||(id=="ik"&&matches!(t.property,Property::X|Property::Y)&&p.constraints.iter().any(|c|c.target==t.bone)){t.bone.hash(&mut h);t.property.hash(&mut h);for k in &t.keys{hash_f(&mut h,k.time);hash_f(&mut h,k.value)}}}}}
   "keys"|"idle"|"curve"|"timing"=>for a in &p.animations{a.id.hash(&mut h);for t in &a.tracks{t.bone.hash(&mut h);t.property.hash(&mut h);for k in &t.keys{if id!="curve"{hash_f(&mut h,k.time)}if matches!(id,"keys"|"idle"){hash_f(&mut h,k.value)}if id=="curve"{(k.interpolation as u8).hash(&mut h);for v in k.curve{hash_f(&mut h,v)}}}}},
   _=>{}
@@ -191,7 +192,7 @@ impl Live {
    "pivot"|"parent"=>self.now_number>self.number&&selected.is_some_and(|b|!self.known_bones.contains(&b.id)&&b.parent.is_some()&&b.length>1.&&(id=="pivot"||b.parent.as_ref().and_then(|id|e.project.scene.bone(id)).is_some_and(|p|p.parent.is_some()))&&self.goal.as_ref().is_none_or(|g|e.mode==Mode::Setup&&e.rig.by_id.get(&b.id).and_then(|&i|e.pose.world.get(i)).is_some_and(|m|g.matches(b.parent.as_ref(),m.translation,m.transform_point2(glam::Vec2::new(b.length,0.)))))),
    "bind"=>self.changed_bindings>=2,
    "skin"=>self.sig!=self.initial&&e.skin.as_ref().is_some_and(|id|e.project.scene.skins.iter().any(|s|&s.id==id&&!s.slots.is_empty())),
-   "fk"=>self.sig!=self.initial,
+   "fk"=>self.sig!=self.initial&&(!self.artist||e.mode==Mode::Setup),
    "ik"=>self.sig!=self.initial&&!e.pose_dirty&&e.mode==Mode::Animate&&e.project.scene.constraints.iter().any(|c|{let Some(lower)=e.project.scene.bone(&c.lower)else{return false};let (Some(&li),Some(&ti))=(e.rig.by_id.get(&c.lower),e.rig.by_id.get(&c.target))else{return false};e.pose.world[li].transform_point2(glam::Vec2::new(lower.length,0.)).distance(e.pose.world[ti].translation)<4.}),
    "walk"=>self.low&&self.high,
    "flight"=>self.strike.phase==3,

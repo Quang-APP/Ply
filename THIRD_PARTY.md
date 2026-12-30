@@ -1,7 +1,7 @@
 # Third-party notices
 
 Ply is a private project; no application source license is offered by this
-notice. Its original sample puppet is bundled for demonstration.
+notice. Klea is the licensed default sample; the legacy original technical puppet remains for regression fixtures.
 
 - Bricolage Grotesque typefaces: SIL Open Font License 1.1, see
   `assets/fonts/OFL-Bricolage.txt`. Font files match the Smock design assets.
@@ -29,7 +29,7 @@ for [Peasant (animated)](https://opengameart.org/content/peasantanimated) by
 ruberboy, CC0 1.0 Universal. The Peasant art is not embedded in this course;
 the figures describe this specific measured project, not a universal ratio.
 
-## Optional private noncommercial course artwork: Alien and Owl
+## Optional private noncommercial course artwork
 
 Alien (2013) and Owl (2018), copyright Esoteric Software LLC. Original sources:
 [Alien](https://github.com/EsotericSoftware/spine-runtimes/tree/4.2/examples/alien)
@@ -41,10 +41,12 @@ See the original `assets/course/private-art/Alien-LICENSE.txt` and
 covered by Ply's application/source terms. No Spine runtime code is used.
 Keep the author credit and individual license with copies or exports.
 
-The two full-resolution rig payloads are embedded once only in the default
+The artist rig payloads are embedded once per fixture in the default
 private build; they are decoded only when opening a practice copy. Every
 exercise is a fresh in-memory copy. For public/commercial builds, **remove
 these art files, their screenshots/references, and build with
 `--no-default-features --features desktop`**. The original 31 lessons and
 stable progress IDs remain, with appropriately licensed alternative fixtures.
 Never distribute the private art in a commercial project.
+
+Additional artist source examples in 0.1.3: Speedy, Goblins, Mix-and-match, Windmill, Vine and Coin (Esoteric Software LLC). Each original individual license is bundled in `assets/course/private-art/*-LICENSE.txt`; source links and adaptation scope are listed in `ATTRIBUTION.txt`. Goblins includes two distinct authored character variants. Windmill and Owl derive native teaching variants from one existing texture payload, avoiding duplicate embedded raster bytes. Source-fidelity baked references are clearly distinguished from sparse authoring practice, and live teaching constraints are not claimed to reproduce unsupported source constraints. These images are not for commercial use.

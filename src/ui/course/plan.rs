@@ -9,7 +9,7 @@ impl Demo{fn read(s:&str)->Option<Self>{Some(match s{"view"=>Self::View,"layers"
 pub const STAGES:[(Text,Text);9]=[
  (Text("First steps","Bước đầu"),Text("See the workspace and prepare separate artwork.","Hiểu giao diện và chuẩn bị hình tách mảnh.")),
  (Text("Build a skeleton","Tạo bộ xương"),Text("Mechanical arm: pivots, hierarchy, binding.","Tay máy: tâm xoay, phân cấp, gắn hình.")),
- (Text("Control the rig","Điều khiển rig"),Text("Mechanical FK and humanoid IK, skins, walk.","FK tay máy, IK người, skin và đi bộ.")),
+ (Text("Control the rig","Điều khiển rig"),Text("FK, hand IK, skins and authored walk.","FK, IK tay, skin và đi bộ gốc.")),
  (Text("Deform soft artwork","Biến dạng hình mềm"),Text("Mesh vertices, weights and movement.","Đỉnh lưới, trọng số và chuyển động.")),
  (Text("Animate with intention","Tạo chuyển động có chủ đích"),Text("Keys, easing and timing for any rig.","Key, easing và nhịp cho mọi rig.")),
  (Text("Action and timing","Hành động và nhịp"),Text("Idle, authored actions and gameplay cues.","Idle, hành động gốc và tín hiệu gameplay.")),
@@ -25,12 +25,22 @@ pub fn lessons()->&'static [Lesson]{static ALL:OnceLock<Vec<Lesson>>=OnceLock::n
 impl Lesson{
  pub fn exercises(self)->(Exercise,Option<Exercise>){
     if PRIVATE_ART{match self.id{
+        "view"|"smock"=>return (Exercise::Klea,None),
         "parts"=>return (Exercise::Alien,None),
-        "walk"=>return (Exercise::Klea,None),
-        "mesh"|"weights"|"deform"=>return (Exercise::Owl,None),
+        "skin"|"skinset"=>return (Exercise::Outfit,None),
+        "fk"=>return (Exercise::AlienKeys,Some(Exercise::Alien)),
+        "ik"=>return (Exercise::AlienIk,None),
+        "transition"|"layer"=>return (Exercise::AlienMix,None),
+        "transform"=>return (Exercise::WindmillLink,Some(Exercise::Windmill)),
+        "clip"=>return (Exercise::OwlClip,None),
+        "path"=>return (Exercise::Vine,None),
+        "reuse"|"closedpath"=>return (Exercise::Coin,None),
+        "walk"=>return (Exercise::Goblingirl,Some(Exercise::Klea)),
+        "mesh"|"weights"=>return (Exercise::Owl,None),
+        "deform"=>return (Exercise::Owl,Some(Exercise::Goblin)),
         "keys"=>return (Exercise::AlienKeys,Some(Exercise::Alien)),
-        "curve"|"timing"=>return (Exercise::AlienTiming,Some(Exercise::Alien)),
-        "idle"=>return (Exercise::OwlIdle,Some(Exercise::Owl)),
+        "curve"|"timing"=>return (Exercise::AlienTiming,Some(Exercise::Speedy)),
+        "idle"=>return (Exercise::OwlIdle,Some(Exercise::Windmill)),
         "flight"|"event"=>return (Exercise::Alien,None),
         "swap"=>return (Exercise::OwlSwap,Some(Exercise::Owl)),
         "additive"=>return (Exercise::OwlMix,Some(Exercise::Owl)),
@@ -55,3 +65,13 @@ impl Lesson{
  }
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn all_rows_valid_and_bilingual(){let all=lessons();assert_eq!(all.len(),31);let mut ids=std::collections::HashSet::new();let mut count=[0;9];for l in all{assert!(ids.insert(l.id));count[l.stage]+=1;for t in [l.name,l.goal,l.watch,l.practice,l.editor,l.review]{assert!(!t.0.is_empty()&&!t.1.is_empty());assert_ne!(t.0,t.1);}}assert!(count.into_iter().all(|n|n>=2));for id in ["reuse","swap","transition","layer","mesh","weights","skin","skinset","ik","additive","path","closedpath","clip","transform","walk","export","finish"]{assert!(ids.contains(id),"Missing lesson {id}");}}}
+
+#[cfg(all(test,feature="private-course-art"))]
+#[test]fn all_private_routes_avoid_legacy_character_and_lab(){
+ use Exercise::*;
+ for l in lessons(){
+  let (a,b)=l.exercises();
+  assert!(!matches!(a,Courier|CourierLab|Lumen|Kelp|Ribbon|RibbonDone|ArmIdle|ArmAction),"legacy fixture in {}",l.id);
+  assert!(!matches!(b,Some(Courier|CourierLab|Lumen|Kelp|Ribbon|RibbonDone|ArmIdle|ArmAction)),"legacy reference in {}",l.id);
+ }
+}

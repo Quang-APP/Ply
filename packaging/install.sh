@@ -22,7 +22,7 @@ if [ -d "$here/assets/course" ]; then
 fi
 if [ -d "$here/assets/course/private-art" ]; then
     install -d "$doc_dir/assets/course/private-art"
-    install -m 644 "$here/assets/course/private-art/Alien-LICENSE.txt" "$here/assets/course/private-art/Owl-LICENSE.txt" "$here/assets/course/private-art/ATTRIBUTION.txt" "$doc_dir/assets/course/private-art/"
+    install -m 644 "$here/assets/course/private-art/Alien-LICENSE.txt" "$here/assets/course/private-art/Owl-LICENSE.txt" "$here/assets/course/private-art/Speedy-LICENSE.txt" "$here/assets/course/private-art/Goblins-LICENSE.txt" "$here/assets/course/private-art/Mix-and-match-LICENSE.txt" "$here/assets/course/private-art/Windmill-LICENSE.txt" "$here/assets/course/private-art/Vine-LICENSE.txt" "$here/assets/course/private-art/Coin-LICENSE.txt" "$here/assets/course/private-art/ATTRIBUTION.txt" "$doc_dir/assets/course/private-art/"
 fi
 # Desktop Exec quoting follows the freedesktop specification.
 exec_path=$(printf '%s' "$bin_dir/ply" | sed 's/[\\`"$]/\\&/g; s/%/%%/g')

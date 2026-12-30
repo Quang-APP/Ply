@@ -87,12 +87,16 @@ pub struct RefreshReport {pub updated:usize,pub added:usize,pub missing:Vec<Stri
 pub struct Project {
     pub schema:String,pub version:u32,pub name:String,pub scene:Runtime,
     #[serde(default)]pub textures:BTreeMap<String,Texture>,
-    #[serde(default)]pub links:Vec<SmockLink>,#[serde(default="first_id")]next_id:u64,
+    #[serde(default)]pub links:Vec<SmockLink>,
+    // Small plain-text notices travel with portable copies and all exports.
+    // Older projects omit this optional field; no schema migration required.
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]pub notices:BTreeMap<String,String>,
+    #[serde(default="first_id")]next_id:u64,
 }
 fn first_id()->u64{1}
 impl Project {
     pub fn empty(name:&str,canvas:Canvas)->Self{
-        let mut p=Self{schema:PROJECT_SCHEMA.into(),version:VERSION,name:name.into(),scene:Runtime::empty(canvas),textures:BTreeMap::new(),links:vec![],next_id:1};
+        let mut p=Self{schema:PROJECT_SCHEMA.into(),version:VERSION,name:name.into(),scene:Runtime::empty(canvas),textures:BTreeMap::new(),links:vec![],notices:BTreeMap::new(),next_id:1};
         let root=p.id("bone");p.scene.bones.push(Bone{id:root,name:"Root".into(),parent:None,rest:Transform::default(),length:0.});p
     }
     pub fn id(&mut self,prefix:&str)->Id{
@@ -104,6 +108,13 @@ impl Project {
     }
     pub fn synchronize_version(&mut self){self.scene.synchronize_version();self.version=self.scene.version;}
     pub fn validate(&self)->Result<RigMap>{
+        let mut notice_names=HashSet::new();
+        if self.notices.len()>24||self.notices.iter().any(|(n,t)|{
+          let lower=n.to_ascii_lowercase();let base=lower.split('.').next().unwrap_or("");
+          let reserved=matches!(base,"con"|"prn"|"aux"|"nul")||(base.len()==4&&(base.starts_with("com")||base.starts_with("lpt"))&&matches!(base.as_bytes()[3],b'1'..=b'9'));
+          n.is_empty()||n.len()>96||n.starts_with('.')||!(lower.ends_with(".txt")||lower.ends_with(".md"))||!n.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'.'|b'_'|b'-'))||reserved||!notice_names.insert(lower)||t.len()>64*1024||t.contains('\0')
+        }){return Err("Invalid artwork notice.".into())}
+
         if self.schema!=PROJECT_SCHEMA||!matches!(self.version,VERSION|ADVANCED_VERSION|COMPOSITION_VERSION)||self.scene.version!=self.version{return Err("Unsupported Ply project version.".into())}
         let rig=self.scene.validate()?;if self.textures.len()>MAX_ASSETS{return Err("Too many textures.".into())}
         let mut total=0usize;
@@ -284,10 +295,20 @@ fn write_file(path:&Path,bytes:&[u8])->Result<()> {
     if let Some(p)=path.parent(){fs::create_dir_all(p).map_err(err)?;}let mut f=OpenOptions::new().create_new(true).write(true).open(path).map_err(err)?;
     f.write_all(bytes).and_then(|_|f.sync_all()).map_err(err)
 }
+fn write_notices(stage:&Path,p:&Project)->Result<()>{
+    for (name,text) in &p.notices{write_file(&stage.join("licenses").join(name),text.as_bytes())?;}
+    // 0.1.2 saved default sample projects predate the portable notice map.
+    if p.notices.is_empty()&&p.name=="Klea · Skadii CC BY 4.0"{
+      write_file(&stage.join("licenses/Klea-LICENSE.md"),include_bytes!("../assets/course/Klea-LICENSE.md"))?;
+      write_file(&stage.join("licenses/Klea-ATTRIBUTION.txt"),include_bytes!("../assets/course/Klea-ATTRIBUTION.txt"))?;
+    }
+    Ok(())
+}
 pub fn export_runtime(dest:&Path,p:&Project)->Result<PathBuf>{
     p.validate()?;let stage=stage_dir(dest)?;
     let mut used=HashSet::new();for a in &p.scene.attachments{if used.insert(&a.texture){let t=&p.textures[&a.texture];write_file(&stage.0.join(&a.texture),&t.png)?;}}
     write_file(&stage.0.join("rig.plyanim"),&serde_json::to_vec_pretty(&p.scene).map_err(err)?)?;
+    write_notices(&stage.0,p)?;
     publish_dir(&stage,dest)?;Ok(dest.join("rig.plyanim"))
 }
 pub fn export_atlas(dest:&Path,p:&Project)->Result<()>{
@@ -305,7 +326,7 @@ pub fn export_atlas(dest:&Path,p:&Project)->Result<()>{
     for (name,t,x,y) in placements{let tex=t.decode()?;image::imageops::replace(&mut img,&tex,x as i64,y as i64);regions.insert(name.clone(),serde_json::json!({"x":x,"y":y,"width":t.width,"height":t.height}));}
     write_file(&stage.0.join("atlas.png"),&encode_png(img)?)?;
     write_file(&stage.0.join("atlas.json"),&serde_json::to_vec_pretty(&serde_json::json!({"schema":"ply.atlas","version":1,"image":"atlas.png","width":width,"height":height,"regions":regions})).map_err(err)?)?;
-    publish_dir(&stage,dest)
+    write_notices(&stage.0,p)?;publish_dir(&stage,dest)
 }
 
 /// CPU raster export deliberately separate from the cached GPU editor canvas.
@@ -359,5 +380,5 @@ pub fn export_sequence(dest:&Path,p:&Project,animation:&str,fps:u32,skin:Option<
     let stage=stage_dir(dest)?;let cache=RasterCache::new(p)?;
     let mut pose=Pose::default();let mut draw=DrawList::new(&p.scene,&rig,skin);
     for i in 0..n{let t=i as f32/fps as f32;if let (Some(m),Some(plan))=(mix,&plan){plan.evaluate_into(&p.scene,&rig,m,t,false,&mut pose,&mut scratch);}else{rig.evaluate_into(&p.scene,a,t,false,&mut pose);}draw.deform(&p.scene,&pose);let b=encode_png(render_draw(p,&draw,&cache)?)?;write_file(&stage.0.join(format!("frame-{i:04}.png")),&b)?}
-    write_file(&stage.0.join("sequence.json"),&serde_json::to_vec_pretty(&serde_json::json!({"schema":"ply.sequence","version":1,"animation":name,"fps":fps,"frames":n,"pattern":"frame-%04d.png"})).map_err(err)?)?;publish_dir(&stage,dest)?;Ok(n)
+    write_file(&stage.0.join("sequence.json"),&serde_json::to_vec_pretty(&serde_json::json!({"schema":"ply.sequence","version":1,"animation":name,"fps":fps,"frames":n,"pattern":"frame-%04d.png"})).map_err(err)?)?;write_notices(&stage.0,p)?;publish_dir(&stage,dest)?;Ok(n)
 }
