@@ -285,6 +285,7 @@ mod tests {
             assert_eq!(n, made.frames);
             assert_eq!(time, if looping { 50 } else { 110 });
             assert!(!d.join("a.gif.part").exists());
+            drop(g); // Windows keeps the folder of an open file.
             std::fs::remove_dir_all(d).unwrap();
         }
     }
