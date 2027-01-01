@@ -357,7 +357,7 @@ impl Project {
             let a = self.scene.attachments.iter().find(|a| a.id == p.at).unwrap();
             let (w, h) = (a.width, a.height);
             if a.mesh.is_none() {
-                let mut m = shape_mesh(&p.img)?;
+                let mut m = shape_mesh(&p.img, own.len())?;
                 for v in &mut m.vertices { (v.x, v.y) = (v.u * w as f32, v.v * h as f32); }
                 self.scene.attachments.iter_mut().find(|a| a.id == p.at).unwrap().mesh = Some(m);
             }
@@ -371,9 +371,10 @@ impl Project {
 }
 
 /// An even net that follows the paint, also into the gaps between arms and body. For one picture of a whole figure.
-pub fn shape_mesh(img: &RgbaImage) -> Result<Mesh> {
+/// The more bones it has to follow, the finer it gets.
+pub fn shape_mesh(img: &RgbaImage, bones: usize) -> Result<Mesh> {
     let (w, h) = img.dimensions();
-    let cell = (w.max(h) as f32 / 88.).max(3.);
+    let cell = (w.max(h) as f32 / (16. + 12. * bones as f32).clamp(28., 88.)).max(3.);
     let (nx, ny) = (((w as f32 / cell).ceil() as usize).max(1), ((h as f32 / cell).ceil() as usize).max(1));
     let (cx, cy) = (w as f32 / nx as f32, h as f32 / ny as f32);
     let mut on = vec![false; nx * ny];
@@ -554,8 +555,8 @@ mod tests {
     #[test] fn loose_dots_and_corners_still_make_one_net() {
         let mut img = RgbaImage::new(200, 200);
         capsule(&mut img, Vec2::new(30., 30.), Vec2::new(60., 60.), 9.); capsule(&mut img, Vec2::new(170., 160.), Vec2::new(170., 160.), 4.); capsule(&mut img, Vec2::new(20., 180.), Vec2::new(21., 180.), 3.);
-        let m = shape_mesh(&img).unwrap();
+        let m = shape_mesh(&img, 6).unwrap();
         assert!(m.vertices.len() > 30);
-        assert!(shape_mesh(&RgbaImage::new(20, 20)).is_err());
+        assert!(shape_mesh(&RgbaImage::new(20, 20), 2).is_err());
     }
 }
