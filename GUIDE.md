@@ -1,7 +1,7 @@
 # Ply
 
 Ply is a native Rust 2D skeletal animation editor for game art, made to share
-Smock's canvas-first interaction language and work with Godot. Version 0.3.0
+Smock's canvas-first interaction language and work with Godot. Version 0.4.0
 is a **preview** of an original editor and runtime, not a clone of Spine and
 not a claim of complete Spine Professional feature parity.
 
@@ -44,6 +44,14 @@ are optional and retained only as explicit local refresh references.
    bones, meshes, weights and animations.
 1. Without Smock, drop PNG pictures onto the window, several at once if you
    like, or choose **From pictures** on the start page.
+   Under a figure without bones a bar offers **Person** and **Four legs**: a
+   whole skeleton, laid over the drawing where its outline shows the neck, the
+   elbows, the knees and the tail. Drag any joint that is off (the bones that
+   meet there come along), **Turn around** if the animal looks the other way, then
+   **Tie the pictures**: each picture goes to the bone that lies on it, and one
+   that holds several bones gets a mesh and bends. A single flat drawing works
+   too; it bends best when arms and legs stand away from the body. The same is
+   behind the plus of the Bones tab.
 2. In **Setup** drag a joint to move it; the artwork and the animations stay
    where they are. Drag the tip of the selected bone to aim it, its shaft to move
    the whole bone. To draw one by hand use **Draw bone (B)**: select a parent
@@ -78,6 +86,16 @@ are optional and retained only as explicit local refresh references.
    select their interpolation in Properties, and use **Curve graph** to edit its
    Bezier handles. Shift-click multiple keys across tracks, then drag the
    selection as one group or delete it together; undo restores the group.
+   Or pull a box over an empty part of the sheet; Shift adds to what was chosen.
+   **Ctrl+C** copies the chosen keys, or the whole pose under the playhead when none
+   are chosen. **Ctrl+V** puts them at the playhead, in this clip or another one.
+   **Ctrl+Shift+V** pastes with left and right swapped: copy the first step of a
+   walk, go to the middle, paste swapped, and paste the plain pose at the end.
+   **Paste, mirrored** turns the pose as a mirror does, for a figure that faces
+   you. All of it is behind the copy button over the timeline and the right mouse
+   button on the sheet. Ply finds the other side by name: Arm L and Arm R, left
+   and right, near and far, front and back, the Vietnamese words, or Hand and
+   Hand 2.
    Select a slot in Animate and toggle visibility, change tint, switch
    attachment or move draw order to key those properties. The first edit
    after time zero automatically records the starting value; K records the
@@ -88,14 +106,23 @@ are optional and retained only as explicit local refresh references.
    weighted meshes. K records the current mesh pose; Reset deform keys zero
    offsets without modifying the bind mesh. Select deform or tint keys in
    the dope sheet to edit their interpolation and easing in Properties.
-7. Save a portable .ply project. Unsaved work is also kept aside every few
+7. For hair, a tail or a cape give the piece two or three joints (double-click its
+   bone), select its first bone and press **Hair**, **Tail** or **Clothes** under
+   **Sway** in Properties. It swings while you play the animation and when you press
+   **Try it**; the keys you set stay as they are, and the swing is added to them.
+   Softness, Bounce, Hang and Wind shape it. In Godot it also answers to the
+   figure being moved, turned or flipped by your game.
+8. Save a portable .ply project. Unsaved work is also kept aside every few
    seconds; if Ply or the computer stops, the start page offers it back.
-8. **Send to Godot** (Ctrl+E) writes the figure to `res://ply/<name>/`, installs
+9. **Send to Godot** (Ctrl+E) writes the figure to `res://ply/<name>/`, installs
    the addon and enables it, and makes a scene to drag into a level. Pressing it
    again updates the figure; a scene you changed is left alone. File > **Export
    runtime** still writes a separate folder with `rig.plyanim` and `textures/`.
-   Export texture atlas (PNG + region JSON) or animation sequence (PNG + frame
-   manifest) for workflows that don't need a live skeletal runtime.
+   Export texture atlas writes one PNG and its regions.
+10. **Save as GIF or sprite sheet** in the File menu turns an animation into
+   pictures: a GIF to show, a folder of sprite sheets, or one PNG for each frame.
+   The sheets come with `frames.tres`: drop the folder into a Godot project and give
+   that file to an AnimatedSprite2D. What sways is in the pictures, and loops close.
 
 Smock links are under Hierarchy > Images. While a project is open Ply watches
 its drawing and takes a new version by itself, as one step you can undo. New
@@ -123,6 +150,11 @@ hierarchy scroll independently; drag their divider to adjust the split.
   interpolation, dope sheet, keyframe edits, graph handles, events, onion skin.
 - Keyed slot visibility, interpolated RGBA tint, attachment switching,
   animated back-to-front draw order, skins and alternate attachments.
+- Swaying bones with the same springs in the editor, in exported pictures and in Godot.
+- Skeletons for a person and a four-legged animal that read their joints from the
+  outline of the drawing, and pictures that find their bones.
+- Box selection, copy and paste of keys and poses between clips, poses swapped or mirrored.
+- Animated GIF and sprite sheet export with a Godot SpriteFrames file.
 - Dense mesh deform tracks, including mixed weighted/unweighted vertices,
   linear/step/Bezier interpolation; visual vertex dragging.
 - Shift-click multi-key selection across scalar and advanced tracks,
@@ -138,7 +170,7 @@ This release does **not** implement Spine import/export or reuse its
 proprietary runtime. Multi-contour/hole drawing, direct edge splitting, nested
 clipping masks, general physics constraints, nonuniform
 scale IK chains, advanced curve tangent modes,
-sprite atlas trimming/rotation, marquee selection, batch copy/paste,
+sprite atlas trimming/rotation
 and GPU texture compression are not implemented. The editor supports simple outline and grid-derived meshes with constrained
 vertex insertion/removal; tint and deform easing
 are edited in Properties rather than a multi-channel curve graph.

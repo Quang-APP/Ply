@@ -69,6 +69,11 @@ Authored rotation tracks use scalar interpolation and support full turns. In v2,
   take priority over animated channels and skin/base values until cleared.
   `slot_attachment`, `slot_visible`, `slot_color` and `draw_order()` expose the
   evaluated state. These affect the instance, never the shared resource.
+- Bones that sway swing by themselves, also when your game moves, turns or flips
+  the node. `sway = false` shows the animation alone. `wind` (-1 to 1) is a breeze on
+  top of the figure's own; change it while the game runs. `push_sway(Vector2(0, -400))`
+  gives one jolt in pixels a second, for a hit or a landing. `reset_sway()` lets
+  everything hang still; call it after you put the figure somewhere else.
 - `bone_transform(id)` is in skeleton coordinates; `global_bone_transform(id)`
   provides a Godot world-space socket transform. `attachment_points(id)`
   returns transformed quad corners or deformed mesh vertices in skeleton space.

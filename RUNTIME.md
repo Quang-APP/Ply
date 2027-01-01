@@ -295,6 +295,22 @@ animation attachment keys and per-slot manual overrides retain priority.
 The component mapping is built only when set; no per-frame composition or
 background processing is required.
 
+## Sway (any version, optional)
+
+```json
+{"sway":[{"bone":"tail","soft":0.6,"bounce":0.65,"weight":0,"wind":0}]}
+```
+
+A bone listed here, and every bone below it that is not listed itself, follows its
+animated pose on a spring. `soft`, `bounce` and `weight` go from 0 to 1, `wind` from
+-1 (left) to 1. The spring works on the angle of the bone alone: its joint stays on
+the parent and its length does not change. It runs in fixed steps of 1/60 s after
+constraints, in world space, so a node that the game moves swings what hangs on it.
+Forces grow with the length of the bone; the same numbers look the same at any size.
+A reader that does not know the field plays the animation without it. The exact
+numbers are in `src/sway.rs` and `godot/addons/ply/runtime/ply_sway.gd`, which are
+tested against each other.
+
 ## Artist-authored imported rigs (v4)
 
 The optional `imported_rig` object preserves source-specific bone inheritance,
