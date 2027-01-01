@@ -65,7 +65,7 @@ impl Project {
         let k = if len > 0. { len / a.distance(b).max(1e-6) } else { 1. };
         self.rebase_bone(id, a, d.to_angle(), d.length() * k)
     }
-    fn bone_line(&self, id: &str) -> Result<(Vec2, Vec2, f32)> {
+    pub(crate) fn bone_line(&self, id: &str) -> Result<(Vec2, Vec2, f32)> {
         let rig = self.scene.validate()?;
         let pose = rig.evaluate(&self.scene, None, 0., false);
         let &i = rig.by_id.get(id).ok_or("Unknown bone")?;
@@ -116,7 +116,7 @@ impl Project {
         self.scene.validate()?;
         Ok(made)
     }
-    fn free_bone_name(&self, name: &str) -> String {
+    pub(crate) fn free_bone_name(&self, name: &str) -> String {
         let taken = |n: &str| self.scene.bones.iter().any(|b| b.name == n);
         if !taken(name) { return name.into(); }
         (2..).map(|i| format!("{name} {i}")).find(|n| !taken(n)).unwrap()
@@ -192,7 +192,9 @@ impl Project {
 
     /// Ties every vertex of a mesh to the bones that run through it: by how far each bone is, measured inside
     /// the mesh, so that a leg never pulls at the other leg. Without such a bone it follows its own slot.
-    pub fn auto_weights(&mut self, attachment: &str) -> Result<usize> {
+    pub fn auto_weights(&mut self, attachment: &str) -> Result<usize> { self.weights_of(attachment, None) }
+    /// The same, with only some bones to choose from.
+    pub fn weights_of(&mut self, attachment: &str, only: Option<&[Id]>) -> Result<usize> {
         let rig = self.scene.validate()?;
         let pose = rig.evaluate(&self.scene, None, 0., false);
         let ai = self.scene.attachments.iter().position(|a| a.id == attachment).ok_or("Unknown attachment")?;
@@ -202,7 +204,7 @@ impl Project {
         let mesh = a.mesh.as_ref().ok_or("Create a mesh first.")?;
         let at: Vec<Vec2> = mesh.vertices.iter().map(|v| world.transform_point2(Vec2::new(v.x, v.y))).collect();
         let tri: Vec<[usize; 3]> = mesh.triangles.chunks_exact(3).map(|t| [t[0] as usize, t[1] as usize, t[2] as usize]).collect();
-        let bones: Vec<(Id, Vec2, Vec2)> = self.scene.bones.iter().enumerate().filter(|(_, b)| b.length > 0.5).map(|(i, b)| (b.id.clone(), pose.world[i].translation, pose.world[i].transform_point2(Vec2::new(b.length, 0.)))).collect();
+        let bones: Vec<(Id, Vec2, Vec2)> = self.scene.bones.iter().enumerate().filter(|(_, b)| b.length > 0.5 && only.is_none_or(|o| o.contains(&b.id))).map(|(i, b)| (b.id.clone(), pose.world[i].translation, pose.world[i].transform_point2(Vec2::new(b.length, 0.)))).collect();
         let (ids, w) = weigh(&at, &tri, &bones, &slot.bone);
         let used = ids.len();
         let mut vertices = mesh.vertices.clone();
@@ -216,7 +218,7 @@ impl Project {
 }
 
 fn wrap(a: f32) -> f32 { (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI }
-fn to_line(p: Vec2, a: Vec2, b: Vec2) -> Vec2 { let d = b - a; a + d * ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0., 1.) }
+pub(crate) fn to_line(p: Vec2, a: Vec2, b: Vec2) -> Vec2 { let d = b - a; a + d * ((p - a).dot(d) / d.length_squared().max(1e-9)).clamp(0., 1.) }
 fn neighbours(n: usize, tri: &[[usize; 3]]) -> Vec<Vec<usize>> {
     let mut v = vec![vec![]; n];
     for t in tri { for k in 0..3 { let (a, b) = (t[k], t[(k + 1) % 3]); v[a].push(b); v[b].push(a); } }
@@ -246,8 +248,11 @@ fn weigh(at: &[Vec2], tri: &[[usize; 3]], bones: &[(Id, Vec2, Vec2)], own: &str)
     let next = neighbours(at.len(), tri);
     let mut far: Vec<Vec<f32>> = vec![];
     for (_, a, b) in &use_ {
+        // Past the end of a bone counts double, so a cheek goes with the head above the neck and not with the chest.
+        let along = (*b - *a).normalize_or_zero();
+        let reach = |p: Vec2, q: Vec2| { let d = p - q; let o = d.dot(along); let s = d.perp_dot(along); (s * s + o * o * 4.).sqrt() };
         // Straight to the bone where the way runs inside the mesh, otherwise around along its edges.
-        let mut d: Vec<f32> = at.iter().map(|p| { let q = to_line(*p, *a, *b); let n = ((p.distance(q) / 6.) as usize).clamp(3, 24); if (1..n).all(|i| inside.has(p.lerp(q, i as f32 / n as f32))) { p.distance(q) } else { f32::INFINITY } }).collect();
+        let mut d: Vec<f32> = at.iter().map(|p| { let q = to_line(*p, *a, *b); let n = ((p.distance(q) / 6.) as usize).clamp(3, 24); if (1..n).all(|i| inside.has(p.lerp(q, i as f32 / n as f32))) { reach(*p, q) } else { f32::INFINITY } }).collect();
         if d.iter().all(|d| d.is_infinite()) { for (d, p) in d.iter_mut().zip(at) { *d = p.distance(to_line(*p, *a, *b)); } }
         #[derive(PartialEq)] struct At(f32, usize);
         impl Eq for At {} impl Ord for At { fn cmp(&self, o: &Self) -> std::cmp::Ordering { o.0.total_cmp(&self.0).then(self.1.cmp(&o.1)) } } impl PartialOrd for At { fn partial_cmp(&self, o: &Self) -> Option<std::cmp::Ordering> { Some(self.cmp(o)) } }
@@ -259,7 +264,7 @@ fn weigh(at: &[Vec2], tri: &[[usize; 3]], bones: &[(Id, Vec2, Vec2)], own: &str)
         let least = far.iter().map(|d| d[i]).fold(f32::INFINITY, f32::min);
         // A vertex on a bone belongs to it; beside a joint two bones share it evenly.
         let soft = (least * 0.15).max(0.5);
-        far.iter().map(|d| if d[i].is_finite() { ((least + soft) / (d[i] + soft)).powi(4) } else { 0. }).collect()
+        far.iter().map(|d| if d[i].is_finite() { ((least + soft) / (d[i] + soft)).powi(8) } else { 0. }).collect()
     }).collect();
     for l in &mut w { tidy(l); }
     // Softened over about half the width of a limb, however fine the mesh is.

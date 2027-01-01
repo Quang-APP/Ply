@@ -31,8 +31,8 @@ pub struct Keys { items: Vec<(f32, What)>, pose: bool }
 
 /// Turned `a` side into the other, both written small.
 const SIDES: [(&str, &str); 9] = [
-    ("l", "r"), ("left", "right"), ("trái", "phải"), ("trai", "phai"), ("front", "back"),
-    ("near", "far"), ("trước", "sau"), ("truoc", "sau"), ("gần", "xa"),
+    ("l", "r"), ("left", "right"), ("trái", "phải"), ("trai", "phai"), ("near", "far"), ("gần", "xa"),
+    ("front", "back"), ("trước", "sau"), ("truoc", "sau"),
 ];
 /// Upper arm L, upper_arm.L, UpperArmL and LArm all come apart into the same kind of words.
 fn words(name: &str) -> Vec<String> {
@@ -60,8 +60,9 @@ pub fn pairs(r: &Runtime) -> Vec<Option<usize>> {
     let mut out = vec![None; r.bones.len()];
     for (i, n) in names.iter().enumerate() {
         if at[n] != i { continue; }
-        'found: for w in 0..n.len() {
-            for (a, b) in SIDES {
+        // Left and right come first: a front leg on the left pairs with the front leg on the right.
+        'found: for (a, b) in SIDES {
+            for w in 0..n.len() {
                 for (from, to) in [(a, b), (b, a)] {
                     if n[w] != from { continue; }
                     let mut other = n.clone();

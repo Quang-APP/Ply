@@ -349,7 +349,7 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
       EditTarget::Attachment=>{if let Some(a)=e.project.scene.attachments.iter_mut().find(|a|a.id==id){a.transform=t;e.pose_dirty=true;}}}
     }
    }
-   CanvasDrag::Bone{id,part,start}=>{e.reshape(|p|{let (a,z)=ends(p,&id).ok_or("Unknown bone")?;let d=w-start;match part{Part::Joint=>p.move_joint(&id,a+d),Part::Tip=>p.move_tip(&id,z+d),_=>{let l=p.scene.bone(&id).map_or(0.,|b|b.length);let r=z-a;p.rebase_bone(&id,a+d,r.to_angle(),l)}}});}
+   CanvasDrag::Bone{id,part,start}=>{e.reshape(|p|{let (a,z)=ends(p,&id).ok_or("Unknown bone")?;let d=w-start;match part{Part::Joint=>p.move_joint_with(&id,a+d),Part::Tip=>p.move_tip_with(&id,z+d),_=>{let l=p.scene.bone(&id).map_or(0.,|b|b.length);let r=z-a;p.rebase_bone(&id,a+d,r.to_angle(),l)}}});}
    CanvasDrag::Deform{index,start,origin,basis,key}=>{e.update_deform_vertex(key,index,origin+basis.inverse()*(w-start));}
    CanvasDrag::WeightBrush{attachment,last}=>{
     let radius=e.brush_radius/v.zoom;let distance=w.distance(last);if distance>(radius*0.12).max(0.15){let steps=(distance/(radius*0.18).max(0.2)).ceil().clamp(1.,12.)as usize;let centers=(1..=steps).map(|i|last.lerp(w,i as f32/steps as f32)).collect::<Vec<_>>();e.paint_mesh_weights(&attachment,&centers,radius);e.canvas_drag=Some(CanvasDrag::WeightBrush{attachment,last:w});}

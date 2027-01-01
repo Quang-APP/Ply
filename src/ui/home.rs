@@ -113,7 +113,9 @@ impl Editor {
     /// Work that was left behind unsaved.
     fn found(&mut self, ui: &mut Ui) {
         let t = theme();
-        for f in self.files.found.clone() {
+        let all = self.files.found.len();
+        let few = if self.files.show_found { all } else { 2 };
+        for f in self.files.found.iter().take(few).cloned().collect::<Vec<_>>() {
             egui::Frame::new().fill(t.tile(super::super::sheets::Family::Time)).corner_radius(12).inner_margin(egui::Margin::symmetric(14, 10)).show(ui, |ui| {
                 ui.set_width(ui.available_width() - 14.);
                 ui.horizontal(|ui| {
@@ -129,6 +131,7 @@ impl Editor {
                 });
             });
         }
+        if all > few { ui.horizontal(|ui| { if button(ui, &format!("{} {}", all - few, tr("older ones")), false).clicked() { self.files.show_found = true; } }); }
     }
     fn start_smock(&mut self) {
         match find_smock() {

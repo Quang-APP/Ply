@@ -339,7 +339,7 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32,view:&mut Tim
   pulled=Some((x0,x1,y0,y1,m.summary));let n=chosen.len();
   let over=ui.ctx().input(|i|!i.pointer.any_down());
   e.selected_keys=chosen;e.timeline_primary(e.selected_keys.last().copied());
-  if over{view.marquee=None;if n>0{e.say(format!("{n} {}",tr("keys chosen · drag to move · Ctrl+C copies · Delete removes")),false);}else{e.say("",false);}}
+  if over{view.marquee=None;if n==1{e.say("",false);}else if n>0{e.say(format!("{n} {}",tr("keys chosen · drag to move · Ctrl+C copies · Delete removes")),false);}else{e.say("",false);}}
  }else{view.marquee=None;}}
  let target=e.selection.clone();summary_keys(e,ui,&painter,summary_track,axis,summary.center().y,&cache.all,Some(&counts.all),target,"global");
  if scroll_r.height()>1.{

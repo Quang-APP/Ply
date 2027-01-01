@@ -22,7 +22,7 @@ pub struct Files {
     config: Option<PathBuf>,
     pub recent: Vec<Recent>,
     pub pictures: HashMap<PathBuf, Option<egui::TextureHandle>>,
-    pub found: Vec<Found>,
+    pub found: Vec<Found>, pub show_found: bool,
     /// The folder that keeps this window's unsaved work, and the lock that says we are alive.
     keep: Option<(PathBuf, fs::File)>,
     kept: u64,

@@ -66,7 +66,7 @@ struct ParkedPractice{
 impl Default for Camera{fn default()->Self{Self{pan:Vec2::ZERO,zoom:1.,fit:true,auto_fit:true,last_size:Vec2::ZERO}}}
 pub struct Editor {
  pub project:Project,pub rig:RigMap,pub pose:Pose,pub draw:DrawList,pub selection:Selection,pub tool:Tool,pub mode:Mode,
- pub camera:Camera,pub canvas_drag:Option<CanvasDrag>,pub timeline_drag:Option<TimelineDrag>,pub selected_vertex:Option<usize>,pub key:Option<KeySelect>,pub advanced_key:Option<AdvancedKeyRef>,pub selected_keys:Vec<TimelineKey>,pub(super) clip:Option<ply::clips::Keys>,
+ pub camera:Camera,pub canvas_drag:Option<CanvasDrag>,pub timeline_drag:Option<TimelineDrag>,pub selected_vertex:Option<usize>,pub key:Option<KeySelect>,pub advanced_key:Option<AdvancedKeyRef>,pub selected_keys:Vec<TimelineKey>,pub(super) clip:Option<ply::clips::Keys>,pub(super) fitting:Vec<Id>,pub(super) fit_off:bool,
  pub anim:Option<Id>,pub skin:Option<Id>,pub mix_open:bool,pub mix_id:Option<Id>,mix_plan:Option<MixPlan>,mix_scratch:MixScratch,pub time:f32,pub playing:bool,pub snap:bool,pub fps:u32,pub graph:bool,pub only_selected:bool,pub onion:bool,pub show_bones:bool,pub show_grid:bool,
  pub(super) timeline_view:super::timeline::TimelineView,pub timeline_h:f32,pub timeline_collapsed:bool,pub inspector_split:f32,pub inspector_width:f32,pub tree:Tree,pub collapsed:HashSet<Id>,pub timeline_zoom:f32,pub timeline_offset:f32,pub status:String,pub bad:bool,pub dark:bool,pub vi:bool,
  artist_samples:Vec<ply::artist_samples::Sample>,pub frame_time:Instant,pub pose_dirty:bool,pub dialog:Option<Dialog>,pub draft_name:String,pub draft_value:String,pub draft_duration:f32,pub draft_upper:Option<Id>,pub draft_lower:Option<Id>,pub draft_target:Option<Id>,pub constraint_point:usize,pub constraint_follower:usize,pub constraint_reveal:bool,pub constraint_weight_bone:Option<Id>,pub constraint_weight_value:f32,pub mesh_cols:u32,pub mesh_rows:u32,pub weight_bone:Option<Id>,pub weight_value:f32,pub path_action:u8,pub texture_dirty:bool,pub pose_epoch:u64,pub onion_cache:Option<(u64,DrawList,DrawList)>,
@@ -89,7 +89,7 @@ impl Editor{
   let rig=project.validate().expect("valid project");let pose=rig.evaluate(&project.scene,None,0.,false);let skin=mixing::active_skin(&project.scene).map(str::to_owned);let mut draw=DrawList::new(&project.scene,&rig,skin.as_deref());draw.deform(&project.scene,&pose);
   let selection=project.scene.bones.iter().find(|b|b.name=="Torso").or(project.scene.bones.first()).map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);
   let anim=project.scene.animations.iter().find(|a|a.name=="Wave").or(project.scene.animations.first()).map(|a|a.id.clone());
-  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],clip:None,anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_view:Default::default(),timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,inspector_width:264.,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,artist_samples:vec![],frame_time:Instant::now(),pose_dirty:false,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,preferences:super::preferences::Store::memory(),learn:None,reference_return:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,course_located:false,course_export_kinds:[0;3],course_refresh_epoch:0,course_outline_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false,files:Default::default(),home:false,hover:None,brush_smooth:false,said:None,swing:None,swing_dt:0.,swing_clock:0.,shake:0.}
+  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],clip:None,fitting:vec![],fit_off:false,anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_view:Default::default(),timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,inspector_width:264.,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,artist_samples:vec![],frame_time:Instant::now(),pose_dirty:false,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,preferences:super::preferences::Store::memory(),learn:None,reference_return:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,course_located:false,course_export_kinds:[0;3],course_refresh_epoch:0,course_outline_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false,files:Default::default(),home:false,hover:None,brush_smooth:false,said:None,swing:None,swing_dt:0.,swing_clock:0.,shake:0.}
  }
  fn with_preferences(mut self,store:super::preferences::Store)->Self{
   let p=&store.value;self.timeline_h=p.timeline_h;self.timeline_collapsed=p.timeline_collapsed;self.inspector_split=p.inspector_split;self.inspector_width=p.inspector_width;self.timeline_view.set_width(p.timeline_label_width);self.learn_width=p.learn_width;self.learn_open=p.learn_open;self.show_bones=p.show_bones;self.show_grid=p.show_grid;self.snap=p.snap;self.fps=p.fps;
@@ -153,7 +153,7 @@ impl Editor{
   if !self.can_key(){return}let Some(a)=self.current_animation()else{return};
   let keys=if self.selected_keys.is_empty(){ply::clips::Keys::pose(&self.project.scene,a,self.time)}else{ply::clips::Keys::take(&self.project.scene,a,&self.selected_keys)};
   if keys.is_empty(){self.say(tr("Nothing in this animation has a key yet."),true);return}
-  let text=if keys.is_pose(){tr("Pose copied · move the playhead and press Ctrl+V").to_owned()}else{format!("{} {}",keys.len(),tr("keys copied · move the playhead and press Ctrl+V"))};
+  let text=if keys.is_pose(){tr("Pose copied · move the playhead and press Ctrl+V").to_owned()}else if keys.len()==1{tr("Key copied · move the playhead and press Ctrl+V").to_owned()}else{format!("{} {}",keys.len(),tr("keys copied · move the playhead and press Ctrl+V"))};
   // The system only tells a window about Ctrl+V when it holds some text.
   ctx.copy_text("Ply".into());self.clip=Some(keys);self.say(text,false);
  }
@@ -466,7 +466,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
   Pending::Quit=>{self.sync_preferences(true);self.files.leave();self.quit=true;ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
  }}
  fn replace(&mut self,p:Project,path:Option<PathBuf>,stamp:Option<FileStamp>){
-  self.home=false;self.hover=None;self.timeline_view.reset_document();self.project=p;self.path=path;self.stamp=stamp;self.revision=0;self.saved_revision=0;self.next_revision=1;self.undo.clear();self.redo.clear();self.gesture=None;self.camera.fit=true;self.textures.clear();self.alpha_masks.clear();self.preview_desired.clear();self.preview_lru.clear();self.preview_failed.clear();self.mode=Mode::Setup;self.mesh_preview=None;self.mesh_outline.clear();self.mesh_camera=None;self.tool=Tool::Select;self.time=0.;self.playing=false;self.skin=mixing::active_skin(&self.project.scene).map(str::to_owned);self.mix_open=false;self.mix_id=None;self.mix_plan=None;self.anim=self.project.scene.animations.first().map(|a|a.id.clone());self.selection=self.project.scene.bones.first().map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);self.reconcile();self.say("",false);self.course_doc_epoch=self.course_doc_epoch.wrapping_add(1);
+  self.home=false;self.hover=None;self.timeline_view.reset_document();self.fitting.clear();self.fit_off=false;self.project=p;self.path=path;self.stamp=stamp;self.revision=0;self.saved_revision=0;self.next_revision=1;self.undo.clear();self.redo.clear();self.gesture=None;self.camera.fit=true;self.textures.clear();self.alpha_masks.clear();self.preview_desired.clear();self.preview_lru.clear();self.preview_failed.clear();self.mode=Mode::Setup;self.mesh_preview=None;self.mesh_outline.clear();self.mesh_camera=None;self.tool=Tool::Select;self.time=0.;self.playing=false;self.skin=mixing::active_skin(&self.project.scene).map(str::to_owned);self.mix_open=false;self.mix_id=None;self.mix_plan=None;self.anim=self.project.scene.animations.first().map(|a|a.id.clone());self.selection=self.project.scene.bones.first().map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);self.reconcile();self.say("",false);self.course_doc_epoch=self.course_doc_epoch.wrapping_add(1);
  }
  fn worker(&mut self,ctx:&Context,label:&'static str,f:impl FnOnce()->Reply+Send+'static){
   if self.worker.is_some(){return}self.finish_gesture();self.playing=false;let (tx,rx)=mpsc::channel();let c=ctx.clone();
@@ -765,6 +765,50 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
    if resp.on_hover_text(key).clicked(){go=Some(m);}
   }go
  }
+ /// A ready skeleton over the artwork, to be pulled into place.
+ pub(super) fn lay_skeleton(&mut self,kind:ply::templates::Template){
+  self.set_mode(Mode::Setup);self.set_tool(Tool::Select);self.show_bones=true;let mut ids=vec![];
+  if self.edit(true,|p|{ids=p.add_template(kind,false,bone_word)?;Ok(())}){self.fit_off=false;self.fitting=ids;self.tree=Tree::Bones;self.set_selection(Selection::None);self.say(tr("Now drag each joint to its place on the drawing."),false);}
+ }
+ pub(super) fn tie_pictures(&mut self){
+  let mut n=(0,0);let done=self.edit(true,|p|{n=p.tie_pictures()?;Ok(())});
+  if n.0==0{if !self.bad{self.say(tr("Every picture is tied to a bone already."),false);}self.fitting.clear();return}
+  if done{self.fitting.clear();self.say(if n.0==1{tr("The picture is tied. Press Animate at the top and drag a limb to try it.").to_owned()}else{format!("{} {}",n.0,tr("pictures tied. Press Animate at the top and drag a limb to try it."))},false);}
+ }
+ /// What a figure without bones, or with bones that hold nothing yet, needs next.
+ fn fit_bar(&mut self,ui:&mut Ui,canvas:Rect){
+  let s=&self.project.scene;
+  if self.mode!=Mode::Setup||self.fit_off||self.learn_open||self.mesh_active()||self.mix_open||s.attachments.is_empty()||canvas.width()<520.||canvas.height()<200.{return}
+  self.fitting.retain(|i|self.project.scene.bones.iter().any(|b|b.id==*i));
+  let bare=s.bones.len()<2;if !bare&&self.fitting.is_empty()&&!(s.bones.len()>2&&self.tool==Tool::Select&&self.project.loose_pictures()==s.slots.len()){return}
+  let t=theme();let turn=!self.fitting.is_empty();
+  let text=if bare{tr("Give it bones:")}else{tr("Drag the joints onto the drawing, then")};
+  let w=ui.painter().layout_no_wrap(text.into(),font(13.),t.text).size().x;
+  let names:Vec<(&str,super::motion::Icon)>=if bare{vec![(tr("Person"),icons::FIGURE),(tr("Four legs"),icons::PET),(tr("Draw them"),icons::BONE)]}else{let mut v=vec![];if turn{v.push((tr("Turn around"),icons::FLIP));}v.push((tr("Tie the pictures"),icons::LINK));v};
+  let wide:Vec<f32>=names.iter().map(|n|ui.painter().layout_no_wrap(n.0.into(),bold(12.5),t.text).size().x+44.).collect();
+  let all=w+28.+wide.iter().map(|w|w+6.).sum::<f32>()+34.;
+  let r=Rect::from_center_size(pos2(canvas.center().x,canvas.bottom()-38.),vec2(all,46.));
+  ui.interact(r,egui::Id::unique("fit-bar"),egui::Sense::click_and_drag());
+  ui.painter().add(shadow().as_shape(r,13.));ui.painter().rect(r,13.,t.panel,egui::Stroke::new(1.,t.line),egui::StrokeKind::Inside);
+  ui.painter().text(pos2(r.left()+16.,r.center().y),egui::Align2::LEFT_CENTER,text,font(13.),t.text);
+  let mut x=r.left()+28.+w;let mut go=None;
+  for (i,((name,ico),w)) in names.iter().zip(&wide).enumerate(){
+   let q=Rect::from_min_size(pos2(x,r.center().y-16.),vec2(*w,32.));x+=w+6.;let main=!bare&&i+1==names.len();
+   let resp=ui.interact(q,egui::Id::unique(("fit",i,bare)),egui::Sense::click());let m=super::motion::hover(&resp,ui.style().animation_time==0.);
+   let (fill,ink)=if main{(t.on.lerp_to_gamma(egui::Color32::WHITE,m.hover*0.12),t.on_text)}else{(t.raised.lerp_to_gamma(t.hover,m.hover),t.text)};
+   ui.painter().rect_filled(q,9.,fill);if main{ico.paint(ui.painter(),pos2(q.left()+18.,q.center().y),17.,false,ink);}else{ico.live(ui.painter(),&resp,pos2(q.left()+18.,q.center().y),18.,false,ink);}
+   ui.painter().text(pos2(q.left()+32.,q.center().y),egui::Align2::LEFT_CENTER,*name,bold(12.5),ink);
+   resp.widget_info(||egui::WidgetInfo::labeled(egui::Role::Button,true,*name));if resp.clicked(){go=Some(i);}
+  }
+  let q=Rect::from_center_size(pos2(r.right()-18.,r.center().y),vec2(24.,24.));let off=ui.interact(q,egui::Id::unique("fit-off"),egui::Sense::click()).on_hover_text(tr("Hide"));
+  if off.hovered(){ui.painter().rect_filled(q,6.,t.hover);}icons::X.paint(ui.painter(),q.center(),12.,false,t.dim);if off.clicked(){self.fit_off=true;self.fitting.clear();}
+  match (go,bare,turn){
+   (Some(0),true,_)=>self.lay_skeleton(ply::templates::Template::Person),(Some(1),true,_)=>self.lay_skeleton(ply::templates::Template::Animal),
+   (Some(_),true,_)=>{self.set_tool(Tool::Bone);self.say(tr("Draw a bone on the canvas"),false);}
+   (Some(0),false,true)=>{let ids=self.fitting.clone();self.edit(true,|p|p.turn_bones(&ids));}
+   (Some(_),false,_)=>self.tie_pictures(),_=>{}
+  }
+ }
  fn rail(&mut self,ui:&mut Ui){
   let size=if ui.available_height()<420.{(ui.available_height()/11.).clamp(23.,32.)}else{36.};if size<36.{ui.spacing_mut().item_spacing.y=1.;}
   for (t,i,n,k)in [(Tool::Select,icons::POINTER,tr("Select"),"V"),(Tool::Bone,icons::BONE,tr("Draw bone"),"B"),(Tool::Move,icons::TRANSLATE,tr("Move"),"G"),(Tool::Rotate,icons::ROTATE,tr("Rotate"),"R"),(Tool::Attachment,icons::IMAGE,tr("Attachment"),"A"),(Tool::Mesh,icons::MESH,if self.mode==Mode::Setup{tr("Edit mesh")}else{tr("Mesh deform")},"M"),(Tool::Pan,icons::HAND,tr("Pan"),"H")]{ui.add_enabled_ui(!self.mix_open||matches!(t,Tool::Select|Tool::Pan),|ui|if icon(ui,i,self.tool==t,size,n,k).clicked(){self.set_tool(t)});}
@@ -850,7 +894,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
      if self.worker.is_none()&&!self.status.is_empty(){ui.add(egui::Label::new(egui::RichText::new(&self.status).color(if self.bad{theme().bad}else{theme().dim})).truncate()).on_hover_text(&self.status);}
     }
     Dialog::Settings=>{settings_changes=Some(self.settings(ui));ui.with_layout(Layout::right_to_left(Align::Center),|ui|{if button(ui,tr("Done"),true).clicked(){close=true;}});}
-    Dialog::Help=>{for(k,v)in [("Ctrl+N",tr("New project")),("Ctrl+O",tr("Open project or Smock manifest")),("Ctrl+Shift+O",tr("Open sample")),("Ctrl+S",tr("Save project")),("Ctrl+E",tr("Send to Godot")),("Tab",tr("Setup / Animate")),("Ctrl+Z",tr("Undo")),("Ctrl+Shift+Z",tr("Redo")),("Ctrl+,",tr("Settings")),("V / B / G / R",tr("Select / Bone / Move / Rotate")),("A / M / H",tr("Attachment / Mesh / Pan")),("F",tr("Fit canvas")),("K",tr("Key pose")),("Space",tr("Play / pause")),("Delete",tr("Delete selection")),("F2",tr("Learn animation")),("F11",tr("Fullscreen"))]{ui.horizontal(|ui|{ui.label(egui::RichText::new(k).font(bold(12.)).color(theme().dim));ui.label(v);});}}
+    Dialog::Help=>{for(k,v)in [("Ctrl+N",tr("New project")),("Ctrl+O",tr("Open project or Smock manifest")),("Ctrl+Shift+O",tr("Open sample")),("Ctrl+S",tr("Save project")),("Ctrl+E",tr("Send to Godot")),("Tab",tr("Setup / Animate")),("Ctrl+Z",tr("Undo")),("Ctrl+Shift+Z",tr("Redo")),("Ctrl+,",tr("Settings")),("V / B / G / R",tr("Select / Bone / Move / Rotate")),("A / M / H",tr("Attachment / Mesh / Pan")),("F",tr("Fit canvas")),("K",tr("Key pose")),("Ctrl+C / Ctrl+V",tr("Copy and paste keys or a whole pose")),("Ctrl+Shift+V",tr("Paste, left and right swapped")),("Ctrl+A",tr("Choose all keys")),("Space",tr("Play / pause")),("Delete",tr("Delete selection")),("F2",tr("Learn animation")),("F11",tr("Fullscreen"))]{ui.horizontal(|ui|{ui.label(egui::RichText::new(k).font(bold(12.)).color(theme().dim));ui.label(v);});}}
    }
    if self.bad&&!self.status.is_empty()&&!artists_dialog{ui.label(egui::RichText::new(&self.status).color(theme().bad).size(12.));}
   });
@@ -953,7 +997,7 @@ impl eframe::App for Editor{
   let busy=self.busy();
   {let mut child=child(ui,"header",head.shrink2(vec2(7.,4.)));if busy{child.disable();}self.header(&mut child,&ctx);}
   {let mut child=child(ui,"rail",tools.shrink2(vec2(5.,7.)));if busy{child.disable();}self.rail(&mut child);}
-  {let mut child=child(ui,"canvas",body);if busy{child.disable();}canvas::show(self,&mut child,body);}
+  {let mut child=child(ui,"canvas",body);if busy{child.disable();}canvas::show(self,&mut child,body);if !busy&&self.dialog.is_none(){self.fit_bar(&mut child,body);}}
   {let mut child=child(ui,"inspector",right.shrink2(vec2(10.,7.)));if busy{child.disable();}inspector::show(self,&mut child,right.shrink2(vec2(10.,7.)),&ctx);}
   // The resize hit area is inside the Properties column, never over the
   // canvas. Preserve the user's requested width when a small window clamps it.
@@ -1303,3 +1347,10 @@ mod artist_ui_tests;
 #[cfg(test)]
 #[path="artist_course_ui_tests.rs"]
 mod artist_course_ui_tests;
+
+/// The word for a template's bone in the language on screen.
+fn bone_word(name:&str)->String{
+ let word=|n:&str|ply::templates::NAMES.iter().find(|x|**x==n).map_or(n.to_owned(),|n|tr(n).to_owned());
+ if super::i18n::vi(){for (end,side) in [(" L",tr("left side")),(" R",tr("right side"))]{if let Some(n)=name.strip_suffix(end){return format!("{} {side}",word(n));}}}
+ word(name)
+}

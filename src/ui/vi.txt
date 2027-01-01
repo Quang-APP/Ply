@@ -478,3 +478,81 @@ What do you want to bring to life?|Bạn muốn cho gì cử động?
 Wheel · zoom   Middle button · pan|Con lăn · phóng to   Nút giữa · di chuyển
 Zoom in timeline|Phóng to dòng thời gian
 Zoom out timeline|Thu nhỏ dòng thời gian
+Nothing in this animation has a key yet.|Hoạt ảnh này chưa có key nào.
+Pose copied · move the playhead and press Ctrl+V|Đã copy dáng · kéo đầu phát tới chỗ khác rồi bấm Ctrl+V
+Key copied · move the playhead and press Ctrl+V|Đã copy key · kéo đầu phát tới chỗ khác rồi bấm Ctrl+V
+keys copied · move the playhead and press Ctrl+V|key đã copy · kéo đầu phát tới chỗ khác rồi bấm Ctrl+V
+No left and right found. Give the bones names like Arm L and Arm R.|Chưa thấy bên trái, bên phải. Đặt tên xương kiểu Tay L và Tay R nhé.
+The playhead is too close to the end for these keys.|Đầu phát sát cuối quá, mấy key này không đủ chỗ.
+The bones these keys belong to are not in this project.|Dự án này không có các xương của mấy key đó.
+keys fell past the end and were left out. Make the animation longer to fit them.|key nằm quá cuối nên bị bỏ lại. Kéo dài hoạt ảnh để đủ chỗ.
+Nothing copied yet. Press Ctrl+C on a pose first.|Chưa copy gì cả. Bấm Ctrl+C ở một dáng trước đã.
+Pasted|Đã dán
+Pasted with left and right swapped|Đã dán, đổi trái với phải
+Pasted as in a mirror|Đã dán, lật như soi gương
+Now drag each joint to its place on the drawing.|Giờ kéo từng khớp vào đúng chỗ trên hình vẽ.
+Every picture is tied to a bone already.|Ảnh nào cũng đã gắn vào xương rồi.
+pictures tied. Press Animate at the top and drag a limb to try it.|ảnh đã gắn vào xương. Bấm Hoạt ảnh ở trên rồi kéo thử một tay hay chân.
+The picture is tied. Press Animate at the top and drag a limb to try it.|Đã gắn ảnh vào xương. Bấm Hoạt ảnh ở trên rồi kéo thử một tay hay chân.
+Give it bones:|Cho hình này bộ xương:
+Drag the joints onto the drawing, then|Kéo các khớp vào đúng hình vẽ, rồi
+Person|Người
+Four legs|Bốn chân
+Draw them|Tự vẽ
+Turn around|Quay đầu
+Tie the pictures|Gắn ảnh vào xương
+Hide|Ẩn
+Copy and paste keys or a whole pose|Copy và dán key hoặc cả dáng
+Paste, left and right swapped|Dán, đổi trái với phải
+Choose all keys|Chọn tất cả key
+left side|trái
+right side|phải
+Sway|Đung đưa
+Swings along with|Đung đưa theo
+Swings by itself when the figure moves, and the bones below it follow.|Tự đung đưa khi nhân vật cử động, các xương bên dưới đi theo.
+Hair|Tóc
+Tail|Đuôi
+Clothes|Áo quần
+No sway|Bỏ đung đưa
+Try it|Thử
+Stiff on the left, loose on the right|Trái là cứng, phải là mềm
+Bounce|Độ nảy
+How long it goes on swinging|Đung đưa bao lâu mới dừng
+How much it hangs down. At 0 it keeps the shape you drew.|Rũ xuống nhiều hay ít. Để 0 thì giữ đúng dáng bạn vẽ.
+Wind|Gió
+A breeze from the left or from the right|Gió nhẹ thổi từ trái hoặc từ phải
+Draw a bone|Vẽ một xương
+Skeleton of a person|Bộ xương người
+Skeleton with four legs|Bộ xương bốn chân
+Tie loose pictures to bones|Gắn các ảnh còn rời vào xương
+Copy, paste and turn poses|Copy, dán và lật dáng
+keys chosen · drag to move · Ctrl+C copies · Delete removes|key đã chọn · kéo để dời · Ctrl+C để copy · Delete để xóa
+Copy chosen keys|Copy key đã chọn
+Copy pose at playhead|Copy dáng ở đầu phát
+Paste at playhead|Dán vào đầu phát
+For a figure seen from the side: the left leg does what the right one did|Dành cho nhân vật nhìn ngang: chân trái làm lại đúng việc chân phải vừa làm
+Paste, mirrored|Dán, lật như soi gương
+For a figure that faces you: the whole pose as in a mirror|Dành cho nhân vật nhìn thẳng: cả dáng lật như trong gương
+Swap left and right in this pose|Đổi trái với phải ngay dáng này
+Mirror this pose|Lật dáng này như soi gương
+Delete chosen keys|Xóa key đã chọn
+Hips|Hông
+Chest|Ngực
+Head|Đầu
+Upper arm|Bắp tay
+Lower arm|Cẳng tay
+Hand|Bàn tay
+Upper leg|Đùi
+Lower leg|Cẳng chân
+Foot|Bàn chân
+Body|Thân
+Neck|Cổ
+Upper front leg|Chân trước trên
+Lower front leg|Chân trước dưới
+Front paw|Bàn chân trước
+Upper back leg|Chân sau trên
+Lower back leg|Chân sau dưới
+Back paw|Bàn chân sau
+Hang|Độ rũ
+Root|Gốc
+older ones|bản cũ hơn

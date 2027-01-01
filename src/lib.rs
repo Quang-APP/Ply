@@ -7,6 +7,7 @@ pub mod mesh_edit;
 pub mod rigging;
 pub mod sway;
 pub mod clips;
+pub mod templates;
 pub mod godot;
 
 pub mod constraints;

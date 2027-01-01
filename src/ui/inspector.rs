@@ -82,7 +82,7 @@ fn sway(e:&mut Editor,ui:&mut Ui,id:&Id){
   if icon(ui,icons::PLAY,false,25.,tr("Try it"),"").clicked(){e.try_sway();}
  });});
  let mut changed=false;
- for (label,hint,value,least) in [(tr("Softness"),tr("Stiff on the left, loose on the right"),&mut s.soft,0.),(tr("Bounce"),tr("How long it goes on swinging"),&mut s.bounce,0.),(tr("Weight"),tr("How much it hangs down. At 0 it keeps the shape you drew."),&mut s.weight,0.),(tr("Wind"),tr("A breeze from the left or from the right"),&mut s.wind,-1.)]{
+ for (label,hint,value,least) in [(tr("Softness"),tr("Stiff on the left, loose on the right"),&mut s.soft,0.),(tr("Bounce"),tr("How long it goes on swinging"),&mut s.bounce,0.),(tr("Hang"),tr("How much it hangs down. At 0 it keeps the shape you drew."),&mut s.weight,0.),(tr("Wind"),tr("A breeze from the left or from the right"),&mut s.wind,-1.)]{
   let r=ui.horizontal(|ui|{
    ui.allocate_ui_with_layout(egui::vec2(62.,24.),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_width(62.);ui.add(egui::Label::new(egui::RichText::new(label).color(theme().dim).font(font(12.))).selectable(false));});
    ui.spacing_mut().slider_width=(ui.available_width()-52.).max(60.);ui.add(egui::Slider::new(value,least..=1.).max_decimals(2).custom_formatter(|v,_|format!("{:.0}",v*100.)).custom_parser(|t|t.trim().trim_end_matches('%').parse::<f64>().ok().map(|v|v/100.)))
@@ -359,8 +359,16 @@ fn hierarchy(e:&mut Editor,ui:&mut Ui,ctx:&Context){
    else if e.tree==Tree::Ik{popup(&add,210.,|ui|{
     for (kind,name,ico) in [(0,tr("Two-bone IK"),icons::IK),(1,tr("Transform constraint"),icons::LINK),(2,tr("Path constraint"),icons::PATH),(3,tr("Clipping window"),icons::CLIP),(4,tr("Flexible IK"),icons::IK)]{if menu_row(ui,name,"",Some(ico)).clicked(){e.draft_upper=e.selected_bone();e.draft_lower=None;e.draft_target=None;e.dialog=Some(if kind==0{Dialog::Ik}else{Dialog::LiveConstraint(kind-1)});ui.close();}}
    });}
+   else if e.tree==Tree::Bones{popup(&add,230.,|ui|{
+    if menu_row(ui,tr("Draw a bone"),"B",Some(icons::BONE)).clicked(){ui.close();e.set_mode(Mode::Setup);e.set_tool(Tool::Bone);e.say(tr("Draw a bone on the canvas"),false);}
+    rule(ui);
+    if menu_row(ui,tr("Skeleton of a person"),"",Some(icons::FIGURE)).clicked(){ui.close();e.lay_skeleton(ply::templates::Template::Person);}
+    if menu_row(ui,tr("Skeleton with four legs"),"",Some(icons::PET)).clicked(){ui.close();e.lay_skeleton(ply::templates::Template::Animal);}
+    rule(ui);
+    if menu_row(ui,tr("Tie loose pictures to bones"),"",Some(icons::LINK)).clicked(){ui.close();e.set_mode(Mode::Setup);e.tie_pictures();}
+   });}
    else if add.clicked(){match e.tree{
-    Tree::Bones=>{e.set_mode(Mode::Setup);e.set_tool(Tool::Bone);e.say(tr("Draw a bone on the canvas"),false);},
+    Tree::Bones=>{},
     Tree::Slots=>e.import_images(ctx),
     Tree::Skins=>{},
     Tree::Ik=>{e.draft_upper=e.selected_bone();e.draft_lower=None;e.draft_target=None;e.dialog=Some(Dialog::Ik);},
