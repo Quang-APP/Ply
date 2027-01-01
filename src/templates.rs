@@ -54,6 +54,67 @@ impl Shadow {
         let go = |s: f32| { let mut t = 0.; while self.has(p + dir * (t + 1.) * s) { t += 1.; } t * s };
         Some((go(-1.), go(1.)))
     }
+    fn turned(mut self) -> Self { for row in self.on.chunks_mut(self.w) { row.reverse(); } self }
+    /// Whether the animal looks to the left: a head is heavier than a tail.
+    fn looks_left(&self) -> bool {
+        let high = self.h * 2 / 5;
+        let count = |a: usize, b: usize| (0..high).map(|y| (a..b).filter(|x| self.on[y * self.w + x]).count()).sum::<usize>();
+        count(0, self.w / 3) > count(self.w - self.w / 3, self.w) * 5 / 4
+    }
+    /// The joints of an animal that stands on its legs, looking to the right.
+    fn animal(&self) -> Option<HashMap<((i32, i32), bool), Vec2>> {
+        let (w, h) = (self.w as f32, self.h as f32);
+        // The trunk, in the middle between the legs.
+        let (top, belly) = (0..8).filter_map(|i| {
+            let x = w * (0.42 + 0.02 * i as f32);
+            (0..self.h).map(|y| y as f32 + 0.5).filter_map(|y| self.run(Vec2::new(x, y), Vec2::Y).map(|(a, b)| (y + a, y + b))).max_by(|a, b| (a.1 - a.0).total_cmp(&(b.1 - b.0)))
+        }).min_by(|a, b| a.1.total_cmp(&b.1))?;
+        if belly > h * 0.86 || belly - top < h * 0.1 { return None; }
+        let mid = top + (belly - top) * 0.45;
+        let (a, b) = self.run(Vec2::new(w * 0.5, mid), Vec2::X)?;
+        let (left, right) = (w * 0.5 + a, w * 0.5 + b);
+        let long = right - left;
+        if long < w * 0.3 { return None; }
+        // The legs: gaps in the paint below the belly.
+        let legs = |y: f32| { let (mut out, mut x) = (vec![], 0); while x < self.w { if let Some((_, b)) = self.run(Vec2::new(x as f32 + 0.5, y), Vec2::X) { if b + 1. > w * 0.02 { out.push(x as f32 + 0.5 + b * 0.5); } x += b as usize + 1; } x += 1; } out };
+        let below = h - belly;
+        let (knee, heel) = (belly + below * 0.38, belly + below * 0.8);
+        let (at_knee, at_heel) = (legs(knee), legs(heel));
+        // The near leg is the outer one.
+        let pick = |v: &[f32], front: bool, other: bool| -> Option<f32> {
+            let half: Vec<f32> = v.iter().copied().filter(|x| (*x > left + long * 0.5) == front).collect();
+            let (near, far) = if front { (*half.last()?, *half.first()?) } else { (*half.first()?, *half.last()?) };
+            Some(if !other { near } else if half.len() > 1 { far } else { near + if front { -0.03 } else { 0.03 } * w })
+        };
+        let unit = |p: Vec2| p / Vec2::new(w, h);
+        let mut out = HashMap::new();
+        for other in [false, true] {
+            let mut put = |p: [f32; 2], q: Vec2| { out.insert((key(p), other), unit(q)); };
+            let hips = Vec2::new(left + long * 0.14, mid);
+            let chest = Vec2::new(right - long * 0.1, mid);
+            put(ANIMAL[0].2, hips); put(ANIMAL[0].3, hips.lerp(chest, 0.52)); put(ANIMAL[1].3, chest);
+            // The head is what stands out above the back at the front end.
+            let (mut lo, mut hi) = (Vec2::INFINITY, Vec2::NEG_INFINITY);
+            for y in 0..(top - h * 0.07).max(0.) as usize { for x in (left + long * 0.62) as usize..self.w { if self.on[y * self.w + x] { let p = Vec2::new(x as f32, y as f32); lo = lo.min(p); hi = hi.max(p); } } }
+            if (hi - lo).min_element() > h * 0.08 { let d = hi - lo; put(ANIMAL[3].2, Vec2::new(lo.x + d.x * 0.25, lo.y + d.y * 0.86)); put(ANIMAL[3].3, Vec2::new(hi.x - d.x * 0.04, lo.y + d.y * 0.74)); }
+            // The tail runs to the far end at the back.
+            let base = Vec2::new(left + long * 0.06, top + (belly - top) * 0.22);
+            let mut tip = (0., base);
+            for y in 0..self.h { for x in 0..(left + long * 0.2) as usize { let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5); if self.on[y * self.w + x] && (p.x < left - w * 0.01 || p.y < top - h * 0.03) && p.y < belly && p.distance(base) > tip.0 { tip = (p.distance(base), p); } } }
+            if tip.0 > h * 0.12 {
+                let across = (tip.1 - base).perp().normalize();
+                let on = |t: f32| { let p = base.lerp(tip.1, t); let p = (0..(h * 0.12) as i32).flat_map(|d| [p + across * d as f32, p - across * d as f32]).find(|p| self.has(*p)).unwrap_or(p); self.run(p, across).map_or(p, |(a, b)| if b - a < h * 0.25 { p + across * (a + b) * 0.5 } else { p }) };
+                put(ANIMAL[4].2, base); put(ANIMAL[4].3, on(0.36)); put(ANIMAL[5].3, on(0.68)); put(ANIMAL[6].3, base.lerp(tip.1, 0.97));
+            }
+            for (i, front) in [(7, true), (10, false)] {
+                let (Some(k), Some(f)) = (pick(&at_knee, front, other), pick(&at_heel, front, other)) else { continue };
+                let hip = if front { chest.x - long * 0.03 } else { hips.x + long * 0.02 };
+                put(ANIMAL[i].2, Vec2::new(k + (hip - k) * 0.25, belly - (belly - top) * 0.25)); put(ANIMAL[i].3, Vec2::new(k, knee));
+                put(ANIMAL[i + 1].3, Vec2::new(f, heel)); put(ANIMAL[i + 2].3, Vec2::new(f + w * 0.05, h * 0.965));
+            }
+        }
+        Some(out)
+    }
     /// The joints of a person who stands facing us with the arms off the body. Nothing when it does not look like one.
     fn person(&self) -> Option<HashMap<((i32, i32), bool), Vec2>> {
         let (w, h) = (self.w as f32, self.h as f32);
@@ -152,7 +213,11 @@ impl Project {
             None => self.add_bone(name("Root"), None, Vec2::new((lo.x + hi.x) * 0.5, hi.y), Vec2::new((lo.x + hi.x) * 0.5 + 24., hi.y))?,
         };
         let rows: &[Row] = match kind { Template::Person => &PERSON, Template::Animal => &ANIMAL };
-        let fit = if kind == Template::Person { self.shadow(lo, hi)?.and_then(|m| m.person()).unwrap_or_default() } else { HashMap::new() };
+        let fit = match (kind, self.shadow(lo, hi)?) {
+            (Template::Person, Some(m)) => m.person().unwrap_or_default(),
+            (Template::Animal, Some(m)) => { let m = if back { m.turned() } else { m }; m.animal().unwrap_or_default().into_iter().map(|(k, q)| (k, if back { Vec2::new(1. - q.x, q.y) } else { q })).collect() }
+            _ => HashMap::new(),
+        };
         let mut made: HashMap<String, Id> = HashMap::new();
         let mut out = vec![];
         let sides: &[&str] = &["L", "R"];
@@ -210,13 +275,10 @@ impl Project {
         Ok(any.then_some(Shadow { w, h, on }))
     }
 
-    /// Turns some bones to look the other way, about the middle of what they cover.
-    pub fn turn_bones(&mut self, ids: &[Id]) -> Result<()> {
-        let at: Vec<(Id, Vec2, Vec2, f32)> = ids.iter().map(|i| self.bone_line(i).map(|(a, b, l)| (i.clone(), a, b, l))).collect::<Result<_>>()?;
-        let (lo, hi) = at.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(l, h), (_, a, b, _)| (l.min(a.x).min(b.x), h.max(a.x).max(b.x)));
-        for (id, a, b, l) in at { let f = |p: Vec2| Vec2::new(lo + hi - p.x, p.y); let (a, b) = (f(a), f(b)); self.rebase_bone(&id, a, (b - a).to_angle(), l)?; }
-        Ok(())
-    }
+    /// Which way the drawn animal looks.
+    pub fn looks_left(&self) -> Result<bool> { let (lo, hi) = self.art_box()?; Ok(self.shadow(lo, hi)?.is_some_and(|m| m.looks_left())) }
+    /// Takes a skeleton away again that holds nothing yet.
+    pub fn drop_bones(&mut self, ids: &[Id]) -> Result<()> { for id in ids.iter().rev() { if self.scene.bone(id).is_some() { self.delete_bone(id)?; } } Ok(()) }
 
     /// Moves a joint together with the ends of the bones that meet there.
     pub fn move_joint_with(&mut self, id: &str, to: Vec2) -> Result<()> {
@@ -404,12 +466,9 @@ mod tests {
                 assert_eq!(pair[i].map(|j| p.scene.bones[j].name.clone()), twin);
                 if let (Some(s), Some(up)) = (b.name.rsplit(' ').next().filter(|s| matches!(*s, "L" | "R")), &b.parent) { let up = &p.scene.bone(up).unwrap().name; assert!(up.ends_with(s) || !up.ends_with(" L") && !up.ends_with(" R"), "{} on {up}", b.name); }
             }
-            // Turned twice it stands as before.
-            let before: Vec<_> = ids.iter().map(|i| p.ends(i).unwrap()).collect();
-            p.turn_bones(&ids).unwrap();
-            assert!(ids.iter().zip(&before).any(|(i, b)| p.ends(i).unwrap().1.distance(b.1) > 20.));
-            p.turn_bones(&ids).unwrap();
-            assert!(ids.iter().zip(&before).all(|(i, b)| { let e = p.ends(i).unwrap(); e.0.distance(b.0) < 0.1 && e.1.distance(b.1) < 0.1 }));
+            p.drop_bones(&ids).unwrap();
+            assert_eq!(p.scene.bones.len(), 1);
+            p.add_template(kind, back, |n| n.into()).unwrap();
             // A second one does not take the names of the first.
             p.add_template(kind, back, |n| n.into()).unwrap();
             let mut names: Vec<_> = p.scene.bones.iter().map(|b| &b.name).collect(); let all = names.len(); names.sort(); names.dedup(); assert_eq!(names.len(), all);
@@ -429,6 +488,21 @@ mod tests {
         // Parents stand before their children, limb by limb.
         let names: Vec<_> = p.scene.bones.iter().map(|b| b.name.as_str()).collect();
         assert_eq!(names[..7], ["Root", "Hips", "Chest", "Head", "Upper arm L", "Lower arm L", "Hand L"]);
+    }
+    #[test] fn an_animal_is_read_from_its_outline_in_both_directions() {
+        for left in [false, true] {
+            let mut img = RgbaImage::new(360, 280);
+            for (a, b, r) in [((115., 135.), (225., 130.), 30.), ((105., 155.), (106., 230.), 10.), ((130., 155.), (138., 230.), 9.), ((212., 155.), (210., 230.), 9.), ((240., 155.), (240., 230.), 10.), ((250., 112.), (270., 90.), 19.), ((284., 84.), (290., 84.), 32.), ((100., 120.), (42., 52.), 7.)] { capsule(&mut img, Vec2::new(a.0, a.1), Vec2::new(b.0, b.1), r); }
+            if left { image::imageops::flip_horizontal_in_place(&mut img); }
+            let mut p = Project::empty("Cat", Canvas { width: 360, height: 280, ..Default::default() });
+            let root = p.scene.bones[0].id.clone();
+            p.add_image("All".into(), &root, Texture::from_rgba(img).unwrap(), Transform::default(), true).unwrap();
+            assert_eq!(p.looks_left().unwrap(), left);
+            p.add_template(Template::Animal, left, |n| n.into()).unwrap();
+            let end = |n: &str| { let id = p.scene.bones.iter().find(|b| b.name == n).unwrap().id.clone(); let mut e = p.ends(&id).unwrap(); if left { e.0.x = 360. - e.0.x; e.1.x = 360. - e.1.x; } e };
+            for (n, at, want) in [("tail", end("Tail 3").1, (42., 52.)), ("near back", end("Upper back leg L").1, (105., 190.)), ("far back", end("Upper back leg R").1, (133., 190.)), ("near front", end("Lower front leg L").1, (240., 225.)), ("far front", end("Lower front leg R").1, (210., 225.)), ("chest", end("Chest").1, (232., 130.)), ("neck", end("Head").0, (268., 96.))] { assert!(at.distance(Vec2::new(want.0, want.1)) < 18., "{n} {at} {want:?}"); }
+            assert_eq!(p.tie_pictures().unwrap(), (1, 1));
+        }
     }
     #[test] fn joints_move_together() {
         let mut p = figure(false);

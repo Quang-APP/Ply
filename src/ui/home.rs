@@ -131,7 +131,7 @@ impl Editor {
                 });
             });
         }
-        if all > few { ui.horizontal(|ui| { if button(ui, &format!("{} {}", all - few, tr("older ones")), false).clicked() { self.files.show_found = true; } }); }
+        if all > few { ui.horizontal(|ui| { if button(ui, tr("Show the older ones too"), false).clicked() { self.files.show_found = true; } }); }
     }
     fn start_smock(&mut self) {
         match find_smock() {

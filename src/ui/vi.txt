@@ -490,12 +490,12 @@ Nothing copied yet. Press Ctrl+C on a pose first.|Chưa copy gì cả. Bấm Ctr
 Pasted|Đã dán
 Pasted with left and right swapped|Đã dán, đổi trái với phải
 Pasted as in a mirror|Đã dán, lật như soi gương
-Now drag each joint to its place on the drawing.|Giờ kéo từng khớp vào đúng chỗ trên hình vẽ.
+Look at the joints, and drag any that are off.|Nhìn lại các khớp, cái nào lệch thì kéo vào đúng chỗ.
 Every picture is tied to a bone already.|Ảnh nào cũng đã gắn vào xương rồi.
 pictures tied. Press Animate at the top and drag a limb to try it.|ảnh đã gắn vào xương. Bấm Hoạt ảnh ở trên rồi kéo thử một tay hay chân.
 The picture is tied. Press Animate at the top and drag a limb to try it.|Đã gắn ảnh vào xương. Bấm Hoạt ảnh ở trên rồi kéo thử một tay hay chân.
 Give it bones:|Cho hình này bộ xương:
-Drag the joints onto the drawing, then|Kéo các khớp vào đúng hình vẽ, rồi
+Drag any joint that is off, then|Khớp nào lệch thì kéo lại, rồi
 Person|Người
 Four legs|Bốn chân
 Draw them|Tự vẽ
@@ -555,4 +555,4 @@ Lower back leg|Chân sau dưới
 Back paw|Bàn chân sau
 Hang|Độ rũ
 Root|Gốc
-older ones|bản cũ hơn
+Show the older ones too|Xem cả các bản cũ hơn
