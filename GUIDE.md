@@ -87,6 +87,11 @@ are optional and retained only as explicit local refresh references.
    Bezier handles. Shift-click multiple keys across tracks, then drag the
    selection as one group or delete it together; undo restores the group.
    Or pull a box over an empty part of the sheet; Shift adds to what was chosen.
+   The button next to the animation's name renames it, duplicates it, and makes
+   the whole animation slower or faster with every key and event in it. To retime
+   only a part, choose its keys and pull an end of the bar above them in the
+   ruler. The percentage beside the play buttons (10 to 200%) is how fast you
+   watch it here; the animation and the game stay the same.
    **Ctrl+C** copies the chosen keys, or the whole pose under the playhead when none
    are chosen. **Ctrl+V** puts them at the playhead, in this clip or another one.
    **Ctrl+Shift+V** pastes with left and right swapped: copy the first step of a

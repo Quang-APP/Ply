@@ -14,7 +14,7 @@ A native Rust 2D skeletal animation editor for game art, designed for Godot.
 - Drag arms and legs to pose them; each drag sets a key.
 - Rig bones, IK, weighted meshes and modular skins.
 - No parts yet? One flat picture is enough: pick a person or a four-legged skeleton, Ply reads the joints from the outline and ties the picture to it.
-- Animate with keyframes, curves, transitions and directional blends. Draw a box around keys, copy and paste them or a whole pose, and swap left and right for the other half of a walk.
+- Animate with keyframes, curves, transitions and directional blends. Draw a box around keys, copy and paste them or a whole pose, and swap left and right for the other half of a walk. Rename and duplicate animations, make a whole animation or only some keys slower or faster, and watch in slow motion.
 - Let hair, tails and clothes sway by themselves, in the editor and in your game, where they also answer to how the figure runs and jumps.
 - Explore artist-authored rigs via **File → Open sample → Install artist pack…** ([guide](GUIDE.md#artist-samples)).
 - Learn by making one little wizard: ten lessons take Pip from loose parts to idle, walk, run, jump and attack, and into Godot. 52 short exercises cover every single tool.

@@ -211,7 +211,7 @@ PYTHON
   fi
   # Actual pixels of the Loop toggle and Play at fixed hit targets, in both themes.
   if [[ "$name" == contrast-* ]]; then
-    local loop_x=443 bar_y=651
+    local loop_x=518 bar_y=651
     still "$out/$name-setup.png"
     xdotool mousemove --window "$window" "$animate" 22 click 1 mousemove --window "$window" "$((w/2))" 85;still "$out/$name-animate-on.png"
     if cmp -s "$out/$name-setup.png" "$out/$name-animate-on.png"; then echo "Animate mode did not switch";return 1;fi
@@ -251,7 +251,7 @@ def metrics(state,x,y):
     bg=collections.Counter(pixels).most_common(1)[0][0]
     return bg,sum(contrast(p,bg)>=2.9 for p in pixels)
 # The glyph reads on its tile and on the panel, and the two states look different.
-on,off=(metrics(f'animate-{state}',443,651) for state in ('on','off'))
+on,off=(metrics(f'animate-{state}',518,651) for state in ('on','off'))
 assert on[1]>=8 and off[1]>=8 and on[0]!=off[0],(name,on,off)
 play=metrics('animate-off',84,650);assert play[1]>=8,(name,play)
 print(f'{name}: Loop on={on[1]} off={off[1]}, Play={play[1]} pixels read')

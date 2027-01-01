@@ -48,7 +48,8 @@ fn preview_dimensions(width:u32,height:u32,scale:f64,max:u32)->[u32;2]{
  WeightBrush{attachment:Id,last:GVec},
  Deform{index:usize,start:GVec,origin:GVec,basis:glam::Mat2,key:AdvancedKeyRef},
 }
-#[derive(Clone,Debug)]pub enum TimelineDrag{Batch{keys:Vec<TimelineKey>,start_x:f32,anchor:f32,min:f32,max:f32,applied:f32},Curve{track:usize,key:usize,handle:usize}}
+#[derive(Clone,Debug)]pub enum TimelineDrag{Batch{keys:Vec<TimelineKey>,start_x:f32,anchor:f32,min:f32,max:f32,applied:f32},/// Chosen keys pulled apart from one end: `hold` stays, `grip` follows the pointer.
+Stretch{keys:Vec<TimelineKey>,hold:f32,grip:f32},Curve{track:usize,key:usize,handle:usize}}
 #[derive(Clone,Debug)]pub enum Pending{New,Demo,ArtistSample(PathBuf),CourseExercise(course::Exercise),CourseReference(course::Exercise),ResumePractice,ResumeThen(Box<Pending>),Open,OpenAt(PathBuf),Quit}
 #[derive(Clone,Debug)]pub enum Dialog{Confirm(Pending),Animation,Ik,LiveConstraint(u8),Event,FilePath,Help,Settings,Artists,MeshReplace,InGame(ply::godot::Sent),Film}
 /// How an animation is saved as pictures. Kept while the editor is open.
@@ -69,7 +70,8 @@ impl Default for Camera{fn default()->Self{Self{pan:Vec2::ZERO,zoom:1.,fit:true,
 pub struct Editor {
  pub project:Project,pub rig:RigMap,pub pose:Pose,pub draw:DrawList,pub selection:Selection,pub tool:Tool,pub mode:Mode,
  pub camera:Camera,pub canvas_drag:Option<CanvasDrag>,pub timeline_drag:Option<TimelineDrag>,pub selected_vertex:Option<usize>,pub key:Option<KeySelect>,pub advanced_key:Option<AdvancedKeyRef>,pub selected_keys:Vec<TimelineKey>,pub(super) clip:Option<ply::clips::Keys>,pub(super) film:Film,pub(super) fitting:Vec<Id>,pub(super) fit_kind:Option<(ply::templates::Template,bool)>,pub(super) fit_off:bool,
- pub anim:Option<Id>,pub skin:Option<Id>,pub mix_open:bool,pub mix_id:Option<Id>,mix_plan:Option<MixPlan>,mix_scratch:MixScratch,pub time:f32,pub playing:bool,pub snap:bool,pub fps:u32,pub graph:bool,pub only_selected:bool,pub onion:bool,pub show_bones:bool,pub show_grid:bool,
+ pub anim:Option<Id>,pub skin:Option<Id>,pub mix_open:bool,pub mix_id:Option<Id>,mix_plan:Option<MixPlan>,mix_scratch:MixScratch,pub time:f32,pub playing:bool,/// How fast the editor plays; only for looking.
+ pub rate:f32,pub snap:bool,pub fps:u32,pub graph:bool,pub only_selected:bool,pub onion:bool,pub show_bones:bool,pub show_grid:bool,
  pub(super) timeline_view:super::timeline::TimelineView,pub timeline_h:f32,pub timeline_collapsed:bool,pub inspector_split:f32,pub inspector_width:f32,pub tree:Tree,pub collapsed:HashSet<Id>,pub timeline_zoom:f32,pub timeline_offset:f32,pub status:String,pub bad:bool,pub dark:bool,pub vi:bool,
  artist_samples:Vec<ply::artist_samples::Sample>,pub frame_time:Instant,pub pose_dirty:bool,pub dialog:Option<Dialog>,pub draft_name:String,pub draft_value:String,pub draft_duration:f32,pub draft_upper:Option<Id>,pub draft_lower:Option<Id>,pub draft_target:Option<Id>,pub constraint_point:usize,pub constraint_follower:usize,pub constraint_reveal:bool,pub constraint_weight_bone:Option<Id>,pub constraint_weight_value:f32,pub mesh_cols:u32,pub mesh_rows:u32,pub weight_bone:Option<Id>,pub weight_value:f32,pub path_action:u8,pub texture_dirty:bool,pub pose_epoch:u64,pub onion_cache:Option<(u64,DrawList,DrawList)>,
  pub textures:HashMap<String,(Arc<Vec<u8>>,egui::TextureHandle)>,pub alpha_masks:HashMap<String,mesh_edit::AlphaMask>,
@@ -91,7 +93,7 @@ impl Editor{
   let rig=project.validate().expect("valid project");let pose=rig.evaluate(&project.scene,None,0.,false);let skin=mixing::active_skin(&project.scene).map(str::to_owned);let mut draw=DrawList::new(&project.scene,&rig,skin.as_deref());draw.deform(&project.scene,&pose);
   let selection=project.scene.bones.iter().find(|b|b.name=="Torso").or(project.scene.bones.first()).map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);
   let anim=project.scene.animations.iter().find(|a|a.name=="Wave").or(project.scene.animations.first()).map(|a|a.id.clone());
-  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],clip:None,film:Film{kind:0,all:true,height:256,fps:24,ground:0},fitting:vec![],fit_kind:None,fit_off:false,anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_view:Default::default(),timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,inspector_width:264.,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,artist_samples:vec![],frame_time:Instant::now(),pose_dirty:false,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,preferences:super::preferences::Store::memory(),learn:None,reference_return:None,learn_open:false,learn_width:290.,course_doc_epoch:0,course_export_epoch:0,sent_epoch:0,ghost:None,course_located:false,course_export_kinds:[0;3],course_refresh_epoch:0,course_outline_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false,files:Default::default(),home:false,hover:None,brush_smooth:false,said:None,swing:None,swing_dt:0.,swing_clock:0.,shake:0.}
+  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],clip:None,film:Film{kind:0,all:true,height:256,fps:24,ground:0},fitting:vec![],fit_kind:None,fit_off:false,anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,rate:1.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_view:Default::default(),timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,inspector_width:264.,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,artist_samples:vec![],frame_time:Instant::now(),pose_dirty:false,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,preferences:super::preferences::Store::memory(),learn:None,reference_return:None,learn_open:false,learn_width:290.,course_doc_epoch:0,course_export_epoch:0,sent_epoch:0,ghost:None,course_located:false,course_export_kinds:[0;3],course_refresh_epoch:0,course_outline_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false,files:Default::default(),home:false,hover:None,brush_smooth:false,said:None,swing:None,swing_dt:0.,swing_clock:0.,shake:0.}
  }
  fn with_preferences(mut self,store:super::preferences::Store)->Self{
   let p=&store.value;self.timeline_h=p.timeline_h;self.timeline_collapsed=p.timeline_collapsed;self.inspector_split=p.inspector_split;self.inspector_width=p.inspector_width;self.timeline_view.set_width(p.timeline_label_width);self.learn_width=p.learn_width;self.learn_open=p.learn_open;self.show_bones=p.show_bones;self.show_grid=p.show_grid;self.snap=p.snap;self.fps=p.fps;
@@ -292,6 +294,21 @@ impl Editor{
  }
  pub fn remove_mix(&mut self){if let Some(id)=self.mix_id.clone(){self.edit(true,|p|{p.scene.mixes.retain(|m|m.id!=id);Ok(())});self.mix_id=self.project.scene.mixes.first().map(|m|m.id.clone());self.time=0.;}}
  
+ /// The length of the clip alone. Keys stay where they are, so it cannot end before the last of them.
+ pub fn set_duration(&mut self,d:f32){
+  let Some(a)=self.current_animation()else{return};let id=a.id.clone();
+  if self.edit(false,|p|p.scene.animation_mut(&id).ok_or("Missing animation")?.duration_set(d)){self.set_time(self.time);}
+  else{self.say(tr("Some keys lie after that. Move them first, or make the whole animation faster with the button next to its name"),true);}
+ }
+ /// The whole animation slower or faster, with every key in it.
+ pub fn stretch_animation(&mut self,d:f32){
+  let Some(a)=self.current_animation()else{return};let (id,by)=(a.id.clone(),d/a.duration);let time=self.time*by;
+  if (by-1.).abs()<1e-5{return}
+  if self.edit(true,|p|p.scene.animation_mut(&id).ok_or("Missing animation")?.stretch(d)){self.timeline_view.forget_range();self.set_time(time);self.say("",false);}
+  else{self.say(tr("That is so short that keys would fall on one another"),true);}
+ }
+ /// Shows another animation from its beginning.
+ pub fn show_animation(&mut self,id:Option<Id>){self.anim=id;self.time=0.;self.playing=false;self.pose_dirty=true;self.texture_dirty=true;self.clear_timeline_selection();self.timeline_offset=0.;}
  pub fn set_time(&mut self,t:f32){self.time=t.clamp(0.,self.duration());self.pose_dirty=true;}
  pub fn snap_time(&self,t:f32)->f32{let t=if self.snap{(t*self.fps as f32).round()/self.fps as f32}else{t};t.clamp(0.,self.duration())}
  fn snapshot(&self)->Snapshot{Snapshot{project:self.project.clone(),revision:self.revision,deep_bytes:deep_history_bytes(&self.project)}}
@@ -636,7 +653,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
  }
  fn tick(&mut self,ctx:&Context){
   if self.playing&&self.mode==Mode::Animate{
-   let dt=self.frame_time.elapsed().as_secs_f32();self.frame_time=Instant::now();let prev=self.time;self.swing_dt+=dt;self.swing_clock+=dt;self.shake=0.;
+   let dt=self.frame_time.elapsed().as_secs_f32()*self.rate;self.frame_time=Instant::now();let prev=self.time;self.swing_dt+=dt;self.swing_clock+=dt;self.shake=0.;
    if self.mix_open{if let Some(m)=self.selected_mix(){let d=m.duration;let looping=m.looping;let mut next=prev+dt;let finished=!looping&&next>d;if next>=d{if looping{next=next.rem_euclid(d)}else{next=d;}}
     let event=self.mix_plan.as_ref().and_then(|p|if looping&&prev+dt>=d{
       p.last_event(&self.project.scene,m,-0.001,next,false).or_else(||p.last_event(&self.project.scene,m,if dt>=d{-0.001}else{prev},d,false))
@@ -1446,6 +1463,25 @@ mod hardening_tests {
   e.set_time(1.4);e.playing=true;e.frame_time=Instant::now()-Duration::from_millis(250);e.tick(&ctx);
   assert!(e.time>=0.5&&e.time<1.5);assert!(e.status.contains("in-range"));assert_eq!(e.project,project);
   e.say("",false);e.set_time(0.1);e.frame_time=Instant::now()-Duration::from_millis(100);e.tick(&ctx);assert!(e.status.contains("in-range"),"initial range entry fires the exact start marker");assert_eq!(e.project,project);
+ }
+ #[test]fn slow_playback_and_retiming_keep_to_their_part(){
+  let (ctx,mut e,_)=test_editor();let aid=e.anim.clone().unwrap();e.set_mode(Mode::Animate);let root=e.project.scene.bones[0].id.clone();
+  assert!(e.edit(false,|p|{let a=p.scene.animation_mut(&aid).unwrap();a.tracks.clear();for (t,v) in [(0.,0.),(0.4,1.),(1.,-1.),(1.6,0.)]{a.set_key(&root,Property::Rotation,t,v)?;}Ok(())}));let project=e.project.clone();
+  e.rate=0.25;e.set_time(0.);e.playing=true;e.frame_time=Instant::now()-Duration::from_millis(400);e.tick(&ctx);e.playing=false;
+  assert!((0.09..0.16).contains(&e.time),"{}",e.time);assert_eq!(e.project,project,"only the view is slower");
+  // All of it longer: one step back restores it, and the playhead stays at the same pose.
+  let d=e.duration();e.set_time(d*0.5);e.stretch_animation(d*1.5);assert!((e.duration()-d*1.5).abs()<1e-4&&(e.time-d*0.75).abs()<1e-4);
+  e.undo();assert_eq!(e.project,project);
+  // Cutting off keys is refused in words, and leaves everything as it is.
+  let last=e.current_animation().unwrap().tracks.iter().flat_map(|t|&t.keys).map(|k|k.time).fold(0.,f32::max);assert!(last>0.1);
+  e.set_duration(last*0.5);assert!(e.bad);assert_eq!(e.project,project);
+  // Pulling the end of chosen keys.
+  let n=e.project.scene.animation(&aid).unwrap().tracks[0].keys.len();let keys:Vec<_>=(0..n).map(|key|TimelineKey{track:TimelineTrack::Bone(0),key}).collect();
+  let first=e.current_animation().unwrap().tracks[0].keys[0].time;
+  e.begin_gesture();for by in [0.9,0.7,0.5]{e.reshape(|p|p.scene.animation_mut(&aid).unwrap().stretch_keys(&keys,first,by).map(|_|()));}e.finish_gesture();
+  let (a,b)=(&project.scene.animation(&aid).unwrap().tracks[0].keys,&e.current_animation().unwrap().tracks[0].keys);
+  for (a,b) in a.iter().zip(b){assert!((first+(a.time-first)*0.5-b.time).abs()<1e-4);}
+  e.undo();assert_eq!(e.project,project,"one step");
  }
  #[test]fn preview_and_shared_history_budgets_are_bounded(){
   let (_,mut e,_)=test_editor();

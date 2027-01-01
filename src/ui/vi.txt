@@ -590,3 +590,19 @@ Slow end|Chậm lúc cuối
 Hold|Giữ yên tới key sau
 First / last frame|Khung đầu / cuối
 One frame back / on|Lùi / tiến một khung
+Some keys lie after that. Move them first, or make the whole animation faster with the button next to its name|Còn key nằm sau mốc đó. Dời chúng trước, hoặc cho cả hoạt ảnh nhanh lên bằng nút cạnh tên
+That is so short that keys would fall on one another|Ngắn quá, các key sẽ đè lên nhau
+Name, copy and speed of this animation|Tên, bản sao và tốc độ của hoạt ảnh này
+Playback speed|Tốc độ xem
+Only how fast you watch it here. The animation itself and the game stay the same.|Chỉ là tốc độ xem ở đây. Hoạt ảnh và game không đổi.
+Another animation already has this name|Đã có hoạt ảnh khác mang tên này
+Your game plays it by this name, so change it there as well.|Game gọi hoạt ảnh bằng tên này, nên nhớ đổi cả trong game.
+Duplicate this animation|Nhân bản hoạt ảnh này
+Speed of the whole animation|Tốc độ của cả hoạt ảnh
+Slower|Chậm hơn
+A quarter longer|Dài thêm một phần tư
+Faster|Nhanh hơn
+A fifth shorter|Ngắn đi một phần năm
+New length, with all its keys|Độ dài mới, kéo theo mọi key
+All keys keep their share of the time. To change only some, choose them and pull the bar above them.|Mọi key giãn hoặc co theo. Muốn chỉnh một đoạn thì chọn các key đó rồi kéo thanh nằm phía trên chúng.
+Pull to make the chosen keys slower or faster|Kéo để các key đang chọn chậm lại hoặc nhanh lên

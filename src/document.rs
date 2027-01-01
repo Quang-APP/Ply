@@ -199,6 +199,24 @@ impl Project {
         if !duration.is_finite()||!(0.01..=3600.).contains(&duration){return Err("Invalid duration.".into())}
         let id=self.id("animation");self.scene.animations.push(Animation::new(id.clone(),name.into(),duration));Ok(id)
     }
+    /// A name no other animation has: the game asks for animations by name.
+    pub fn free_animation_name(&self,name:&str,except:Option<&str>)->String{
+        let taken=|n:&str|self.scene.animations.iter().any(|a|a.name==n&&Some(a.id.as_str())!=except);
+        if !taken(name){return name.into()}
+        let base=name.trim_end_matches(|c:char|c.is_ascii_digit()).trim_end();let base=if base.is_empty(){name}else{base};
+        (2..).map(|i|format!("{base} {i}")).find(|n|!taken(n)).unwrap()
+    }
+    pub fn rename_animation(&mut self,id:&str,name:&str)->Result<()>{
+        let name=name.trim();if name.is_empty()||name.len()>256{return Err("An animation needs a name.".into())}
+        if self.scene.animations.iter().any(|a|a.name==name&&a.id!=id){return Err("Another animation already has this name.".into())}
+        self.scene.animation_mut(id).ok_or("Missing animation")?.name=name.into();Ok(())
+    }
+    /// The same animation once more, right behind the first one.
+    pub fn duplicate_animation(&mut self,id:&str)->Result<Id>{
+        let i=self.scene.animations.iter().position(|a|a.id==id).ok_or("Missing animation")?;
+        let mut a=self.scene.animations[i].clone();a.name=self.free_animation_name(&a.name,None);a.id=self.id("animation");
+        let id=a.id.clone();self.scene.animations.insert(i+1,a);Ok(id)
+    }
     pub fn add_skin(&mut self,name:&str)->Id{let id=self.id("skin");self.scene.skins.push(Skin{id:id.clone(),name:name.into(),slots:BTreeMap::new()});if self.scene.default_skin.is_none(){self.scene.default_skin=Some(id.clone())}id}
     pub fn add_alternate(&mut self,slot:&str,name:String,texture:Texture)->Result<Id>{
         let s=self.scene.slot(slot).ok_or("Unknown slot")?;let old=s.attachment.as_ref().and_then(|a|self.scene.attachment(a)).map(|a|a.transform).unwrap_or_default();

@@ -46,6 +46,7 @@ impl TimelineView{
  pub(super) fn requested_width(&self)->f32{self.width}
  pub(super) fn set_width(&mut self,width:f32){self.width=width;}
  pub(super) fn clear_sheet_cache(&mut self){self.cache=None;}
+ pub(super) fn forget_range(&mut self){self.range=None;}
  pub(super) fn reset_document(&mut self){let width=self.width;*self=Self::default();self.width=width;}
  pub(super) fn playback_range(&self,aid:&str,duration:f32)->Option<(f32,f32)>{
   let (id,a,b)=self.range.as_ref()?;let end=b.min(duration);(id==aid&&end-*a>=0.001).then_some((*a,end))
@@ -82,6 +83,78 @@ const TRANSPORT_GLYPH:f32=16.;
 fn transport_icon(ui:&mut Ui,ico:super::motion::Icon,on:bool,primary:bool,name:&str,key:&str)->egui::Response{
  icon_slot(ui,ico,on,vec2(if primary{33.}else{27.},TRANSPORT_HEIGHT),TRANSPORT_PAINT,TRANSPORT_GLYPH,name,key)
 }
+const RATES:[(f32,&str);5]=[(0.1,"10%"),(0.25,"25%"),(0.5,"50%"),(1.,"100%"),(2.,"200%")];
+fn rate_rows(e:&mut Editor,ui:&mut Ui){
+ for (v,name) in RATES{if ui.add(egui::Button::selectable((e.rate-v).abs()<0.001,name).min_size(vec2(44.,24.))).clicked(){e.rate=v;}}
+}
+/// How fast the editor plays. Anything but the real speed stands out, so that nobody forgets it.
+fn rate_button(e:&mut Editor,ui:&mut Ui){
+ let t=theme();let slow=(e.rate-1.).abs()>0.001;let name=RATES.iter().find(|r|(r.0-e.rate).abs()<0.001).map_or("",|r|r.1);
+ let (r,resp)=ui.allocate_exact_size(vec2(43.,TRANSPORT_HEIGHT),egui::Sense::click());let b=Rect::from_center_size(r.center(),vec2(41.,TRANSPORT_PAINT));
+ ui.painter().rect_filled(b,7.,if resp.hovered()||resp.has_focus(){t.hover}else if slow{t.raised}else{Color32::TRANSPARENT});
+ ui.painter().text(b.center(),Align2::CENTER_CENTER,name,bold(11.5),if slow{t.time()}else{t.dim});
+ resp.widget_info(||egui::WidgetInfo::labeled(egui::Role::Button,true,tr("Playback speed")));
+ let resp=resp.on_hover_text(tr("Playback speed"));
+ popup(&resp,258.,|ui|{ui.horizontal(|ui|{ui.spacing_mut().item_spacing.x=4.;rate_rows(e,ui);});ui.add_space(3.);note(ui,tr("Only how fast you watch it here. The animation itself and the game stay the same."));});
+}
+/// Name, a copy, and how fast the whole animation is.
+fn animation_menu(e:&mut Editor,ui:&mut Ui){
+ let Some((id,name,long))=e.current_animation().map(|a|(a.id.clone(),a.name.clone(),a.duration))else{return};
+ let draft=egui::Id::unique(("animation-name",&id));
+ ui.label(egui::RichText::new(tr("Name")).font(bold(12.)));ui.add_space(3.);
+ let mut text=ui.data(|d|d.get_temp::<String>(draft)).unwrap_or_else(||name.clone());
+ let field=ui.add(egui::TextEdit::singleline(&mut text).id(draft.with("field")).desired_width(f32::INFINITY));
+ if field.changed(){ui.data_mut(|d|d.insert_temp(draft,text.clone()));}
+ if field.lost_focus(){
+  ui.data_mut(|d|d.remove::<String>(draft));let new=text.trim().to_owned();
+  if !new.is_empty()&&new!=name&&!ui.input(|i|i.key_pressed(egui::Key::Escape)){
+   if e.project.scene.animations.iter().any(|a|a.name==new&&a.id!=id){e.say(tr("Another animation already has this name"),true);}
+   else if e.edit(true,|p|p.rename_animation(&id,&new)){e.say("",false);}
+  }
+ }
+ ui.add_space(3.);note(ui,tr("Your game plays it by this name, so change it there as well."));
+ rule(ui);
+ if menu_row(ui,tr("Duplicate this animation"),"",Some(icons::COPY)).clicked(){ui.close();let mut new=None;if e.edit(true,|p|{new=Some(p.duplicate_animation(&id)?);Ok(())}){e.show_animation(new);}}
+ rule(ui);
+ ui.label(egui::RichText::new(tr("Speed of the whole animation")).font(bold(12.)));ui.add_space(3.);
+ ui.horizontal(|ui|{ui.spacing_mut().item_spacing.x=6.;
+  if button(ui,tr("Slower"),false).on_hover_text(tr("A quarter longer")).clicked(){e.stretch_animation((long*1.25).min(3600.));}
+  if button(ui,tr("Faster"),false).on_hover_text(tr("A fifth shorter")).clicked(){e.stretch_animation((long*0.8).max(0.01));}
+  let held=egui::Id::unique(("animation-length",&id));let mut d=ui.data(|m|m.get_temp::<f32>(held)).unwrap_or(long);
+  let r=ui.add_sized([72.,32.],egui::DragValue::new(&mut d).range(0.01..=3600.).speed(0.01).suffix(" s").max_decimals(2)).on_hover_text(tr("New length, with all its keys"));
+  // One step of the history, when the hand lets go.
+  if r.changed(){ui.data_mut(|m|m.insert_temp(held,d));}
+  if r.drag_stopped()||r.lost_focus(){ui.data_mut(|m|m.remove::<f32>(held));e.stretch_animation(d);}
+ });
+ ui.add_space(3.);note(ui,tr("All keys keep their share of the time. To change only some, choose them and pull the bar above them."));
+ rule(ui);
+ if menu_row(ui,tr("Remove animation"),"",Some(icons::TRASH)).clicked(){ui.close();remove_animation(e);}
+}
+/// Where the bar above the chosen keys begins and ends, if they lie at different times.
+fn chosen_span(e:&Editor)->Option<(f32,f32)>{
+ if e.mode!=Mode::Animate||e.selected_keys.len()<2{return None}let a=e.current_animation()?;
+ let (lo,hi)=e.selected_keys.iter().filter_map(|k|a.timeline_key_time(*k)).fold((f32::MAX,f32::MIN),|(l,h),t|(l.min(t),h.max(t)));
+ (hi-lo>0.0005).then_some((lo,hi))
+}
+/// The bar above chosen keys. Pulling one of its ends makes that part of the animation slower or faster.
+fn stretch_bar(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis){
+ let Some((lo,hi))=chosen_span(e)else{return};let t=theme();
+ let y=r.bottom()-5.;let p=ui.painter().with_clip_rect(Rect::from_min_max(pos2(axis.left-7.,r.top()),pos2(axis.right+7.,r.bottom())));
+ let (a,b)=(axis.x(lo),axis.x(hi));p.line_segment([pos2(a,y),pos2(b,y)],Stroke::new(4.,t.time().gamma_multiply(0.55)));
+ for (side,x,grip,hold) in [(0,a,lo,hi),(1,b,hi,lo)]{
+  if x<axis.left-1.||x>axis.right+1.{continue}
+  let at=Rect::from_center_size(pos2(x,y),vec2(7.,10.));
+  let resp=ui.interact(Rect::from_center_size(pos2(x,y-1.),vec2(15.,15.)),egui::Id::unique(("stretch-keys",side)),egui::Sense::drag()).on_hover_cursor(egui::CursorIcon::ResizeHorizontal);let resp=if e.timeline_drag.is_some(){resp}else{resp.on_hover_text(tr("Pull to make the chosen keys slower or faster"))};
+  p.rect(at,2.,if resp.hovered()||resp.dragged(){t.text}else{t.time()},Stroke::new(1.,t.raised),egui::StrokeKind::Outside);
+  if resp.drag_started(){e.begin_gesture();e.playing=false;e.timeline_drag=Some(super::editor::TimelineDrag::Stretch{keys:e.selected_keys.clone(),hold,grip});}
+ }
+ if let Some(super::editor::TimelineDrag::Stretch{keys,hold,grip})=e.timeline_drag.clone(){if let (Some(q),Some(id))=(ui.ctx().input(|i|i.pointer.interact_pos()),e.anim.clone()){
+  let least=1./e.fps.max(1)as f32;let to=e.snap_time(axis.time(q.x));let to=if grip>hold{to.max((hold+least).min(grip))}else{to.min((hold-least).max(grip))};
+  let mut next=None;e.reshape(|p|{next=Some(p.scene.animation_mut(&id).ok_or("Missing animation")?.stretch_keys(&keys,hold,(to-hold)/(grip-hold))?);Ok(())});
+  // A place where keys would fall on others is passed over.
+  if let Some(k)=next{e.selected_keys=k;e.timeline_primary(e.selected_keys.last().copied());e.pose_dirty=true;}
+ }}
+}
 fn header(e:&mut Editor,ui:&mut Ui,ctx:&Context,r:Rect){
  let width=r.width();let compact=width<1110.;let narrow=width<720.;ui.horizontal(|ui|{
   ui.spacing_mut().item_spacing.x=3.;
@@ -92,14 +165,16 @@ fn header(e:&mut Editor,ui:&mut Ui,ctx:&Context,r:Rect){
    if transport_icon(ui,if e.playing{icons::PAUSE}else{icons::PLAY},e.playing,true,tr("Play / pause"),"Space").clicked(){e.playing=!e.playing;e.frame_time=std::time::Instant::now()}
    if transport_icon(ui,icons::NEXT_KEY,false,false,tr("Next key"),"").clicked(){jump(e,1)}
    if !narrow&&transport_icon(ui,icons::END,false,false,tr("Last frame"),"").clicked(){jump(e,2)}
+   if !narrow{rate_button(e,ui);}
   });divider(ui);
   let mut anim=e.anim.clone();let mut opts=vec![(None,tr("No animation").into())];opts.extend(e.project.scene.animations.iter().map(|a|(Some(a.id.clone()),a.name.clone())));
-  if combo(ui,"animation-clip",&mut anim,&opts,if compact{96.}else{112.}){e.anim=anim;e.time=0.;e.playing=false;e.pose_dirty=true;e.texture_dirty=true;e.clear_timeline_selection();e.timeline_offset=0.;}
+  if combo(ui,"animation-clip",&mut anim,&opts,if compact{96.}else{112.}){e.show_animation(anim);}
   if icon(ui,icons::PLUS,false,26.,tr("New animation"),"").clicked(){e.draft_name=format!("Animation {}",e.project.scene.animations.len()+1);e.draft_duration=2.;e.dialog=Some(Dialog::Animation);}
+  if e.anim.is_some()&&e.mode==Mode::Animate{let b=icon(ui,icons::TUNE,false,26.,tr("Name, copy and speed of this animation"),"");popup(&b,272.,|ui|animation_menu(e,ui));}
   if !narrow{if let Some(id)=e.anim.clone(){
    if let Some(a)=e.current_animation(){let looped=a.looping;let mut d=a.duration;
     if width>1240.{ui.label(egui::RichText::new(tr("Duration")).size(12.).color(theme().dim));}
-    if ui.add_sized([63.,24.],egui::DragValue::new(&mut d).range(0.01..=3600.).speed(0.05).suffix(" s").max_decimals(2)).on_hover_text(tr("Duration")).changed(){e.edit(false,|p|p.scene.animation_mut(&id).unwrap().duration_set(d));e.set_time(e.time);}
+    if ui.add_sized([63.,24.],egui::DragValue::new(&mut d).range(0.01..=3600.).speed(0.05).suffix(" s").max_decimals(2)).on_hover_text(tr("Duration")).changed(){e.set_duration(d);}
     if icon(ui,icons::LOOP,looped,28.,tr("Loop"),"").clicked(){e.edit(false,|p|{p.scene.animation_mut(&id).unwrap().looping=!looped;Ok(())});}
    }
   }}
@@ -119,13 +194,14 @@ fn header(e:&mut Editor,ui:&mut Ui,ctx:&Context,r:Rect){
   let opts=icon(ui,icons::DOTS,false,28.,tr("Timeline options"),"");
   popup(&opts,248.,|ui|{
    if narrow{
+    ui.horizontal(|ui|{ui.spacing_mut().item_spacing.x=3.;rate_rows(e,ui);});rule(ui);
     ui.add_enabled_ui(can,|ui|{
      if menu_row(ui,tr("First frame"),"",Some(icons::START)).clicked(){ui.close();jump(e,-2)}
      if menu_row(ui,tr("Last frame"),"",Some(icons::END)).clicked(){ui.close();jump(e,2)}
      if menu_row(ui,tr("Key pose"),"K",Some(icons::KEY_ADD)).clicked(){ui.close();e.key_pose()}
     });rule(ui);keys_menu(e,ui);rule(ui);
     if let Some(id)=e.anim.clone(){if let Some(a)=e.current_animation(){let mut d=a.duration;let mut looping=a.looping;
-     ui.horizontal(|ui|{ui.label(tr("Duration"));if ui.add(egui::DragValue::new(&mut d).range(0.01..=3600.).speed(0.05).suffix(" s").max_decimals(2)).changed(){e.edit(false,|p|p.scene.animation_mut(&id).unwrap().duration_set(d));e.set_time(e.time);}});
+     ui.horizontal(|ui|{ui.label(tr("Duration"));if ui.add(egui::DragValue::new(&mut d).range(0.01..=3600.).speed(0.05).suffix(" s").max_decimals(2)).changed(){e.set_duration(d);}});
      if ui.checkbox(&mut looping,tr("Loop")).changed(){e.edit(false,|p|{p.scene.animation_mut(&id).unwrap().looping=looping;Ok(())});}
     }}rule(ui);
    }
@@ -136,7 +212,7 @@ fn header(e:&mut Editor,ui:&mut Ui,ctx:&Context,r:Rect){
    ui.checkbox(&mut e.snap,tr("Snap frames"));ui.checkbox(&mut e.only_selected,tr("Selected bone tracks"));
    ui.horizontal(|ui|{ui.label("FPS");let values=[12,24,30,60].map(|f|(f,format!("{f} fps")));combo(ui,"overflow-fps",&mut e.fps,&values,94.);});
    rule(ui);if menu_row(ui,tr("Animation mixer"),"F3",Some(icons::BLEND)).clicked(){ui.close();e.toggle_mixer();}
-   ui.add_enabled_ui(e.anim.is_some(),|ui|{if menu_row(ui,tr("Remove animation"),"",Some(icons::TRASH)).clicked(){ui.close();remove_animation(e);}});
+   ui.add_enabled_ui(e.anim.is_some(),|ui|{if menu_row(ui,tr("Duplicate this animation"),"",Some(icons::COPY)).clicked(){ui.close();if let Some(id)=e.anim.clone(){let mut new=None;if e.edit(true,|p|{new=Some(p.duplicate_animation(&id)?);Ok(())}){e.show_animation(new);}}}if menu_row(ui,tr("Remove animation"),"",Some(icons::TRASH)).clicked(){ui.close();remove_animation(e);}});
   });
   ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
    if icon(ui,if e.timeline_collapsed{icons::PLUS}else{icons::MINUS},false,28.,if e.timeline_collapsed{tr("Expand timeline")}else{tr("Collapse timeline")},"").clicked(){e.timeline_collapsed=!e.timeline_collapsed;ctx.request_repaint();}
@@ -622,7 +698,7 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect,ctx:&Context){
    note(ui,tr("Used only when Loop is enabled. Does not change the clip."));
   }
  });
- ruler(e,ui,ruler_r,&axis,&mut view);
+ ruler(e,ui,ruler_r,&axis,&mut view);stretch_bar(e,ui,ruler_r,&axis);
  {let mut c=child(ui,"tl-tracks",tracks);if e.graph{graph(e,&mut c,tracks,&axis,label_width)}else{dope(e,&mut c,tracks,&axis,label_width,&mut view)}}
  let split=Rect::from_center_size(pos2(body.left()+label_width,body.center().y),vec2(7.,body.height()));
  let resp=ui.interact(split,egui::Id::unique("timeline-channel-width"),egui::Sense::click_and_drag()).on_hover_text(tr("Drag to resize channels · double-click to reset"));

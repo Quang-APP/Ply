@@ -210,24 +210,32 @@ impl Animation {
     /// touched track before any key is changed. Selection indices are remapped.
     pub fn move_keys(&mut self,selection:&[TimelineKey],delta:f32)->Result<Vec<TimelineKey>>{
      if !finite(delta){return Err("Invalid key movement.".into())}
+     self.retime_keys(selection,&|t|t+delta)
+    }
+    /// Pulls chosen keys apart or pushes them together: `anchor` stays, everything else gets `by` times as far from it.
+    pub fn stretch_keys(&mut self,selection:&[TimelineKey],anchor:f32,by:f32)->Result<Vec<TimelineKey>>{
+     if !finite(anchor)||!finite(by)||by<=0.{return Err("Invalid key movement.".into())}
+     let end=self.duration;self.retime_keys(selection,&|t|{let n=anchor+(t-anchor)*by;if n>end&&n<end+EPS{end}else if n<0.&&n> -EPS{0.}else{n}})
+    }
+    fn retime_keys(&mut self,selection:&[TimelineKey],to:&dyn Fn(f32)->f32)->Result<Vec<TimelineKey>>{
      let mut groups:BTreeMap<TimelineTrack,HashSet<usize>>=BTreeMap::new();for k in selection{if self.timeline_key_time(*k).is_none(){return Err("Missing key".into())}groups.entry(k.track).or_default().insert(k.key);}
      let mut mapping=HashMap::new();
      for (&track,selected) in &groups{
       let n=self.timeline_key_count(track);let mut times=Vec::with_capacity(n);
-      for i in 0..n{let old=self.timeline_key_time(TimelineKey{track,key:i}).ok_or("Missing key")?;let t=if selected.contains(&i){old+delta}else{old};key_time(t,self.duration)?;times.push((i,t));}
+      for i in 0..n{let old=self.timeline_key_time(TimelineKey{track,key:i}).ok_or("Missing key")?;let t=if selected.contains(&i){to(old)}else{old};key_time(t,self.duration)?;times.push((i,t));}
       times.sort_by(|a,b|a.1.total_cmp(&b.1));
       if times.windows(2).any(|p|(p[1].1-p[0].1).abs()<EPS){return Err("Selected keys would collide with another key.".into())}
       for (i,(old,_)) in times.into_iter().enumerate(){if selected.contains(&old){mapping.insert(TimelineKey{track,key:old},TimelineKey{track,key:i});}}
      }
-     fn apply<T>(keys:&mut [T],selected:&HashSet<usize>,delta:f32,get:impl Fn(&T)->f32,set:impl Fn(&mut T,f32)){for &i in selected{let t=get(&keys[i]);set(&mut keys[i],t+delta)}keys.sort_by(|a,b|get(a).total_cmp(&get(b)));}
+     fn apply<T>(keys:&mut [T],selected:&HashSet<usize>,to:&dyn Fn(f32)->f32,get:impl Fn(&T)->f32,set:impl Fn(&mut T,f32)){for &i in selected{let t=get(&keys[i]);set(&mut keys[i],to(t))}keys.sort_by(|a,b|get(a).total_cmp(&get(b)));}
      for (track,selected) in groups{match track{
-      TimelineTrack::Bone(i)=>apply(&mut self.tracks[i].keys,&selected,delta,|k|k.time,|k,t|k.time=t),
+      TimelineTrack::Bone(i)=>apply(&mut self.tracks[i].keys,&selected,to,|k|k.time,|k,t|k.time=t),
       TimelineTrack::Advanced(t)=>match t.property{
-       AdvancedProperty::Visibility=>apply(&mut self.visibility_tracks[t.track].keys,&selected,delta,|k|k.time,|k,t|k.time=t),
-       AdvancedProperty::Color=>apply(&mut self.color_tracks[t.track].keys,&selected,delta,|k|k.time,|k,t|k.time=t),
-       AdvancedProperty::Attachment=>apply(&mut self.attachment_tracks[t.track].keys,&selected,delta,|k|k.time,|k,t|k.time=t),
-       AdvancedProperty::DrawOrder=>apply(&mut self.draw_order_keys,&selected,delta,|k|k.time,|k,t|k.time=t),
-       AdvancedProperty::Deform=>apply(&mut self.deform_tracks[t.track].keys,&selected,delta,|k|k.time,|k,t|k.time=t),
+       AdvancedProperty::Visibility=>apply(&mut self.visibility_tracks[t.track].keys,&selected,to,|k|k.time,|k,t|k.time=t),
+       AdvancedProperty::Color=>apply(&mut self.color_tracks[t.track].keys,&selected,to,|k|k.time,|k,t|k.time=t),
+       AdvancedProperty::Attachment=>apply(&mut self.attachment_tracks[t.track].keys,&selected,to,|k|k.time,|k,t|k.time=t),
+       AdvancedProperty::DrawOrder=>apply(&mut self.draw_order_keys,&selected,to,|k|k.time,|k,t|k.time=t),
+       AdvancedProperty::Deform=>apply(&mut self.deform_tracks[t.track].keys,&selected,to,|k|k.time,|k,t|k.time=t),
       }
      }}
      Ok(selection.iter().filter_map(|k|mapping.get(k).copied()).collect())
@@ -267,6 +275,26 @@ impl Animation {
         if t.keys.iter().enumerate().any(|(i,x)|i!=key&&(x.time-time).abs()<EPS){return Err("Another key already occupies this time.".into())}
         let mut k=t.keys.remove(key);k.time=time;
         let i=t.keys.partition_point(|x|x.time<time);t.keys.insert(i,k);Ok(i)
+    }
+    /// Makes the whole animation slower or faster: every key and event keeps its share of the time.
+    pub fn stretch(&mut self,duration:f32)->Result<()>{
+        if !finite(duration)||!(0.01..=3600.).contains(&duration){return Err("Animation duration must be 0.01–3600 seconds.".into())}
+        let (old,by)=(self.duration,duration/self.duration);
+        // The last moment stays the last moment, whatever rounding does.
+        let to=|t:f32|if t>=old{duration}else{(t*by).clamp(0.,duration)};
+        fn apply<T>(keys:&mut [T],to:&dyn Fn(f32)->f32,get:impl Fn(&T)->f32,set:impl Fn(&mut T,f32))->bool{
+            let mut prev=f32::NEG_INFINITY;let mut ok=true;for k in keys{let t=to(get(k));ok&=t-prev>=EPS;prev=t;set(k,t);}ok
+        }
+        let mut n=self.clone();let mut ok=true;
+        for t in &mut n.tracks{ok&=apply(&mut t.keys,&to,|k|k.time,|k,t|k.time=t);}
+        for t in &mut n.visibility_tracks{ok&=apply(&mut t.keys,&to,|k|k.time,|k,t|k.time=t);}
+        for t in &mut n.color_tracks{ok&=apply(&mut t.keys,&to,|k|k.time,|k,t|k.time=t);}
+        for t in &mut n.attachment_tracks{ok&=apply(&mut t.keys,&to,|k|k.time,|k,t|k.time=t);}
+        for t in &mut n.deform_tracks{ok&=apply(&mut t.keys,&to,|k|k.time,|k,t|k.time=t);}
+        ok&=apply(&mut n.draw_order_keys,&to,|k|k.time,|k,t|k.time=t);
+        if !ok{return Err("That is so short that keys would fall on one another.".into())}
+        for e in &mut n.events{e.time=to(e.time);}
+        n.duration=duration;*self=n;Ok(())
     }
     pub fn duration_set(&mut self,duration:f32)->Result<()>{
         if !finite(duration)||!(0.01..=3600.).contains(&duration){return Err("Animation duration must be 0.01–3600 seconds.".into())}
