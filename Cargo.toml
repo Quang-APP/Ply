@@ -18,6 +18,7 @@ serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 glam = { version = "0.30", features = ["serde"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+gif = { version = "0.14", default-features = false, features = ["std"] }
 base64 = "0.22"
 eframe = { version = "0.38.1", optional = true, default-features = false, features = ["glow", "x11", "wayland"] }
 egui = { version = "0.38.1", optional = true, default-features = false }

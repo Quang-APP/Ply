@@ -21,7 +21,7 @@ fn read_limited(path:&Path,max:u64)->Result<Vec<u8>>{
     if b.len() as u64>max{return Err("File exceeds the size limit.".into())}Ok(b)
 }
 fn dimensions_ok(w:u32,h:u32)->bool{w>0&&h>0&&w<=MAX_DIM&&h<=MAX_DIM&&(w as u64)*(h as u64)<=MAX_IMAGE_PIXELS}
-fn encode_png(img:RgbaImage)->Result<Vec<u8>>{let mut out=Cursor::new(Vec::new());DynamicImage::ImageRgba8(img).write_to(&mut out,ImageFormat::Png).map_err(err)?;Ok(out.into_inner())}
+pub(crate) fn encode_png(img:RgbaImage)->Result<Vec<u8>>{let mut out=Cursor::new(Vec::new());DynamicImage::ImageRgba8(img).write_to(&mut out,ImageFormat::Png).map_err(err)?;Ok(out.into_inner())}
 
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 pub struct Texture {
@@ -364,7 +364,7 @@ pub fn load(path:&Path)->Result<(Project,FileStamp)>{
     p.validate()?;for t in p.textures.values(){t.decode()?;}
     if !same_file_metadata(&meta,&fs::metadata(path).map_err(err)?){return Err("Project changed while opening. Please reopen.".into())}Ok((p,stamp))
 }
-struct Staged(PathBuf);impl Drop for Staged{fn drop(&mut self){let _=if self.0.is_dir(){fs::remove_dir_all(&self.0)}else{fs::remove_file(&self.0)};}}
+pub(crate) struct Staged(pub(crate) PathBuf);impl Drop for Staged{fn drop(&mut self){let _=if self.0.is_dir(){fs::remove_dir_all(&self.0)}else{fs::remove_file(&self.0)};}}
 fn parent(path:&Path)->Result<&Path>{let p=path.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new("."));if p.is_dir(){Ok(p)}else{Err("Destination folder does not exist.".into())}}
 pub fn save(path:&Path,p:&Project,expected:Option<FileStamp>)->Result<FileStamp>{
     p.validate()?;let dir=parent(path)?;let exists=path.exists();
@@ -379,13 +379,13 @@ pub fn save(path:&Path,p:&Project,expected:Option<FileStamp>)->Result<FileStamp>
     #[cfg(unix)]{let _=File::open(dir).and_then(|f|f.sync_all());}
     stamp(path)
 }
-fn stage_dir(dest:&Path)->Result<Staged>{if dest.exists(){return Err("Export folder already exists. Choose a new folder.".into())}let s=Staged(parent(dest)?.join(format!(".ply-export-{}",nonce())));fs::create_dir(&s.0).map_err(err)?;Ok(s)}
-fn publish_dir(stage:&Staged,dest:&Path)->Result<()>{if dest.exists(){return Err("Export destination appeared during export.".into())}fs::rename(&stage.0,dest).map_err(err)}
-fn write_file(path:&Path,bytes:&[u8])->Result<()> {
+pub(crate) fn stage_dir(dest:&Path)->Result<Staged>{if dest.exists(){return Err("Export folder already exists. Choose a new folder.".into())}let s=Staged(parent(dest)?.join(format!(".ply-export-{}",nonce())));fs::create_dir(&s.0).map_err(err)?;Ok(s)}
+pub(crate) fn publish_dir(stage:&Staged,dest:&Path)->Result<()>{if dest.exists(){return Err("Export destination appeared during export.".into())}fs::rename(&stage.0,dest).map_err(err)}
+pub(crate) fn write_file(path:&Path,bytes:&[u8])->Result<()> {
     if let Some(p)=path.parent(){fs::create_dir_all(p).map_err(err)?;}let mut f=OpenOptions::new().create_new(true).write(true).open(path).map_err(err)?;
     f.write_all(bytes).and_then(|_|f.sync_all()).map_err(err)
 }
-fn write_notices(stage:&Path,p:&Project)->Result<()>{
+pub(crate) fn write_notices(stage:&Path,p:&Project)->Result<()>{
     for (name,text) in &p.notices{write_file(&stage.join("licenses").join(name),text.as_bytes())?;}
     // 0.1.2 saved default sample projects predate the portable notice map.
     if p.notices.is_empty()&&p.name=="Klea · Skadii CC BY 4.0"{
@@ -458,7 +458,12 @@ pub fn render(p:&Project,rig:&RigMap,pose:&Pose,skin:Option<&str>,cache:&RasterC
     let mut draw=DrawList::new(&p.scene,rig,skin);draw.deform(&p.scene,pose);render_draw(p,&draw,cache)
 }
 pub fn render_draw(p:&Project,draw:&DrawList,cache:&RasterCache)->Result<RgbaImage>{
-    let w=p.scene.canvas.width;let h=p.scene.canvas.height;if !dimensions_ok(w,h){return Err("Render size limit.".into())}
+    render_area(p,draw,cache,Vec2::ZERO,1.,p.scene.canvas.width,p.scene.canvas.height)
+}
+/// A part of the world, `w` by `h` pixels, with `scale` pixels to one unit.
+pub fn render_area(p:&Project,draw:&DrawList,cache:&RasterCache,origin:Vec2,scale:f32,w:u32,h:u32)->Result<RgbaImage>{
+    if !dimensions_ok(w,h){return Err("Render size limit.".into())}
+    let at=|v:Vec2|(v-origin)*scale;
     let mut dst=RgbaImage::new(w,h);
     for d in &draw.items{
         if !d.visible||d.color[3]<=0.{continue}
@@ -467,7 +472,7 @@ pub fn render_draw(p:&Project,draw:&DrawList,cache:&RasterCache)->Result<RgbaIma
         let (positions,uv,indices)=d.render_geometry();
         for q in indices.chunks_exact(3){
             let (i,j,k)=(q[0]as usize,q[1]as usize,q[2]as usize);
-            triangle(&mut dst,tex,[positions[i],positions[j],positions[k]],[uv[i],uv[j],uv[k]],d.color);
+            triangle(&mut dst,tex,[at(positions[i]),at(positions[j]),at(positions[k])],[uv[i],uv[j],uv[k]],d.color);
         }
     }Ok(dst)
 }

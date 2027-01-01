@@ -556,3 +556,27 @@ Back paw|Bàn chân sau
 Hang|Độ rũ
 Root|Gốc
 Show the older ones too|Xem cả các bản cũ hơn
+Save as GIF or sprite sheet|Lưu thành GIF hoặc sprite sheet
+Save as pictures|Lưu thành hình
+GIF|GIF
+to show around|để chia sẻ
+Sprite sheet|Sprite sheet
+for a game|để dùng trong game
+PNG frames|Từng ảnh PNG
+one by one|mỗi khung một file
+Animations|Hoạt ảnh
+This one|Cái đang mở
+All of them|Tất cả
+Height|Chiều cao
+Frames a second|Số khung mỗi giây
+Background|Nền
+Clear|Trong suốt
+White|Trắng
+frames. Lines look softer on a white or dark background; a clear one has hard edges.|khung. Nền trắng hoặc tối cho nét mịn hơn; nền trong suốt thì mép hình hơi gắt.
+frames. In Godot, drop the folder into your game and give frames.tres to an AnimatedSprite2D.|khung. Trong Godot, thả thư mục này vào game rồi gán frames.tres cho một AnimatedSprite2D.
+frames, each a PNG as large as the canvas.|khung, mỗi khung là một PNG to bằng khung vẽ.
+Save GIF|Lưu GIF
+Choose a folder|Chọn thư mục
+Saved|Đã lưu
+frames|khung
+Where should the pictures go?|Lưu hình vào đâu?
