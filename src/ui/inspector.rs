@@ -51,6 +51,7 @@ fn bone(e:&mut Editor,ui:&mut Ui,id:Id){
   }
   let mut len=b.length;let r=ui.horizontal(|ui|{glyph(ui,icons::BONE,tr("Length"));ui.label(egui::RichText::new(tr("Length")).color(theme().dim).font(font(12.)));ui.add_sized([ui.available_width(),25.],egui::DragValue::new(&mut len).range(0.0..=100000.0).speed(0.5).max_decimals(2))}).inner;edit_result(e,&r,false,|p|{p.scene.bones.iter_mut().find(|b|b.id==id).unwrap().length=len;Ok(())});
   if b.length>=4.&&super::widgets::button_icon(ui,icons::JOINT,tr("Add a joint"),false).on_hover_text(tr("Lets this part bend in the middle, such as an elbow or a knee. Or double-click the bone where it should bend.")).clicked(){if let Some(&i)=e.rig.by_id.get(&id){let m=e.pose.world[i].transform_point2(GVec::new(b.length*0.5,0.));e.add_joint(&id,m);}}
+  sway(e,ui,&id);
   rule(ui);
  }
  title(ui,if e.mode==Mode::Animate{tr("Pose")}else{tr("Rest transform")});
@@ -58,6 +59,39 @@ fn bone(e:&mut Editor,ui:&mut Ui,id:Id){
  for (prop,v,r) in compact_transform(ui,t){
   if e.course_located&&prop==Property::Rotation{r.scroll_to_me(Some(egui::Align::Center));e.course_located=false;}
   if r.changed(){e.begin_gesture();t.set(prop,v);e.set_bone_transform(&id,t,&[prop]);if !r.dragged()&&!r.drag_started(){e.finish_gesture();}}
+ }
+ if e.mode==Mode::Animate{sway(e,ui,&id);}
+}
+/// Hair, tails and clothes: a bone that swings by itself, with all the bones below it.
+fn sway(e:&mut Editor,ui:&mut Ui,id:&Id){
+ use ply::sway::Sway;
+ let Some(&i)=e.rig.by_id.get(id)else{return};if e.project.scene.bones[i].length<1.||e.mix_open{return}
+ rule(ui);
+ let own=e.project.scene.sway.iter().find(|s|s.bone==*id).cloned();
+ let mut up=e.rig.parent[i];let above=loop{match up{Some(p)=>{let b=&e.project.scene.bones[p];if e.project.scene.sway.iter().any(|s|s.bone==b.id){break Some(b.name.clone())}up=e.rig.parent[p];}None=>break None}};
+ let Some(mut s)=own else{
+  ui.horizontal(|ui|{glyph(ui,icons::SWAY,tr("Sway"));title(ui,tr("Sway"));});
+  note(ui,&match &above{Some(n)=>format!("{} {n}.",tr("Swings along with")),None=>tr("Swings by itself when the figure moves, and the bones below it follow.").into()});
+  let mut new=None;
+  ui.horizontal_wrapped(|ui|{for (name,make) in [(tr("Hair"),Sway::hair as fn(&str)->Sway),(tr("Tail"),Sway::tail),(tr("Clothes"),Sway::cloth)]{if button(ui,name,false).clicked(){new=Some(make(id));}}});
+  if let Some(s)=new{if e.edit(true,|p|{p.scene.sway.push(s);Ok(())}){e.try_sway();}}
+  return
+ };
+ ui.horizontal(|ui|{glyph(ui,icons::SWAY,tr("Sway"));title(ui,tr("Sway"));ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
+  if icon(ui,icons::TRASH,false,25.,tr("No sway"),"").clicked(){e.calm();e.edit(true,|p|{p.scene.sway.retain(|s|s.bone!=*id);Ok(())});}
+  if icon(ui,icons::PLAY,false,25.,tr("Try it"),"").clicked(){e.try_sway();}
+ });});
+ let mut changed=false;
+ for (label,hint,value,least) in [(tr("Softness"),tr("Stiff on the left, loose on the right"),&mut s.soft,0.),(tr("Bounce"),tr("How long it goes on swinging"),&mut s.bounce,0.),(tr("Weight"),tr("How much it hangs down. At 0 it keeps the shape you drew."),&mut s.weight,0.),(tr("Wind"),tr("A breeze from the left or from the right"),&mut s.wind,-1.)]{
+  let r=ui.horizontal(|ui|{
+   ui.allocate_ui_with_layout(egui::vec2(62.,24.),egui::Layout::left_to_right(egui::Align::Center),|ui|{ui.set_min_width(62.);ui.add(egui::Label::new(egui::RichText::new(label).color(theme().dim).font(font(12.))).selectable(false));});
+   ui.spacing_mut().slider_width=(ui.available_width()-52.).max(60.);ui.add(egui::Slider::new(value,least..=1.).max_decimals(2).custom_formatter(|v,_|format!("{:.0}",v*100.)).custom_parser(|t|t.trim().trim_end_matches('%').parse::<f64>().ok().map(|v|v/100.)))
+  }).inner.on_hover_text(hint);
+  let s2=r.changed();if s2{changed=true;if r.dragged()||r.drag_started(){e.begin_gesture();}}
+ }
+ if changed{let keep=s.clone();let op=move |p:&mut Project|{let s=p.scene.sway.iter_mut().find(|x|x.bone==keep.bone).ok_or("Missing sway")?;*s=keep;Ok(())};
+  if ui.input(|i|i.pointer.any_down()){let _=op(&mut e.project);e.pose_dirty=true;}else{e.edit(false,op);}
+  if !e.playing&&!e.shaking(){e.try_sway();}
  }
 }
 fn slot(e:&mut Editor,ui:&mut Ui,ctx:&Context,id:Id){

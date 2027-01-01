@@ -13,7 +13,7 @@ pub struct Sent { pub scene: String, pub folder: PathBuf, pub first: bool, pub p
 macro_rules! addon { ($($f:literal),*) => { &[$(($f, include_str!(concat!("../godot/addons/ply/", $f)))),*] } }
 const ADDON: &[(&str, &str)] = addon!("plugin.cfg", "editor/plugin.gd", "editor/plugin.gd.uid", "editor/ply_importer.gd", "editor/ply_importer.gd.uid",
     "runtime/ply_asset.gd", "runtime/ply_asset.gd.uid", "runtime/ply_compiler.gd", "runtime/ply_compiler.gd.uid", "runtime/ply_mixing.gd", "runtime/ply_mixing.gd.uid",
-    "runtime/ply_player.gd", "runtime/ply_player.gd.uid");
+    "runtime/ply_player.gd", "runtime/ply_player.gd.uid", "runtime/ply_sway.gd", "runtime/ply_sway.gd.uid");
 const PLUGIN: &str = "res://addons/ply/plugin.cfg";
 
 /// The game a folder belongs to: itself, or the nearest one above that holds a project.godot.

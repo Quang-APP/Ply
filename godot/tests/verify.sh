@@ -22,13 +22,14 @@ if [ "${PLY_REGENERATE:-0}" = 1 ]; then
     generate export_advanced "$fresh/core_slots_v2"
     generate export_deform "$fresh/core_deform_v2"
     generate export_ik_v3 "$fresh/ik.ply" "$fresh/ik_v3"
+    generate export_sway "$fresh/sway"
     generate export_mix "$fresh/mix_v3"
     generate export_clip_fixture "$fresh/clipping_v3"
     generate export_constraints "$root/assets/course/Lumen-MotionLab.ply" "$fresh/lumen_v3"
     generate export_constraints "$root/assets/course/Kelp-PathStudy.ply" "$fresh/kelp_v3"
     generate weighted_path_study "$fresh/weighted.ply"
     generate export_constraints "$fresh/weighted.ply" "$fresh/weighted_path_v3"
-    for name in core_export core_slots_v2 core_deform_v2 ik_v3 mix_v3 clipping_v3 lumen_v3 kelp_v3 weighted_path_v3; do
+    for name in core_export core_slots_v2 core_deform_v2 ik_v3 mix_v3 clipping_v3 lumen_v3 kelp_v3 weighted_path_v3 sway; do
         rm -rf "$work/project/tests/fixtures/$name"
         cp -a "$fresh/$name" "$work/project/tests/fixtures/$name"
     done
@@ -61,6 +62,7 @@ run mix_v3.log --script res://tests/mix_v3.gd
 run skin_components_v3.log --script res://tests/skin_components_v3.gd
 run cross_v3.log --script res://tests/cross_v3.gd
 run constraint_controls_v3.log --script res://tests/constraint_controls_v3.gd
+run sway.log --script res://tests/sway.gd
 run imported_v4.log --script res://tests/imported_v4.gd
 run scene.log --quit-after 30
 if [ "${PLY_PIXEL_QA:-0}" = 1 ]; then

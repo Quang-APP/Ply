@@ -34,6 +34,8 @@ extends Resource
 @export_storage var transform_constraints: Array[Dictionary] = []
 @export_storage var path_constraints: Array[Dictionary] = []
 @export_storage var clipping: Array[Dictionary] = []
+## Every bone that sways, parents first, with the numbers of its spring.
+@export_storage var sway: Array[Dictionary] = []
 
 func animation_index(id_or_name: String) -> int:
 	var index := animation_ids.find(id_or_name)

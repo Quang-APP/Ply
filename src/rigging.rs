@@ -159,7 +159,9 @@ impl Project {
             b.rest.x -= t;
             for a in &mut self.scene.animations { for k in a.tracks.iter_mut().filter(|k| k.bone == b.id && k.property == Property::X) { for k in &mut k.keys { k.value -= t; } } }
         }
-        let mut free = (2..).map(|n| format!("{name} {n}")).find(|n| self.scene.bones.iter().all(|b| b.name != *n)).unwrap();
+        // Tail, Tail 2, Tail 3.
+        let stem = name.rsplit_once(' ').filter(|(a, n)| !a.is_empty() && n.len() < 4 && n.parse::<u32>().is_ok()).map_or(name.as_str(), |(a, _)| a);
+        let mut free = (2..).map(|n| format!("{stem} {n}")).find(|n| self.scene.bones.iter().all(|b| b.name != *n)).unwrap();
         // The names Smock gives, in both languages.
         for (up, low) in [("Upper", "Lower"), ("Bắp tay", "Cẳng tay"), ("Đùi", "Cẳng chân")] {
             if let Some(r) = name.strip_prefix(up).filter(|r| r.is_empty() || r.starts_with(' ')) { let low = format!("{low}{r}"); if self.scene.bones.iter().all(|b| b.name != low) { free = low; } }
@@ -167,7 +169,7 @@ impl Project {
         self.scene.bones[i].length = t;
         self.scene.bones.insert(i + 1, Bone { id: new.clone(), name: free, parent: Some(id.into()), rest: Transform::at(t, 0., 0.), length: length - t });
         let own: Vec<Id> = self.scene.slots.iter().filter(|s| s.bone == id).map(|s| s.id.clone()).collect();
-        let pics: Vec<(Id, String, u32, u32, bool)> = self.scene.attachments.iter().filter(|a| own.contains(&a.slot)).map(|a| (a.id.clone(), a.texture.clone(), a.width, a.height, a.mesh.is_some())).collect();
+        let pics: Vec<(Id, String, u32, u32, bool)> = self.scene.attachments.iter().filter(|a| own.contains(&a.slot) || a.mesh.as_ref().is_some_and(|m| m.vertices.iter().any(|v| v.weights.iter().any(|w| w.bone == id)))).map(|a| (a.id.clone(), a.texture.clone(), a.width, a.height, a.mesh.is_some())).collect();
         let (from, bend, to) = (pose.world[i].translation, pose.world[i].transform_point2(Vec2::new(t, 0.)), pose.world[i].transform_point2(Vec2::new(length, 0.)));
         for (a, tex, w, h, has) in pics {
             if !has {
@@ -406,6 +408,13 @@ mod tests {
         for (a, b) in rest.iter().zip(&bent) { if a.x < 268. { still += 1; assert!(a.distance(*b) < 8., "{a} {b}"); } if a.x > 325. { gone += 1; assert!(a.distance(*b) > 20., "{a} {b}"); } }
         assert!(still > 2 && gone > 2);
         p.validate().unwrap();
+        // A third one in the lower half: the same picture bends there too.
+        p.scene.bones.iter_mut().find(|b| b.id == new).unwrap().rest.rotation -= 1.;
+        let last = p.add_joint(&new, Vec2::new(317., 140.)).unwrap();
+        assert_eq!(p.scene.bone(&last).unwrap().name, "Arm 3");
+        let rest = corners(&p, "Arm");
+        p.scene.bones.iter_mut().find(|b| b.id == last).unwrap().rest.rotation += 1.;
+        assert!(rest.iter().zip(&corners(&p, "Arm")).any(|(a, b)| a.distance(*b) > 8.));
     }
     /// Body with two arms, one of them with a hand.
     fn figure() -> Project {
@@ -471,6 +480,16 @@ mod tests {
         let (mut all, mut lost) = (0, 0);
         for (x, y, p) in img.enumerate_pixels() { if p.0[3] > 0 { all += 1; if !inside(Vec2::new(x as f32 + 0.5, y as f32 + 0.5)) { lost += 1; } } }
         assert!(lost * 500 < all, "{lost} of {all}");
+        // At any slant, cut tight, with the bone a little off the middle.
+        for k in 0..60 {
+            let turn = Vec2::from_angle(k as f32 * 0.105 + 0.004);
+            let (a, b) = (turn * -90., turn * 90.);
+            let least = a.min(b) - 20.;
+            let size = ((a.max(b) + 20. - least).ceil()).as_uvec2();
+            let img = image::RgbaImage::from_fn(size.x, size.y, |x, y| { let p = least + Vec2::new(x as f32 + 0.5, y as f32 + 0.5); let t = ((p - a).dot(b - a) / (b - a).length_squared()).clamp(0., 1.); image::Rgba([0, 0, 0, if p.distance(a.lerp(b, t)) < 20. { 255 } else { 0 }]) });
+            let m = mesh_edit::limb_mesh(&img, a * 0.8 - least, b * 0.9 + turn.perp() * 1.5 - least, &[-least]);
+            assert!(m.is_ok(), "{k} {m:?}");
+        }
         // A ball is no limb.
         let ball = image::RgbaImage::from_fn(60, 60, |x, y| image::Rgba(if Vec2::new(x as f32 - 30., y as f32 - 30.).length() < 28. { [9, 9, 9, 255] } else { [0; 4] }));
         assert!(mesh_edit::limb_mesh(&ball, Vec2::new(5., 30.), Vec2::new(55., 30.), &[]).is_err());

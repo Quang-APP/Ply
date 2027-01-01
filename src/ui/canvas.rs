@@ -233,6 +233,7 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
   if wheel.abs()>0.001{e.camera.auto_fit=false;let cursor=ui.ctx().input(|i|i.pointer.hover_pos()).unwrap_or(r.center());let before=v.world(cursor);e.camera.zoom=(e.camera.zoom*(wheel*0.0018).exp()).clamp(0.05,20.);let new=view(e,r);e.camera.pan+=cursor-new.screen(before);v=view(e,r);}
  }
  let primary=egui::PointerButton::Primary;let middle=egui::PointerButton::Middle;
+ if resp.is_pointer_button_down_on(){e.calm();}
  if ui.is_enabled()&&!cursor_in_overlay&&(resp.drag_started_by(primary)||resp.drag_started_by(middle))&&e.canvas_drag.is_none(){
   let p=ui.ctx().input(|i|i.pointer.press_origin()).or(resp.interact_pointer_pos()).unwrap_or(r.center());let w=v.world(p);
   if resp.drag_started_by(middle)||e.tool==Tool::Pan{e.canvas_drag=Some(CanvasDrag::Pan{start:p,pan:e.camera.pan});}

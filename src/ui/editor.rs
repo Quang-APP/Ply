@@ -77,6 +77,7 @@ pub struct Editor {
  preferences:super::preferences::Store,learn:Option<course::Course>,reference_return:Option<ParkedPractice>,learn_open:bool,learn_width:f32,course_doc_epoch:u64,course_export_epoch:u64,pub(super) course_located:bool,course_export_kinds:[u64;3],course_refresh_epoch:u64,course_outline_epoch:u64,
  path:Option<PathBuf>,stamp:Option<FileStamp>,revision:u64,next_revision:u64,saved_revision:u64,undo:VecDeque<Snapshot>,redo:Vec<Snapshot>,gesture:Option<Snapshot>,worker:Option<Worker>,after_save:Option<Pending>,quit:bool,last_title:String,popup_was_open:bool,
  pub(super) files:files::Files,pub home:bool,pub hover:Option<(Selection,canvas::Part)>,pub brush_smooth:bool,said:Option<Instant>,
+ swing:Option<ply::sway::Swing>,swing_dt:f32,swing_clock:f32,shake:f32,
 }
 impl Editor{
  fn new(cc:&eframe::CreationContext<'_>,open:Option<PathBuf>,dark:bool,vi:bool)->Self{
@@ -88,7 +89,7 @@ impl Editor{
   let rig=project.validate().expect("valid project");let pose=rig.evaluate(&project.scene,None,0.,false);let skin=mixing::active_skin(&project.scene).map(str::to_owned);let mut draw=DrawList::new(&project.scene,&rig,skin.as_deref());draw.deform(&project.scene,&pose);
   let selection=project.scene.bones.iter().find(|b|b.name=="Torso").or(project.scene.bones.first()).map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);
   let anim=project.scene.animations.iter().find(|a|a.name=="Wave").or(project.scene.animations.first()).map(|a|a.id.clone());
-  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_view:Default::default(),timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,inspector_width:264.,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,artist_samples:vec![],frame_time:Instant::now(),pose_dirty:false,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,preferences:super::preferences::Store::memory(),learn:None,reference_return:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,course_located:false,course_export_kinds:[0;3],course_refresh_epoch:0,course_outline_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false,files:Default::default(),home:false,hover:None,brush_smooth:false,said:None}
+  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_view:Default::default(),timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,inspector_width:264.,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,artist_samples:vec![],frame_time:Instant::now(),pose_dirty:false,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,preferences:super::preferences::Store::memory(),learn:None,reference_return:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,course_located:false,course_export_kinds:[0;3],course_refresh_epoch:0,course_outline_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false,files:Default::default(),home:false,hover:None,brush_smooth:false,said:None,swing:None,swing_dt:0.,swing_clock:0.,shake:0.}
  }
  fn with_preferences(mut self,store:super::preferences::Store)->Self{
   let p=&store.value;self.timeline_h=p.timeline_h;self.timeline_collapsed=p.timeline_collapsed;self.inspector_split=p.inspector_split;self.inspector_width=p.inspector_width;self.timeline_view.set_width(p.timeline_label_width);self.learn_width=p.learn_width;self.learn_open=p.learn_open;self.show_bones=p.show_bones;self.show_grid=p.show_grid;self.snap=p.snap;self.fps=p.fps;
@@ -295,7 +296,19 @@ impl Editor{
    if self.mix_plan.as_ref().is_none_or(|p|!p.matches(&m.id)){self.mix_plan=MixPlan::new(scene,&self.rig,m).ok();}
    if let Some(plan)=&self.mix_plan{plan.evaluate_into(scene,&self.rig,m,self.time,false,&mut self.pose,&mut self.mix_scratch);}
   }else{let a=if self.mode==Mode::Animate&&!self.mix_open{self.anim.as_ref().and_then(|i|scene.animation(i))}else{None};self.rig.evaluate_into(scene,a,self.time,false,&mut self.pose);}
+  if !scene.sway.is_empty()&&(self.playing&&self.mode==Mode::Animate||self.shake>0.){
+   if self.swing.as_ref().is_none_or(|s|!s.same_bones(scene)){self.swing=Some(ply::sway::Swing::new(scene,&self.rig));}
+   let s=self.swing.as_mut().unwrap();s.tune(scene,&self.rig);s.go(scene,&self.rig,&mut self.pose,std::mem::take(&mut self.swing_dt),ply::sway::gust(self.swing_clock,0.45));
+  }else{self.swing=None;}
 self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion&&!self.playing;self.pose_dirty=false;self.pose_epoch=self.pose_epoch.wrapping_add(1);}
+ /// Shows how hair, tails and clothes swing, without playing anything.
+ pub fn try_sway(&mut self){
+  if self.project.scene.sway.is_empty()||self.playing{return}
+  self.shake=3.;self.swing_dt=0.;self.pose_dirty=true;self.ensure_pose();if let Some(s)=&mut self.swing{s.push(0.4);}
+ }
+ pub fn shaking(&self)->bool{self.shake>0.6}
+ /// Everything back where it was posed, for working on it.
+ pub fn calm(&mut self){if self.shake>0.{self.shake=0.;self.pose_dirty=true;self.ensure_pose();}}
  pub fn bone_transform(&self,id:&str)->Option<Transform>{let i=*self.rig.by_id.get(id)?;Some(if self.mode==Mode::Animate{self.pose.local[i]}else{self.project.scene.bones[i].rest})}
  /// Set a local transform. Animate writes scalar keys at the playhead, Setup edits rest.
  pub fn set_bone_transform(&mut self,id:&str,t:Transform,properties:&[Property]){if self.mix_open{return}
@@ -555,7 +568,7 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
  }
  fn tick(&mut self,ctx:&Context){
   if self.playing&&self.mode==Mode::Animate{
-   let dt=self.frame_time.elapsed().as_secs_f32();self.frame_time=Instant::now();let prev=self.time;
+   let dt=self.frame_time.elapsed().as_secs_f32();self.frame_time=Instant::now();let prev=self.time;self.swing_dt+=dt;self.swing_clock+=dt;self.shake=0.;
    if self.mix_open{if let Some(m)=self.selected_mix(){let d=m.duration;let looping=m.looping;let mut next=prev+dt;let finished=!looping&&next>d;if next>=d{if looping{next=next.rem_euclid(d)}else{next=d;}}
     let event=self.mix_plan.as_ref().and_then(|p|if looping&&prev+dt>=d{
       p.last_event(&self.project.scene,m,-0.001,next,false).or_else(||p.last_event(&self.project.scene,m,if dt>=d{-0.001}else{prev},d,false))
@@ -570,7 +583,10 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
       crossed_events(a,if range.is_none(){-0.001}else{start-0.001},next,false).last().copied().filter(|ev|ev.time>=start).or_else(||crossed_events(a,if dt>=end-start{start-0.001}else{prev},end,false).into_iter().rev().find(|ev|ev.time>=start))
      }else if entering{crossed_events(a,start-0.001,next,false).into_iter().rev().find(|ev|ev.time>=start)}else{crossed_events(a,prev,next,false).last().copied()};last.map(|e|format!("{} · {}",e.name,e.value))});self.time=next;self.pose_dirty=true;if let Some(e)=event{self.say(e,false)}
    }else{self.playing=false}ctx.request_repaint_after(Duration::from_millis(16));
-  }else{self.frame_time=Instant::now()}
+  }else{
+   if self.shake>0.{let dt=self.frame_time.elapsed().as_secs_f32().min(0.05);self.shake-=dt;self.swing_dt+=dt;self.swing_clock+=dt;self.pose_dirty=true;ctx.request_repaint_after(Duration::from_millis(16));}
+   self.frame_time=Instant::now();
+  }
   self.ensure_pose();
  }
  pub(super) fn preview_status(&self)->Option<&'static str>{

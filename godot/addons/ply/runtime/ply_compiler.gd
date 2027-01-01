@@ -120,6 +120,7 @@ func compile(document: Variant, base: String) -> Dictionary:
 	_compile_skins(_array(data.get("skins", []), "skins", MAX_ATTACHMENTS), data.get("default_skin"))
 	_compile_animations(_array(data.get("animations", []), "animations", MAX_ANIMATIONS))
 	_compile_constraints(_array(data.get("constraints", []), "constraints", MAX_BONES))
+	_compile_sway(data)
 	_compile_live_constraints(data)
 	_compile_clipping(data)
 
@@ -772,6 +773,29 @@ func _depends(child: int, ancestor: int) -> bool:
 			return true
 		child = _asset.bone_parents[child]
 	return false
+
+# Hair, tails and clothes. Bones below one that sways follow its settings unless they have their own.
+func _compile_sway(data: Dictionary) -> void:
+	var own: Dictionary = {}
+	for item in _array(data.get("sway", []), "sway", MAX_BONES):
+		var c := _object(item, "sway")
+		var bone := _ref(c.get("bone"), "swaying bone", _bone_map)
+		if own.has(bone):
+			_fail("Duplicate sway.")
+			return
+		var turn := TAU * 4.5 * pow(0.75 / 4.5, _num(c.get("soft", 0.5), "sway softness", 0, 1))
+		var pull := turn * turn
+		own[bone] = {"pull": pull, "drag": 2.0 * turn * (0.8 - 0.68 * _num(c.get("bounce", 0.4), "sway bounce", 0, 1)), "fall": pull * _num(c.get("weight", 0), "sway weight", 0, 1), "wind": pull * _num(c.get("wind", 0), "sway wind", -1, 1) * 0.7}
+	if own.is_empty() or not _error.is_empty():
+		return
+	for bone in _asset.bone_order:
+		if not own.has(bone) and own.has(_asset.bone_parents[bone]):
+			own[bone] = own[_asset.bone_parents[bone]]
+		if own.has(bone):
+			var spring: Dictionary = own[bone].duplicate()
+			spring.bone = bone
+			spring.length = _asset.bone_lengths[bone]
+			_asset.sway.append(spring)
 
 func _compile_live_constraints(data: Dictionary) -> void:
 	var live_ik := _array(data.get("live_ik", []), "live IK constraints", MAX_BONES)

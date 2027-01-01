@@ -37,6 +37,15 @@ const IK_EPS := 0.0001
 		speed_scale = clampf(value, 0.0, 32.0) if is_finite(value) else 1.0
 		_refresh_processing()
 
+## Hair, tails and clothes swing by themselves. Off shows the animation alone.
+@export var sway: bool = true:
+	set(value):
+		sway = value
+		reset_sway()
+		_refresh_processing()
+## A breeze for this figure on top of its own, from -1 (left) to 1 (right).
+@export_range(-1.0, 1.0, 0.01) var wind: float = 0.0
+
 var _animation := -1
 var _time := 0.0
 var _loop := false
@@ -49,6 +58,9 @@ var _mixer := PlyMixing.new()
 var _pose := PackedFloat32Array()
 var _before_ik := PackedFloat32Array()
 var _world: Array[Transform2D] = []
+# The pose before anything swings, kept only for figures that have something swinging.
+var _still: Array[Transform2D] = []
+var _sway: PlySway
 var _slot_attachment := PackedInt32Array()
 var _overrides := PackedInt32Array()
 var _visible_slots := PackedByteArray()
@@ -116,6 +128,8 @@ func _rebuild() -> void:
 	_pose.clear()
 	_before_ik.clear()
 	_world.clear()
+	_still.clear()
+	_sway = null
 	_bone_overrides.clear()
 	_constraint_overrides.clear()
 	_path_points.clear()
@@ -154,6 +168,8 @@ func _rebuild() -> void:
 		_world.resize(count)
 		for i in count:
 			_world[i] = Transform2D.IDENTITY
+		if not asset.sway.is_empty():
+			_sway = PlySway.new(asset)
 		var slots := asset.slots.size()
 		_slot_attachment.resize(slots)
 		_overrides.resize(slots)
@@ -198,7 +214,7 @@ func _rebuild() -> void:
 	_refresh_processing()
 
 func _refresh_processing() -> void:
-	var active := _playing and speed_scale > 0.0 and not Engine.is_editor_hint()
+	var active := (_playing or _sway != null and sway) and speed_scale > 0.0 and not Engine.is_editor_hint()
 	set_process(active and update_mode == UpdateMode.IDLE)
 	set_physics_process(active and update_mode == UpdateMode.PHYSICS)
 
@@ -309,6 +325,26 @@ func seek(seconds: float, emit_events: bool = false) -> bool:
 
 ## Advance from game code in manual mode; respects speed_scale. Pose and mesh buffers are reused.
 func advance(delta: float) -> void:
+	_advance_clip(delta)
+	if _sway != null and sway and is_finite(delta) and delta > 0.0 and _still.size() == _world.size():
+		if _sway.go(_still, _world, asset.bone_parents, _place(), minf(delta * speed_scale, 0.25), wind):
+			queue_redraw()
+
+## Starts the swinging anew, for example after the figure was put somewhere else.
+func reset_sway() -> void:
+	if _sway != null:
+		_sway.reset()
+		_evaluate()
+
+## A sudden push for everything that swings, in pixels a second: a hit, a landing, a gust.
+func push_sway(impulse: Vector2) -> void:
+	if _sway != null:
+		_sway.push(impulse)
+
+func _place() -> Transform2D:
+	return global_transform if is_inside_tree() else transform
+
+func _advance_clip(delta: float) -> void:
 	if not _playing or asset == null or (_animation < 0 and _mix < 0) or not is_finite(delta) or delta <= 0.0 or delta > 86400.0 or speed_scale <= 0.0:
 		return
 	var step := delta * speed_scale
@@ -495,6 +531,9 @@ func _evaluate() -> void:
 				skipped_imported_ik += 1
 	if asset.schema_version >= 3:
 		_apply_live_constraints()
+	if _sway != null and sway:
+		_still = _world.duplicate()
+		_sway.go(_still, _world, asset.bone_parents, _place(), 0.0, 0.0)
 	if asset.schema_version >= 2:
 		if _mix < 0:
 			_evaluate_advanced()

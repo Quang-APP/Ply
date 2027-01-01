@@ -166,7 +166,7 @@ impl Project {
         if self.scene.bones.iter().any(|b|b.parent.as_deref()==Some(id))||self.scene.slots.iter().any(|s|s.bone==id)||self.scene.imported_rig.as_ref().is_some_and(|r|r.ik.iter().any(|c|c.upper==id||c.lower==id||c.target==id))||self.scene.constraints.iter().any(|c|c.upper==id||c.lower==id||c.target==id)||self.scene.live_ik.iter().any(|c|c.upper==id||c.lower.as_deref()==Some(id)||c.target==id)||self.scene.transform_constraints.iter().any(|c|c.bone==id||c.target==id)||self.scene.path_constraints.iter().any(|c|c.driver.as_deref()==Some(id)||c.points.iter().any(|p|p.bone==id||p.weights.iter().any(|w|w.bone==id))||c.followers.iter().any(|f|f.bone==id))||self.scene.clipping.iter().any(|c|c.bone==id)||self.scene.attachments.iter().any(|a|a.mesh.as_ref().is_some_and(|m|m.vertices.iter().any(|v|v.weights.iter().any(|w|w.bone==id)))){return Err("Bone still has children, slots, mesh weights or constraint references.".into())}
         if self.scene.mixes.iter().any(|m|m.layers.iter().any(|l|l.mask.as_ref().is_some_and(|ids|ids.iter().any(|s|s==id)))){return Err("Remove bone from mix masks before deleting.".into())}
         if self.scene.bones.len()<=1{return Err("Keep at least one root bone.".into())}
-        self.scene.bones.retain(|b|b.id!=id);if let Some(r)=&mut self.scene.imported_rig{r.inherit.remove(id);}for a in &mut self.scene.animations{a.tracks.retain(|t|t.bone!=id)}Ok(())
+        self.scene.bones.retain(|b|b.id!=id);self.scene.sway.retain(|s|s.bone!=id);if let Some(r)=&mut self.scene.imported_rig{r.inherit.remove(id);}for a in &mut self.scene.animations{a.tracks.retain(|t|t.bone!=id)}Ok(())
     }
     pub fn add_image(&mut self,name:String,bone:&str,texture:Texture,transform:Transform,visible:bool)->Result<(Id,Id)>{
         if self.scene.bone(bone).is_none()||self.scene.slots.len()>=MAX_ASSETS||self.scene.attachments.len()>=MAX_ASSETS{return Err("Invalid bone or attachment limit.".into())}
@@ -500,7 +500,9 @@ pub fn export_sequence(dest:&Path,p:&Project,animation:&str,fps:u32,skin:Option<
     let n=(duration*fps as f32).ceil().max(1.)as usize;let pixels=n as u64*p.scene.canvas.width as u64*p.scene.canvas.height as u64;
     if n>600||pixels>512*1024*1024{return Err("Sequence exceeds frame or pixel budget. Reduce duration, canvas size or FPS.".into())}
     let stage=stage_dir(dest)?;let cache=RasterCache::new(p)?;
-    let mut pose=Pose::default();let mut draw=DrawList::new(&p.scene,&rig,skin);
-    for i in 0..n{let t=i as f32/fps as f32;if let (Some(m),Some(plan))=(mix,&plan){plan.evaluate_into(&p.scene,&rig,m,t,false,&mut pose,&mut scratch);}else{rig.evaluate_into(&p.scene,a,t,false,&mut pose);}draw.deform(&p.scene,&pose);let b=encode_png(render_draw(p,&draw,&cache)?)?;write_file(&stage.0.join(format!("frame-{i:04}.png")),&b)?}
+    let mut pose=Pose::default();let mut draw=DrawList::new(&p.scene,&rig,skin);let looping=a.map(|a|a.looping).or(mix.map(|m|m.looping)).unwrap_or(false);
+    let mut at=|t:f32,pose:&mut Pose|if let (Some(m),Some(plan))=(mix,&plan){plan.evaluate_into(&p.scene,&rig,m,t,false,pose,&mut scratch);}else{rig.evaluate_into(&p.scene,a,t,false,pose);};
+    let mut frames=crate::sway::Frames::new(&p.scene,&rig,duration,fps,looping,&mut at);
+    for i in 0..n{let t=i as f32/fps as f32;frames.pose(t,&mut pose,&mut at);draw.deform(&p.scene,&pose);let b=encode_png(render_draw(p,&draw,&cache)?)?;write_file(&stage.0.join(format!("frame-{i:04}.png")),&b)?}
     write_file(&stage.0.join("sequence.json"),&serde_json::to_vec_pretty(&serde_json::json!({"schema":"ply.sequence","version":1,"animation":name,"fps":fps,"frames":n,"pattern":"frame-%04d.png"})).map_err(err)?)?;write_notices(&stage.0,p)?;publish_dir(&stage,dest)?;Ok(n)
 }

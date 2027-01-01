@@ -209,11 +209,16 @@ fn limb_rows(img:&RgbaImage,from:Vec2,to:Vec2,joints:&[Vec2],fine:f32)->Result<M
  }
  const ACROSS:usize=4;
  let mut vertices=Vec::with_capacity(m*(ACROSS+1));
- for (x,(l,r)) in rows.iter().zip(&ends){
-  // Not past the edge of the picture, along the row.
-  let c=from+axis**x;let (mut lo,mut hi)=(*l,*r);
-  for (c,d,s) in [(c.x,side.x,size.x),(c.y,side.y,size.y)]{if d.abs()>1e-5{let (a,b)=((0.-c)/d,(s-c)/d);lo=lo.max(a.min(b));hi=hi.min(a.max(b))}}
+ // Not past the edge of the picture, along the row.
+ let clip=|x:f32,l:f32,r:f32|{let c=from+axis*x;let (mut lo,mut hi)=(l,r);
+  for (c,d,s) in [(c.x,side.x,size.x),(c.y,side.y,size.y)]{if d.abs()>1e-5{let (a,b)=((0.-c)/d,(s-c)/d);lo=lo.max(a.min(b));hi=hi.min(a.max(b))}else if c< -1e-3||c>s+1e-3{hi=lo-1.}}
+  (lo,hi)};
+ for (i,(x,(l,r))) in rows.iter().zip(&ends).enumerate(){
+  // The very first and last row may only touch a corner of the picture. A little further in there is room.
+  let inward=if i==0{1.}else if i==m-1{-1.}else{0.};let mut x=*x;let (mut lo,mut hi)=clip(x,*l,*r);
+  for _ in 0..10{if inward==0.||hi-lo>(r-l)*0.5{break}x+=inward*0.25;(lo,hi)=clip(x,*l,*r);}
   if lo>hi{let m=(lo+hi)*0.5;(lo,hi)=(m,m)}
+  let c=from+axis*x;
   for k in 0..=ACROSS{let p=(c+side*(lo+(hi-lo)*k as f32/ACROSS as f32)).clamp(Vec2::ZERO,size);vertices.push(local_vertex(p,img.width(),img.height()));}}
  let mut triangles=vec![];let c=(ACROSS+1)as u32;
  for y in 0..m as u32-1{for x in 0..ACROSS as u32{let i=y*c+x;let (a,b,d,e)=(i,i+1,i+c,i+c+1);if (x<ACROSS as u32/2)==(y%2==0){triangles.extend([a,b,e,a,e,d])}else{triangles.extend([a,b,d,b,e,d])}}}
@@ -226,8 +231,9 @@ fn limb_rows(img:&RgbaImage,from:Vec2,to:Vec2,joints:&[Vec2],fine:f32)->Result<M
  mesh.triangles=mesh.triangles.chunks_exact(3).zip(&turn).filter(|(_,t)|t.abs()>AREA_EPS).flat_map(|(t,_)|t.iter().copied()).collect();
  drop_unused(&mut mesh);validate_topology(&mesh)?;
  let holds=|q:Vec2|mesh.triangles.chunks_exact(3).any(|t|{let [a,b,c]=[0,1,2].map(|i|vertex_point(&mesh.vertices[t[i]as usize]));let s=[cross(a,b,q),cross(b,c,q),cross(c,a,q)];s.iter().all(|v|*v>=-0.01)||s.iter().all(|v|*v<=0.01)});
- let lost=img.enumerate_pixels().filter(|(x,y,p)|(x+y)%3==0&&p.0[3]>40&&!holds(Vec2::new(*x as f32+0.5,*y as f32+0.5))).count();
- if lost*4000>paint.len(){return Err("The limb does not fit its picture.".into())}
+ let every=(paint.len()/12000).max(1);
+ let lost=img.enumerate_pixels().filter(|(_,_,p)|p.0[3]>40).step_by(every).filter(|(x,y,_)|!holds(Vec2::new(*x as f32+0.5,*y as f32+0.5))).count();
+ if lost*every*1300>paint.len(){return Err("The limb does not fit its picture.".into())}
  Ok(mesh)
 }
 fn drop_unused(mesh:&mut Mesh){

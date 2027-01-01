@@ -312,10 +312,11 @@ pub struct Runtime {
     #[serde(default,skip_serializing_if="Vec::is_empty")] pub mixes:Vec<crate::mixing::MixPreset>,
     #[serde(default,skip_serializing_if="Vec::is_empty")] pub skin_sets:Vec<crate::mixing::SkinSet>,
     #[serde(default,skip_serializing_if="Option::is_none")] pub default_skin_set:Option<Id>,
+    #[serde(default,skip_serializing_if="Vec::is_empty")] pub sway:Vec<crate::sway::Sway>,
     #[serde(default,skip_serializing_if="Option::is_none")] pub imported_rig:Option<crate::fidelity::ImportedRig>,
 }
 impl Runtime {
-    pub fn empty(canvas:Canvas)->Self{Self{schema:RUNTIME_SCHEMA.into(),version:VERSION,canvas,bones:vec![],slots:vec![],attachments:vec![],skins:vec![],default_skin:None,animations:vec![],constraints:vec![],live_ik:vec![],transform_constraints:vec![],path_constraints:vec![],clipping:vec![],mixes:vec![],skin_sets:vec![],default_skin_set:None,imported_rig:None}}
+    pub fn empty(canvas:Canvas)->Self{Self{schema:RUNTIME_SCHEMA.into(),version:VERSION,canvas,bones:vec![],slots:vec![],attachments:vec![],skins:vec![],default_skin:None,animations:vec![],constraints:vec![],live_ik:vec![],transform_constraints:vec![],path_constraints:vec![],clipping:vec![],mixes:vec![],skin_sets:vec![],default_skin_set:None,sway:vec![],imported_rig:None}}
     pub fn bone(&self,id:&str)->Option<&Bone>{self.bones.iter().find(|b|b.id==id)}
     pub fn slot(&self,id:&str)->Option<&Slot>{self.slots.iter().find(|b|b.id==id)}
     pub fn attachment(&self,id:&str)->Option<&Attachment>{self.attachments.iter().find(|a|a.id==id)}
@@ -407,7 +408,7 @@ impl Runtime {
         }
         rig.slot_by_id=self.slots.iter().enumerate().map(|(i,s)|(s.id.clone(),i)).collect();
         rig.attachment_by_id=self.attachments.iter().enumerate().map(|(i,a)|(a.id.clone(),i)).collect();
-        crate::constraints::validate(self,&rig)?;crate::clipping::validate(self,&rig)?;
+        crate::constraints::validate(self,&rig)?;crate::sway::validate(self,&rig)?;crate::clipping::validate(self,&rig)?;
 
         crate::mixing::validate(self,&rig)?;
         Ok(rig)
