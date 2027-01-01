@@ -1293,6 +1293,44 @@ mod hardening_tests {
   for _ in 0..120{if e.preview_status().is_none(){break}std::thread::sleep(Duration::from_millis(5));frame(&ctx,&mut e,&mut f,size,vec![]);}
   assert!(e.preview_status().is_none());assert_eq!(e.textures.len(),2);assert_eq!(e.alpha_masks.len(),2);
  }
+ #[test]fn a_box_over_the_sheet_chooses_keys_that_can_be_copied_and_pasted(){
+  let (ctx,mut e,mut f)=test_editor();let size=vec2(1360.,850.);let root=e.project.scene.bones[0].id.clone();let aid=e.anim.clone().unwrap();
+  assert!(e.edit(false,|p|{let a=p.scene.animation_mut(&aid).unwrap();for t in [0.5,0.7,1.5]{a.set_key(&root,Property::X,t,t*10.)?;a.set_key(&root,Property::Rotation,t,t)?;}Ok(())}));
+  e.set_mode(Mode::Animate);e.timeline_h=320.;
+  let bounds=frame(&ctx,&mut e,&mut f,size,vec![]);let left=bounds.left()+7.+197.+12.;let right=bounds.right()-7.-14.;let top=bounds.bottom()-320.+4.+34.+3.+23.;
+  let at=|time:f32,row:f32|pos2(left+(right-left)*time/2.,top+24.*row);
+  let none=egui::Modifiers::NONE;
+  let pull=|ctx:&Context,e:&mut Editor,f:&mut eframe::Frame,from:Pos2,to:Pos2,modifiers:egui::Modifiers|{
+   frame(ctx,e,f,size,vec![egui::Event::PointerMoved(from),egui::Event::PointerButton{pos:from,button:egui::PointerButton::Primary,pressed:true,modifiers}]);
+   frame(ctx,e,f,size,vec![egui::Event::PointerMoved(from.lerp(to,0.5))]);frame(ctx,e,f,size,vec![egui::Event::PointerMoved(to)]);
+   frame(ctx,e,f,size,vec![egui::Event::PointerButton{pos:to,button:egui::PointerButton::Primary,pressed:false,modifiers}]);frame(ctx,e,f,size,vec![]);
+  };
+  // Row 0 is the summary, 1 the events, 2 the bone. An empty place lets go again.
+  let undo=e.undo.len();pull(&ctx,&mut e,&mut f,at(0.4,4.6),at(0.8,2.2),none);assert_eq!(e.selected_keys.len(),4);assert_eq!(e.undo.len(),undo);
+  click(&ctx,&mut e,&mut f,size,at(1.1,4.6));assert!(e.selected_keys.is_empty());
+  pull(&ctx,&mut e,&mut f,at(0.4,0.2),at(0.8,0.8),none);assert_eq!(e.selected_keys.len(),4);
+  e.selected_keys.clear();pull(&ctx,&mut e,&mut f,at(0.6,0.2),at(0.8,0.8),none);assert_eq!(e.selected_keys.len(),2);
+  pull(&ctx,&mut e,&mut f,at(0.4,0.5),at(0.8,0.6),none);assert_eq!(e.selected_keys.len(),4);
+  frame(&ctx,&mut e,&mut f,size,vec![egui::Event::Copy]);assert!(e.copied());e.set_time(1.);
+  frame(&ctx,&mut e,&mut f,size,vec![egui::Event::Paste("Ply".into())]);
+  let times=|e:&Editor|e.current_animation().unwrap().track(&root,Property::X).unwrap().keys.iter().map(|k|(k.time*100.).round()as i32).collect::<Vec<_>>();
+  assert_eq!(times(&e),[0,50,70,100,120,150]);assert_eq!(e.selected_keys.len(),4);assert_eq!(e.undo.len(),undo+1);assert!((e.time-1.).abs()<1e-4);
+  // A whole pose, when no key is chosen.
+  e.clear_timeline_selection();e.set_time(0.5);frame(&ctx,&mut e,&mut f,size,vec![egui::Event::Copy]);e.set_time(1.8);frame(&ctx,&mut e,&mut f,size,vec![egui::Event::Paste("Ply".into())]);
+  let a=e.current_animation().unwrap();assert!((a.track(&root,Property::X).unwrap().sample(1.8).unwrap()-5.).abs()<1e-3);
+  e.undo();e.undo();assert_eq!(times(&e),[0,50,70,150]);
+ }
+ #[test]fn a_skeleton_is_laid_turned_and_tied_in_the_editor(){
+  let (ctx,mut e,mut f)=test_editor();let size=vec2(1360.,850.);
+  let mut p=Project::empty("Flat",Canvas{width:300,height:480,..Default::default()});let root=p.scene.bones[0].id.clone();
+  let img=image::RgbaImage::from_fn(300,480,|x,y|{let c=(x as f32-150.).abs();let y=y as f32;let on=y<130.&&c<50.||(130. ..300.).contains(&y)&&c<34.||(150. ..180.).contains(&y)&&c<130.||y>=300.&&(8. ..30.).contains(&c);image::Rgba([90,120,200,if on{255}else{0}])});
+  p.add_image("All".into(),&root,Texture::from_rgba(img).unwrap(),Transform::default(),true).unwrap();e.replace(p,None,None);e.home=false;
+  frame(&ctx,&mut e,&mut f,size,vec![]);e.lay_skeleton(ply::templates::Template::Animal);assert_eq!(e.project.scene.bones.len(),20);assert_eq!(e.fitting.len(),19);frame(&ctx,&mut e,&mut f,size,vec![]);
+  e.undo();assert_eq!(e.project.scene.bones.len(),1);frame(&ctx,&mut e,&mut f,size,vec![]);assert!(e.fitting.is_empty());
+  e.lay_skeleton(ply::templates::Template::Person);assert_eq!(e.project.scene.bones.len(),16);frame(&ctx,&mut e,&mut f,size,vec![]);
+  e.tie_pictures();assert!(!e.bad,"{}",e.status);assert!(e.fitting.is_empty()&&e.project.scene.attachments[0].mesh.is_some()&&e.project.loose_pictures()==0);
+  e.tie_pictures();assert!(!e.bad);frame(&ctx,&mut e,&mut f,size,vec![]);
+ }
  #[test]fn summary_click_drag_undo_and_collision_use_real_editor(){
   let (ctx,mut e,mut f)=test_editor();let size=vec2(1360.,850.);let root=e.project.scene.bones[0].id.clone();let slot=e.project.scene.slots[0].id.clone();let aid=e.anim.clone().unwrap();
   assert!(e.edit(false,|p|{let a=p.scene.animation_mut(&aid).unwrap();a.set_key(&root,Property::X,0.5,10.)?;a.set_key(&root,Property::X,1.,20.)?;a.set_key(&root,Property::Rotation,0.5,0.25)?;a.set_visibility(&slot,0.5,false)?;a.events.push(Event{time:0.5,name:"marker".into(),value:String::new()});Ok(())}));
