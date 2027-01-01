@@ -34,9 +34,11 @@ impl SheetCache{
  }
 }
 pub(super) struct TimelineView{
- width:f32,expanded:HashSet<Id>,pinned:HashSet<Id>,query:String,pinned_only:bool,cache:Option<SheetCache>,range:Option<(Id,f32,f32)>,reveal_top:bool,
+ width:f32,expanded:HashSet<Id>,pinned:HashSet<Id>,query:String,pinned_only:bool,cache:Option<SheetCache>,range:Option<(Id,f32,f32)>,reveal_top:bool,scroll:f32,marquee:Option<Marquee>,
 }
-impl Default for TimelineView{fn default()->Self{Self{width:197.,expanded:HashSet::new(),pinned:HashSet::new(),query:String::new(),pinned_only:false,cache:None,range:None,reveal_top:false}}}
+/// Keys chosen by pulling a box over them. Where it began is kept in time and rows, so it stays put while the sheet scrolls.
+struct Marquee{time:f32,y:f32,summary:bool,base:Vec<TimelineKey>}
+impl Default for TimelineView{fn default()->Self{Self{width:197.,expanded:HashSet::new(),pinned:HashSet::new(),query:String::new(),pinned_only:false,cache:None,range:None,reveal_top:false,scroll:0.,marquee:None}}}
 impl TimelineView{
  #[cfg(test)] pub(super) fn course_test_focus(&mut self,bone:&str,phase:u8){match phase{0=>{self.expanded.insert(bone.into());},1=>{self.pinned.insert(bone.into());},2=>self.query="Rotation".into(),3=>self.pinned_only=true,_=>{}}}
  pub(super) fn course_focus(&self)->(bool,bool,bool,bool){(!self.expanded.is_empty(),!self.pinned.is_empty(),self.query.trim().eq_ignore_ascii_case("Rotation")||self.query.trim().eq_ignore_ascii_case(super::i18n::vi_text("Rotation")),self.pinned_only)}
@@ -104,6 +106,7 @@ fn header(e:&mut Editor,ui:&mut Ui,ctx:&Context,r:Rect){
   divider(ui);
   ui.add_enabled_ui(can,|ui|{
    if !narrow&&icon(ui,icons::KEY_ADD,false,28.,tr("Key pose"),"K").clicked(){e.key_pose()}
+   if !narrow{let b=icon(ui,icons::KEY_COPY,false,28.,tr("Copy, paste and turn poses"),"");popup(&b,282.,|ui|keys_menu(e,ui));}
    if !compact{
     if icon(ui,icons::EVENT,false,28.,tr("Add event"),"").clicked(){e.draft_name="event".into();e.draft_value.clear();e.dialog=Some(Dialog::Event)}
     if icon(ui,icons::ONION,e.onion,28.,tr("Onion skin"),"").clicked(){e.onion=!e.onion;e.texture_dirty=true;}
@@ -120,7 +123,7 @@ fn header(e:&mut Editor,ui:&mut Ui,ctx:&Context,r:Rect){
      if menu_row(ui,tr("First frame"),"",Some(icons::START)).clicked(){ui.close();jump(e,-2)}
      if menu_row(ui,tr("Last frame"),"",Some(icons::END)).clicked(){ui.close();jump(e,2)}
      if menu_row(ui,tr("Key pose"),"K",Some(icons::KEY_ADD)).clicked(){ui.close();e.key_pose()}
-    });
+    });rule(ui);keys_menu(e,ui);rule(ui);
     if let Some(id)=e.anim.clone(){if let Some(a)=e.current_animation(){let mut d=a.duration;let mut looping=a.looping;
      ui.horizontal(|ui|{ui.label(tr("Duration"));if ui.add(egui::DragValue::new(&mut d).range(0.01..=3600.).speed(0.05).suffix(" s").max_decimals(2)).changed(){e.edit(false,|p|p.scene.animation_mut(&id).unwrap().duration_set(d));e.set_time(e.time);}});
      if ui.checkbox(&mut looping,tr("Loop")).changed(){e.edit(false,|p|{p.scene.animation_mut(&id).unwrap().looping=looping;Ok(())});}
@@ -306,13 +309,44 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32,view:&mut Tim
  painter.with_clip_rect(summary_label).text(summary_label.left_center()+vec2(27.,0.),Align2::LEFT_CENTER,tr("Summary"),bold(12.),t.text);
  ui.interact(summary_label,egui::Id::unique("sheet-summary-label"),egui::Sense::hover()).on_hover_text(tr("All pose keys · click or drag a pose · events are separate"));
  row_grid(&painter.with_clip_rect(summary_track),summary_track,axis,e.time,e.fps);
+ let area=Rect::from_min_max(pos2(r.left()+label_width,r.top()),r.max);let scroll_r=Rect::from_min_max(pos2(r.left(),summary.bottom()),r.max);
+ // Lies under the keys: pulling on an empty place draws a box, a click there lets go of what was chosen.
+ let sheet=ui.interact(area,egui::Id::unique("sheet-marquee"),egui::Sense::click_and_drag());
+ if sheet.clicked(){e.clear_timeline_selection();}
+ if sheet.drag_started_by(egui::PointerButton::Primary){if let Some(p)=ui.ctx().input(|i|i.pointer.press_origin()){
+  e.playing=false;let base=if ui.ctx().input(|i|i.modifiers.shift||i.modifiers.command){e.selected_keys.clone()}else{Vec::new()};
+  view.marquee=Some(Marquee{time:axis.time(p.x),y:p.y-scroll_r.top()+view.scroll,summary:p.y<summary.bottom(),base});
+ }}
+ let mut push=0.;let mut pulled=None;
+ if let Some(m)=&view.marquee{if let Some(p)=ui.ctx().input(|i|i.pointer.latest_pos()){
+  if !m.summary{push=(p.y-scroll_r.bottom()+6.).max(0.)+(p.y-scroll_r.top()-6.).min(0.);}
+  let side=(p.x-area.right()+6.).max(0.)+(p.x-area.left()-6.).min(0.);
+  if push!=0.||side!=0.&&e.timeline_zoom>1.{let dt=ui.ctx().input(|i|i.stable_dt).min(0.05);push*=dt*8.;e.timeline_offset=(e.timeline_offset+side*dt*6./(axis.right-axis.left).max(1.)*axis.span).clamp(0.,(e.duration()-axis.span).max(0.));ui.ctx().request_repaint();}
+  let (x0,x1)=(axis.x(m.time).min(p.x),axis.x(m.time).max(p.x));let (from,to)=(axis.time(x0-5.),axis.time(x1+5.));
+  let y=p.y-scroll_r.top()+view.scroll;let (y0,y1)=(m.y.min(y),m.y.max(y));
+  let inside=|keys:&[TimedKey],out:&mut Vec<TimelineKey>|{let a=keys.partition_point(|k|k.time<from);let b=keys.partition_point(|k|k.time<=to);if a<b{out.extend(keys[a..b].iter().map(|k|k.key));}};
+  let mut keys=Vec::new();
+  if m.summary{inside(&cache.all,&mut keys);}
+  else if let Some(a)=e.current_animation(){for (i,row) in rows.iter().enumerate(){
+   let top=i as f32*24.;if top+19.<y0||top+5.>y1{continue}
+   match row{
+    SheetRow::Events=>{},SheetRow::Bone(g)=>inside(&cache.bones[*g].keys,&mut keys),
+    SheetRow::Property(t)=>{let k=&a.tracks[*t].keys;let (a,b)=(k.partition_point(|k|k.time<from),k.partition_point(|k|k.time<=to));keys.extend((a..b).map(|key|TimelineKey{track:TimelineTrack::Bone(*t),key}));}
+    SheetRow::Advanced(t)=>{let track=TimelineTrack::Advanced(*t);keys.extend((0..a.advanced_key_count(*t)).map(|key|TimelineKey{track,key}).filter(|k|a.timeline_key_time(*k).is_some_and(|t|t>=from&&t<=to)));}
+   }
+  }}
+  let mut seen=HashSet::new();let chosen=m.base.iter().copied().chain(keys).filter(|k|seen.insert(*k)).collect::<Vec<_>>();
+  pulled=Some((x0,x1,y0,y1,m.summary));let n=chosen.len();
+  let over=ui.ctx().input(|i|!i.pointer.any_down());
+  e.selected_keys=chosen;e.timeline_primary(e.selected_keys.last().copied());
+  if over{view.marquee=None;if n>0{e.say(format!("{n} {}",tr("keys chosen · drag to move · Ctrl+C copies · Delete removes")),false);}else{e.say("",false);}}
+ }else{view.marquee=None;}}
  let target=e.selection.clone();summary_keys(e,ui,&painter,summary_track,axis,summary.center().y,&cache.all,Some(&counts.all),target,"global");
- let scroll_r=Rect::from_min_max(pos2(r.left(),summary.bottom()),r.max);
  if scroll_r.height()>1.{
  let mut c=child(ui,"sheet-scroll-rows",scroll_r);
  c.spacing_mut().item_spacing.y=0.;
- let mut scroll=egui::ScrollArea::vertical().id_salt("timeline-track-scroll").auto_shrink([false,false]);if std::mem::take(&mut view.reveal_top){scroll=scroll.vertical_scroll_offset(0.);}
- scroll.show_rows(&mut c,row_h,rows.len(),|ui,range|{
+ let mut scroll=egui::ScrollArea::vertical().id_salt("timeline-track-scroll").auto_shrink([false,false]);if std::mem::take(&mut view.reveal_top){scroll=scroll.vertical_scroll_offset(0.);}else if push!=0.{scroll=scroll.vertical_scroll_offset((view.scroll+push).max(0.));}
+ let out=scroll.show_rows(&mut c,row_h,rows.len(),|ui,range|{
   ui.spacing_mut().item_spacing.y=0.;
   for row_idx in range{
    let (rr,_)=ui.allocate_exact_size(vec2(r.width(),row_h),egui::Sense::hover());let track_rect=Rect::from_min_max(pos2(rr.left()+label_width,rr.top()),rr.right_bottom());let lp=Rect::from_min_max(rr.min,pos2(rr.left()+label_width,rr.bottom()));
@@ -406,7 +440,15 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32,view:&mut Tim
    }
   }
  });
+ view.scroll=out.state.clamped_offset().y;
  }
+ if let Some((x0,x1,y0,y1,in_summary))=pulled{
+  let (y0,y1,clip)=if in_summary{(summary.top()+2.,summary.bottom()-2.,summary_track)}else{(scroll_r.top()+y0-view.scroll,scroll_r.top()+y1-view.scroll,Rect::from_min_max(pos2(area.left(),scroll_r.top()),scroll_r.max))};
+  let b=Rect::from_min_max(pos2(x0,y0),pos2(x1,y1));let p=ui.painter().with_clip_rect(clip);p.rect_filled(b,3.,t.text.gamma_multiply(0.09));p.rect_stroke(b,3.,Stroke::new(1.,t.text.gamma_multiply(0.7)),egui::StrokeKind::Inside);
+ }
+ let menu=ui.ctx().input(|i|i.pointer.secondary_clicked()&&i.pointer.interact_pos().is_some_and(|p|area.contains(p)));
+ egui::Popup::menu(&sheet).id(egui::Id::unique("sheet-menu")).open_memory(menu.then_some(egui::SetOpenCommand::Bool(true))).at_pointer_fixed().gap(4.).width(282.)
+  .frame(egui::Frame::new().fill(t.panel).corner_radius(12).stroke(Stroke::new(1.,t.line)).inner_margin(6).shadow(shadow())).show(|ui|{ui.set_width(282.);ui.spacing_mut().item_spacing.y=1.;keys_menu(e,ui)});
  let mut moved=false;
  if let Some(TimelineDrag::Batch{keys,start_x,anchor,min,max,applied})=e.timeline_drag.clone(){
   if let Some(pointer)=ui.ctx().input(|i|i.pointer.interact_pos()){
@@ -418,6 +460,25 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32,view:&mut Tim
   }
  }
  if !moved{view.cache=Some(cache);}
+}
+/// Copy, paste and turning a pose around. The same rows stand behind the button and the right click.
+fn keys_menu(e:&mut Editor,ui:&mut Ui){
+ use ply::clips::Flip;
+ let can=e.mode==Mode::Animate&&e.anim.is_some();let some=!e.selected_keys.is_empty();let n=e.copied();
+ ui.add_enabled_ui(can,|ui|{
+  if menu_row(ui,if some{tr("Copy chosen keys")}else{tr("Copy pose at playhead")},"Ctrl C",Some(icons::KEY_COPY)).clicked(){ui.close();e.copy_keys(ui.ctx());}
+  ui.add_enabled_ui(n,|ui|{
+   if menu_row(ui,tr("Paste at playhead"),"Ctrl V",Some(icons::PASTE)).clicked(){ui.close();e.paste_keys(Flip::No);}
+   if menu_row(ui,tr("Paste, left and right swapped"),"Ctrl Shift V",Some(icons::FLIP)).on_hover_text(tr("For a figure seen from the side: the left leg does what the right one did")).clicked(){ui.close();e.paste_keys(Flip::Swap);}
+   if menu_row(ui,tr("Paste, mirrored"),"",Some(icons::FLIP)).on_hover_text(tr("For a figure that faces you: the whole pose as in a mirror")).clicked(){ui.close();e.paste_keys(Flip::Mirror);}
+  });
+  rule(ui);
+  if menu_row(ui,tr("Swap left and right in this pose"),"",Some(icons::FLIP)).clicked(){ui.close();e.turn_pose(Flip::Swap);}
+  if menu_row(ui,tr("Mirror this pose"),"",Some(icons::FLIP)).clicked(){ui.close();e.turn_pose(Flip::Mirror);}
+  rule(ui);
+  if menu_row(ui,tr("Choose all keys"),"Ctrl A",Some(icons::MARQUEE)).clicked(){ui.close();e.choose_all_keys();}
+  ui.add_enabled_ui(some,|ui|if menu_row(ui,tr("Delete chosen keys"),"Del",Some(icons::TRASH)).clicked(){ui.close();e.delete();});
+ });
 }
 fn advanced_row(e:&mut Editor,ui:&mut Ui,rr:Rect,lp:Rect,track_rect:Rect,axis:&Axis,track:AdvancedTrackRef,aid:&Id,selected_keys:&HashSet<TimelineKey>,counts:&SelectionCounts){
  let Some(a)=e.current_animation()else{return};let slot=a.advanced_slot(track).map(str::to_owned);let attachment=a.advanced_attachment(track).map(str::to_owned);

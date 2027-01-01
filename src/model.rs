@@ -19,12 +19,12 @@ pub const MAX_VERTICES: usize = 200_000;
 pub const MAX_DEFORM_OFFSETS:usize=MAX_VERTICES*16;
 pub const MAX_KEYS: usize = 500_000;
 pub const MAX_DIM: u32 = 8192;
-const EPS: f32 = 1e-4;
+pub(crate) const EPS: f32 = 1e-4;
 
 fn one() -> f32 { 1.0 }
 fn yes() -> bool { true }
 fn white() -> [f32;4] { [1.0;4] }
-fn default_curve() -> [f32;4] { [0.25,0.1,0.25,1.0] }
+pub(crate) fn default_curve() -> [f32;4] { [0.25,0.1,0.25,1.0] }
 fn finite(x: f32) -> bool { x.is_finite() && x.abs() <= 1.0e7 }
 fn near(x: f32,y: f32) -> bool { (x-y).abs() <= EPS.max(EPS*x.abs().max(y.abs())) }
 
@@ -168,7 +168,7 @@ impl AdvancedProperty{pub fn label(self)->&'static str{match self{Self::Visibili
 pub enum AdvancedValue{Visibility(bool),Color(ColorKey),Attachment(Option<Id>),DrawOrder(Vec<Id>),Deform(DeformKey)}
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Hash,PartialOrd,Ord)]
 pub enum TimelineTrack{Bone(usize),Advanced(AdvancedTrackRef)}
-#[derive(Clone,Copy,Debug,PartialEq,Eq,Hash)]
+#[derive(Clone,Copy,Debug,PartialEq,Eq,Hash,PartialOrd,Ord)]
 pub struct TimelineKey{pub track:TimelineTrack,pub key:usize}
 fn move_timed<T>(keys:&mut Vec<T>,index:usize,time:f32,get:impl Fn(&T)->f32,set:impl Fn(&mut T,f32))->Result<usize>{
  if index>=keys.len(){return Err("Missing key".into())}

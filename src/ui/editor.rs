@@ -66,7 +66,7 @@ struct ParkedPractice{
 impl Default for Camera{fn default()->Self{Self{pan:Vec2::ZERO,zoom:1.,fit:true,auto_fit:true,last_size:Vec2::ZERO}}}
 pub struct Editor {
  pub project:Project,pub rig:RigMap,pub pose:Pose,pub draw:DrawList,pub selection:Selection,pub tool:Tool,pub mode:Mode,
- pub camera:Camera,pub canvas_drag:Option<CanvasDrag>,pub timeline_drag:Option<TimelineDrag>,pub selected_vertex:Option<usize>,pub key:Option<KeySelect>,pub advanced_key:Option<AdvancedKeyRef>,pub selected_keys:Vec<TimelineKey>,
+ pub camera:Camera,pub canvas_drag:Option<CanvasDrag>,pub timeline_drag:Option<TimelineDrag>,pub selected_vertex:Option<usize>,pub key:Option<KeySelect>,pub advanced_key:Option<AdvancedKeyRef>,pub selected_keys:Vec<TimelineKey>,pub(super) clip:Option<ply::clips::Keys>,
  pub anim:Option<Id>,pub skin:Option<Id>,pub mix_open:bool,pub mix_id:Option<Id>,mix_plan:Option<MixPlan>,mix_scratch:MixScratch,pub time:f32,pub playing:bool,pub snap:bool,pub fps:u32,pub graph:bool,pub only_selected:bool,pub onion:bool,pub show_bones:bool,pub show_grid:bool,
  pub(super) timeline_view:super::timeline::TimelineView,pub timeline_h:f32,pub timeline_collapsed:bool,pub inspector_split:f32,pub inspector_width:f32,pub tree:Tree,pub collapsed:HashSet<Id>,pub timeline_zoom:f32,pub timeline_offset:f32,pub status:String,pub bad:bool,pub dark:bool,pub vi:bool,
  artist_samples:Vec<ply::artist_samples::Sample>,pub frame_time:Instant,pub pose_dirty:bool,pub dialog:Option<Dialog>,pub draft_name:String,pub draft_value:String,pub draft_duration:f32,pub draft_upper:Option<Id>,pub draft_lower:Option<Id>,pub draft_target:Option<Id>,pub constraint_point:usize,pub constraint_follower:usize,pub constraint_reveal:bool,pub constraint_weight_bone:Option<Id>,pub constraint_weight_value:f32,pub mesh_cols:u32,pub mesh_rows:u32,pub weight_bone:Option<Id>,pub weight_value:f32,pub path_action:u8,pub texture_dirty:bool,pub pose_epoch:u64,pub onion_cache:Option<(u64,DrawList,DrawList)>,
@@ -89,7 +89,7 @@ impl Editor{
   let rig=project.validate().expect("valid project");let pose=rig.evaluate(&project.scene,None,0.,false);let skin=mixing::active_skin(&project.scene).map(str::to_owned);let mut draw=DrawList::new(&project.scene,&rig,skin.as_deref());draw.deform(&project.scene,&pose);
   let selection=project.scene.bones.iter().find(|b|b.name=="Torso").or(project.scene.bones.first()).map(|b|Selection::Bone(b.id.clone())).unwrap_or(Selection::None);
   let anim=project.scene.animations.iter().find(|a|a.name=="Wave").or(project.scene.animations.first()).map(|a|a.id.clone());
-  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_view:Default::default(),timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,inspector_width:264.,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,artist_samples:vec![],frame_time:Instant::now(),pose_dirty:false,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,preferences:super::preferences::Store::memory(),learn:None,reference_return:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,course_located:false,course_export_kinds:[0;3],course_refresh_epoch:0,course_outline_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false,files:Default::default(),home:false,hover:None,brush_smooth:false,said:None,swing:None,swing_dt:0.,swing_clock:0.,shake:0.}
+  Self{project,rig,pose,draw,selection,tool:Tool::Select,mode:Mode::Setup,camera:Camera::default(),canvas_drag:None,timeline_drag:None,selected_vertex:None,key:None,advanced_key:None,selected_keys:vec![],clip:None,anim,skin,mix_open:false,mix_id:None,mix_plan:None,mix_scratch:MixScratch::default(),time:0.,playing:false,snap:true,fps:30,graph:false,only_selected:false,onion:false,show_bones:true,show_grid:true,timeline_view:Default::default(),timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,inspector_width:264.,tree:Tree::Bones,collapsed:HashSet::new(),timeline_zoom:1.,timeline_offset:0.,status,bad,dark,vi,artist_samples:vec![],frame_time:Instant::now(),pose_dirty:false,dialog:None,draft_name:String::new(),draft_value:String::new(),draft_duration:2.,draft_upper:None,draft_lower:None,draft_target:None,constraint_point:0,constraint_follower:0,constraint_reveal:false,constraint_weight_bone:None,constraint_weight_value:0.5,mesh_cols:5,mesh_rows:4,weight_bone:None,weight_value:0.5,path_action:0,texture_dirty:true,pose_epoch:0,onion_cache:None,textures:HashMap::new(),alpha_masks:HashMap::new(),preview_desired:Default::default(),preview_job:None,preview_lru:VecDeque::new(),preview_failed:HashMap::new(),mesh_op:MeshOp::Move,mesh_outline:vec![],mesh_preview:None,mesh_edges:None,mesh_reveal_asset:false,brush_radius:35.,brush_strength:0.35,brush_erase:false,weight_select_only:true,mesh_camera:None,pending_mesh:None,pending_mesh_fallback:false,preferences:super::preferences::Store::memory(),learn:None,reference_return:None,learn_open:false,learn_width:230.,course_doc_epoch:0,course_export_epoch:0,course_located:false,course_export_kinds:[0;3],course_refresh_epoch:0,course_outline_epoch:0,path,stamp,revision:0,next_revision:1,saved_revision:0,undo:VecDeque::new(),redo:vec![],gesture:None,worker:None,after_save:None,quit:false,last_title:String::new(),popup_was_open:false,files:Default::default(),home:false,hover:None,brush_smooth:false,said:None,swing:None,swing_dt:0.,swing_clock:0.,shake:0.}
  }
  fn with_preferences(mut self,store:super::preferences::Store)->Self{
   let p=&store.value;self.timeline_h=p.timeline_h;self.timeline_collapsed=p.timeline_collapsed;self.inspector_split=p.inspector_split;self.inspector_width=p.inspector_width;self.timeline_view.set_width(p.timeline_label_width);self.learn_width=p.learn_width;self.learn_open=p.learn_open;self.show_bones=p.show_bones;self.show_grid=p.show_grid;self.snap=p.snap;self.fps=p.fps;
@@ -140,6 +140,44 @@ impl Editor{
    else{self.selected_keys.extend(keys.iter().copied().filter(|k|selected.insert(*k)));}
   }else{self.selected_keys=keys.to_vec();}
   self.timeline_primary(self.selected_keys.last().copied());self.playing=false;self.set_time(time);
+ }
+ pub(super) fn copied(&self)->bool{self.clip.as_ref().is_some_and(|c|!c.is_empty())}
+ pub(super) fn choose_all_keys(&mut self){
+  let Some(a)=self.current_animation()else{return};
+  let tracks=(0..a.tracks.len()).map(TimelineTrack::Bone).chain(a.advanced_tracks().map(TimelineTrack::Advanced)).collect::<Vec<_>>();
+  self.selected_keys=tracks.into_iter().flat_map(|track|(0..a.timeline_key_count(track)).map(move|key|TimelineKey{track,key})).collect();self.timeline_primary(self.selected_keys.last().copied());
+ }
+ fn can_key(&mut self)->bool{if self.mix_open{return false}if self.mode!=Mode::Animate{self.say(tr("Switch to Animate to edit keys"),true);return false}self.anim.is_some()}
+ /// The chosen keys, or the whole pose under the playhead when none are chosen.
+ pub(super) fn copy_keys(&mut self,ctx:&Context){
+  if !self.can_key(){return}let Some(a)=self.current_animation()else{return};
+  let keys=if self.selected_keys.is_empty(){ply::clips::Keys::pose(&self.project.scene,a,self.time)}else{ply::clips::Keys::take(&self.project.scene,a,&self.selected_keys)};
+  if keys.is_empty(){self.say(tr("Nothing in this animation has a key yet."),true);return}
+  let text=if keys.is_pose(){tr("Pose copied · move the playhead and press Ctrl+V").to_owned()}else{format!("{} {}",keys.len(),tr("keys copied · move the playhead and press Ctrl+V"))};
+  // The system only tells a window about Ctrl+V when it holds some text.
+  ctx.copy_text("Ply".into());self.clip=Some(keys);self.say(text,false);
+ }
+ fn put_keys(&mut self,keys:&ply::clips::Keys,flip:ply::clips::Flip)->bool{
+  let Some(id)=self.anim.clone()else{return false};let at=self.time;let mut done=None;
+  if flip==ply::clips::Flip::Swap&&ply::clips::pairs(&self.project.scene).iter().all(Option::is_none){self.say(tr("No left and right found. Give the bones names like Arm L and Arm R."),true);return false}
+  let changed=self.edit(false,|p|{let mut a=p.scene.animation(&id).ok_or("No animation")?.clone();done=Some(keys.put(&p.scene,&mut a,at,flip)?);*p.scene.animation_mut(&id).unwrap()=a;Ok(())});
+  self.playing=false;
+  if let Some((new,late))=done{
+   if new.is_empty(){self.say(if late>0{tr("The playhead is too close to the end for these keys.")}else{tr("The bones these keys belong to are not in this project.")},true);return false}
+   self.selected_keys=if keys.is_pose(){Vec::new()}else{new};self.timeline_primary(self.selected_keys.last().copied());self.set_time(at);
+   if late>0{self.say(format!("{late} {}",tr("keys fell past the end and were left out. Make the animation longer to fit them.")),true);}
+   return changed||late>0
+  }false
+ }
+ pub(super) fn paste_keys(&mut self,flip:ply::clips::Flip){
+  if !self.can_key(){return}let Some(keys)=self.clip.take()else{self.say(tr("Nothing copied yet. Press Ctrl+C on a pose first."),true);return};
+  if self.put_keys(&keys,flip)&&!self.bad{self.say(match flip{ply::clips::Flip::No=>tr("Pasted"),ply::clips::Flip::Swap=>tr("Pasted with left and right swapped"),ply::clips::Flip::Mirror=>tr("Pasted as in a mirror")},false);}
+  self.clip=Some(keys);
+ }
+ pub(super) fn turn_pose(&mut self,flip:ply::clips::Flip){
+  if !self.can_key(){return}let Some(a)=self.current_animation()else{return};let keys=ply::clips::Keys::pose(&self.project.scene,a,self.time);
+  if keys.is_empty(){self.say(tr("Nothing in this animation has a key yet."),true);return}
+  self.put_keys(&keys,flip);
  }
  pub(super) fn timeline_begin_group_drag(&mut self,keys:&[TimelineKey],target:Selection,x:f32){
   let Some(first)=keys.first().copied()else{return};
@@ -553,6 +591,14 @@ self.texture_dirty|=self.draw.deform(&self.project.scene,&self.pose)||self.onion
   if chord(egui::Key::N,true,false){self.perform_pending(ctx,Pending::New)}
   if self.home{if key(egui::Key::Escape)&&!self.project.scene.attachments.is_empty(){self.home=false;}if key(egui::Key::F2){self.home=false;self.toggle_learn();}return}
   if chord(egui::Key::E,true,false){self.to_godot(ctx,false);return}
+  let (copy,cut,paste)=ctx.input(|i|i.events.iter().fold((false,false,false),|a,e|(a.0||matches!(e,egui::Event::Copy),a.1||matches!(e,egui::Event::Cut),a.2||matches!(e,egui::Event::Paste(_)))));
+  if self.mode==Mode::Animate{
+   if copy{self.copy_keys(ctx)}
+   if cut&&!self.selected_keys.is_empty(){self.copy_keys(ctx);self.delete();}
+   if paste{self.paste_keys(ply::clips::Flip::No)}
+   if chord(egui::Key::V,true,true){self.paste_keys(ply::clips::Flip::Swap);}
+   if chord(egui::Key::A,true,false){self.choose_all_keys()}
+  }
   if key(egui::Key::Tab){self.set_mode(if self.mode==Mode::Setup{Mode::Animate}else{Mode::Setup});}
   if key(egui::Key::Space)&&self.mode==Mode::Animate&&(if self.mix_open{self.selected_mix().is_some()}else{self.anim.is_some()}){self.playing=!self.playing;self.frame_time=Instant::now();}
   if key(egui::Key::F3){self.toggle_mixer();}
