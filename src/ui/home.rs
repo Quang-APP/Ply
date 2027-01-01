@@ -45,7 +45,7 @@ impl Editor {
                     (icons::BRUSH, tr("From Smock"), if smock { tr("Draw and cut the parts there, then press Send to Ply.") } else { tr("Install Smock to draw, cut and send a figure with its bones.") }),
                     (icons::IMAGES, tr("From pictures"), tr("One PNG for each part, or drop them here.")),
                     (icons::FOLDER, tr("Open a project"), tr("A .ply file you saved.")),
-                    (icons::BOOK, tr("Learn step by step"), tr("Short lessons, each with something to move.")),
+                    (icons::BOOK, tr("Learn step by step"), tr("Ten lessons: a little wizard learns to walk, run, jump and fight.")),
                 ];
                 for (i, (icon, name, what)) in ways.into_iter().enumerate() {
                     if way(ui, size, i, icon, name, what) { match i {

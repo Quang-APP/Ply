@@ -41,7 +41,7 @@ pub fn button_with_key(ui:&mut Ui,name:&str,primary:bool,key:&str)->Response{
     let t=theme();let g=ui.painter().layout_no_wrap(name.into(),bold(13.),Color32::PLACEHOLDER);
     let w=(g.size().x+26.).min(ui.available_width().max(30.));let(r,resp)=ui.allocate_exact_size(vec2(w,32.),Sense::click());
     let (bg,fg)=if primary{(t.on,t.on_text)}else{(if resp.hovered(){t.hover}else{t.raised},t.text)};
-    let(bg,fg)=if ui.is_enabled(){(bg,fg)}else{(bg.gamma_multiply(0.45),fg.gamma_multiply(0.45))};
+    let(bg,fg)=if ui.is_enabled(){(bg,fg)}else{(t.raised.gamma_multiply(0.6),t.dim)};
     ui.painter().rect_filled(r.shrink(if resp.is_pointer_button_down_on(){0.7}else{0.}),8.,bg);
     ui.painter().with_clip_rect(r).galley(r.center()-g.size()*0.5,g,fg);
     tip(resp,name,key)
@@ -50,9 +50,9 @@ pub fn button_icon(ui:&mut Ui,i:Icon,name:&str,primary:bool)->Response{
     let t=theme();let g=ui.painter().layout_no_wrap(name.into(),bold(13.),Color32::PLACEHOLDER);
     let(r,resp)=ui.allocate_exact_size(vec2(g.size().x+48.,32.),Sense::click());let m=motion::hover(&resp,ui.style().animation_time==0.);
     let(bg,fg)=if primary{(mix(t.on,if t.dark{Color32::WHITE}else{Color32::BLACK},m.hover*0.16),t.on_text)}else{(mix(t.raised,t.hover,m.hover),t.text)};
-    let(bg,fg)=if ui.is_enabled(){(bg,fg)}else{(bg.gamma_multiply(0.45),fg.gamma_multiply(0.45))};
+    let(bg,fg)=if ui.is_enabled(){(bg,fg)}else{(t.raised.gamma_multiply(0.6),t.dim)};
     ui.painter().rect_filled(r.shrink(if resp.is_pointer_button_down_on(){0.7}else{0.}),9.,bg);
-    i.live(ui.painter(),&resp,pos2(r.left()+20.,r.center().y),18.,false,fg);ui.painter().galley(pos2(r.left()+35.,r.center().y-g.size().y*0.5),g,fg);
+    let at=pos2(r.left()+20.,r.center().y);if primary{i.live_plain(ui.painter(),&resp,at,18.,fg)}else{i.live(ui.painter(),&resp,at,18.,false,fg)}ui.painter().galley(pos2(r.left()+35.,r.center().y-g.size().y*0.5),g,fg);
     resp.widget_info(||egui::WidgetInfo::labeled(egui::Role::Button,true,name));resp
 }
 pub fn title(ui:&mut Ui,s:&str){ui.label(egui::RichText::new(s).font(bold(13.)).color(theme().text));}

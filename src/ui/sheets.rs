@@ -155,8 +155,9 @@ const ROOM: f32 = 2.0;
 const GAP: f32 = 1.2;
 
 /// The icon on a square of `px` pixels, `t` seconds after it began to move.
-fn draw(icon: Icon, px: u32, dark: bool, t: Option<f32>) -> Vec<Color32> {
-    let (family, sheets) = SHEETS[icon.0 as usize];
+fn draw(icon: Icon, px: u32, dark: bool, t: Option<f32>) -> Vec<Color32> { draw_as(icon, SHEETS[icon.0 as usize].0, px, dark, t) }
+fn draw_as(icon: Icon, family: Family, px: u32, dark: bool, t: Option<f32>) -> Vec<Color32> {
+    let sheets = SHEETS[icon.0 as usize].1;
     let mut m = sk::Pixmap::new(px, px).unwrap();
     let k = px as f32 / (24.0 + 2.0 * ROOM);
     let board = sk::Transform::from_row(k, 0.0, 0.0, k, ROOM * k, ROOM * k);
@@ -214,10 +215,10 @@ fn draw(icon: Icon, px: u32, dark: bool, t: Option<f32>) -> Vec<Color32> {
 
 const SIDE: usize = 1024;
 #[derive(Default)]
-struct Book { tex: Option<TextureHandle>, map: HashMap<(Icon, u32, bool, Option<Id>), Pos2>, x: usize, y: usize, row: usize }
+struct Book { tex: Option<TextureHandle>, map: HashMap<(Icon, Family, u32, bool, Option<Id>), Pos2>, x: usize, y: usize, row: usize }
 impl Book {
-    fn cell(&mut self, ctx: &Context, key: (Icon, u32, bool, Option<Id>), t: Option<f32>) -> (egui::TextureId, Rect) {
-        let px = key.1 as usize;
+    fn cell(&mut self, ctx: &Context, key: (Icon, Family, u32, bool, Option<Id>), t: Option<f32>) -> (egui::TextureId, Rect) {
+        let px = key.2 as usize;
         let tex = self.tex.get_or_insert_with(|| ctx.load_texture("icons", egui::ColorImage::filled([SIDE, SIDE], Color32::TRANSPARENT), TextureOptions::LINEAR));
         let known = self.map.get(&key).copied();
         let at = known.unwrap_or_else(|| {
@@ -230,7 +231,7 @@ impl Book {
             self.map.insert(key, at);
             at
         });
-        if known.is_none() || t.is_some() { tex.set_partial([at.x as usize, at.y as usize], egui::ColorImage::new([px, px], draw(key.0, key.1, key.2, t)), TextureOptions::LINEAR); }
+        if known.is_none() || t.is_some() { tex.set_partial([at.x as usize, at.y as usize], egui::ColorImage::new([px, px], draw_as(key.0, key.1, key.2, key.3, t)), TextureOptions::LINEAR); }
         (tex.id(), Rect::from_min_size(at / SIDE as f32, vec2(px as f32, px as f32) / SIDE as f32))
     }
 }
@@ -239,9 +240,12 @@ impl Icon {
     pub fn family(self) -> Family { SHEETS[self.0 as usize].0 }
     /// `ink` is the colour of text on the same ground: it tells the icon whether the ground is dark, how faint to
     /// be, and dresses the plain ones.
-    pub fn paint(self, p: &Painter, at: Pos2, size: f32, _on: bool, ink: Color32) { self.show(p, at, size, ink, None) }
+    pub fn paint(self, p: &Painter, at: Pos2, size: f32, _on: bool, ink: Color32) { self.show(p, at, size, ink, self.family(), None) }
     /// Moves when the pointer comes over `r` and when it is pressed.
-    pub fn live(self, p: &Painter, r: &Response, at: Pos2, size: f32, _on: bool, ink: Color32) {
+    pub fn live(self, p: &Painter, r: &Response, at: Pos2, size: f32, _on: bool, ink: Color32) { self.move_as(self.family(), p, r, at, size, ink) }
+    /// The same in the ink of its button alone, for a ground that is coloured itself.
+    pub fn live_plain(self, p: &Painter, r: &Response, at: Pos2, size: f32, ink: Color32) { self.move_as(Family::Plain, p, r, at, size, ink) }
+    fn move_as(self, family: Family, p: &Painter, r: &Response, at: Pos2, size: f32, ink: Color32) {
         let ctx = p.ctx();
         let (hot, now) = (r.hovered() && r.enabled(), ctx.input(|i| i.time));
         let id = r.id.with("motion");
@@ -251,20 +255,20 @@ impl Icon {
         if hot != was || start == now { ctx.data_mut(|d| d.insert_temp(id, (hot, start))); }
         let t = now - start;
         if t < long { ctx.request_repaint(); }
-        self.show(p, at, size, ink, (t < long).then_some((id, t as f32)));
+        self.show(p, at, size, ink, family, (t < long).then_some((id, t as f32)));
     }
-    fn show(self, p: &Painter, at: Pos2, size: f32, ink: Color32, t: Option<(Id, f32)>) {
+    fn show(self, p: &Painter, at: Pos2, size: f32, ink: Color32, family: Family, t: Option<(Id, f32)>) {
         // One picture per window context, so that a second context never borrows a handle of the first.
         let book = p.ctx().data_mut(|d| d.get_temp_mut_or_default::<std::sync::Arc<egui::mutex::Mutex<Book>>>(Id::unique("icon-sheets")).clone());
         let k = p.pixels_per_point();
         let px = (size * (24.0 + 2.0 * ROOM) / 24.0 * k).round().clamp(8.0, 320.0) as u32;
         let [r, g, b, a] = ink.to_srgba_unmultiplied();
         let dark = r as u32 * 3 + g as u32 * 6 + b as u32 > 1280;
-        let (tex, uv) = book.lock().cell(p.ctx(), (self, px, dark, t.map(|t| t.0)), t.map(|t| t.1));
+        let (tex, uv) = book.lock().cell(p.ctx(), (self, family, px, dark, t.map(|t| t.0)), t.map(|t| t.1));
         let side = px as f32 / k;
         let q = at - vec2(side, side) * 0.5;
         let q = pos2((q.x * k).round() / k, (q.y * k).round() / k);
-        p.image(tex, Rect::from_min_size(q, vec2(side, side)), uv, if self.family() == Family::Plain { ink } else { Color32::from_white_alpha(a) });
+        p.image(tex, Rect::from_min_size(q, vec2(side, side)), uv, if family == Family::Plain { ink } else { Color32::from_white_alpha(a) });
     }
 }
 

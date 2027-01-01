@@ -13,7 +13,7 @@ pub struct Preferences{
  pub learn_open:bool,pub show_bones:bool,pub show_grid:bool,pub snap:bool,pub fps:u32,
 }
 impl Default for Preferences{
- fn default()->Self{Self{version:VERSION,dark:true,vi:false,reduce_motion:false,timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,inspector_width:264.,timeline_label_width:197.,learn_width:230.,learn_open:false,show_bones:true,show_grid:true,snap:true,fps:30}}
+ fn default()->Self{Self{version:VERSION,dark:true,vi:false,reduce_motion:false,timeline_h:220.,timeline_collapsed:false,inspector_split:0.55,inspector_width:264.,timeline_label_width:197.,learn_width:290.,learn_open:false,show_bones:true,show_grid:true,snap:true,fps:30}}
 }
 impl Preferences{
  fn normalize(mut self)->Self{

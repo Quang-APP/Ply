@@ -1,8 +1,35 @@
 # Learn: practical editor curriculum
 
-Ply Learn teaches an actual editor task at a time. The two guided projects start with an empty document; import supplied artist-authored art as separate aligned PNG-like layers, create and name bones in Setup, bind slots, create a two-second animation with actual keys, preview, save and export. The five-joint perched Owl is the beginner cutout rig; the 15-joint Klea is a larger humanoid rig. Neither imports the reference skeleton or animation. Finished reference copies are optional and do not replace or complete the learner's project. The exercises teach rigid cutout construction first; mesh weights and constraints belong in the later labs.
+Learn (F2) opens with **Bring Pip to life**: one character, ten lessons, one
+project that the learner keeps.
 
-The course keeps the old lesson identifiers, but previous completion records are preserved as study history rather than proof of the new tasks. Study tasks are explicitly marked; software checks are evidence of editor operations, not aesthetic judgment. In real production, motion and drawing quality still require visual review. Do not bake dense keys just to pass an exercise.
+| Lesson | What is made | What it teaches |
+|---|---|---|
+| pip-meet | nothing yet | Setup and Animate, moving around the view |
+| pip-bones | the arm bones | a joint is where a bone starts; parent and child |
+| pip-idle | Idle, 2 s loop | breathing, late head, a loop without a jump |
+| pip-sway | hat and scarf | things that hang come late, and by themselves |
+| pip-walk | Walk, contact poses | arms against legs, mirrored half, low when the foot lands |
+| pip-walk2 | Walk, passing poses | tall on one leg, the knee that bends |
+| pip-run | Run | both feet off the ground, lean, landing on a bent knee |
+| pip-jump | Jump | down before up, one long line, tuck, soft landing |
+| pip-attack | Attack | wind up, hold, strike in few frames, follow through, the "hit" event |
+| pip-godot | a playable Pip | sending to Godot and a short script that picks the clip |
+
+Each step shows the pose to reach as a shadow on the canvas, looks at the real
+project to see that it is done, and notices when it is undone. Every lesson
+starts with two small moving figures, one wrong and one right. **Do it for me**
+makes a single step. A lesson can start from the learner's own Pip or from one
+where the lessons before are finished. Progress is kept per lesson.
+
+The texts are in `src/ui/course/pip_plan.rs`, what counts as done in
+`src/ui/course/pip.rs`. `assets/course/Pip.ply` is built by
+`cargo run --example make_pip`. Pip is original art made for this course.
+
+Below it, folded away, are two guided rig builds and 52 short exercises, one for
+each tool. They kept their identifiers, so progress made earlier is still there.
+The exercises check what was done in the editor; whether a motion looks good is
+still for the eye.
 
 ## Sources and design decisions
 
@@ -18,7 +45,7 @@ The course keeps the old lesson identifiers, but previous completion records are
 |---|---|---|
 | view | Pan, fit, animate, return Setup | Sequential real view changes, not reading a diagram |
 | parts | Hide and restore front-thigh | Actual named layer visibility |
-| smock | Open linked manifest and Assets | Requires real external Smock project |
+| smock | Open linked manifest and Images | Requires real external Smock project |
 | pivot | Draw joint from marked endpoints | Validate parent and geometry |
 | parent | Draw second joint under existing parent | Reject wrong hierarchy/pivot |
 | bind | Bind Upper arm plate and Forearm plate | Exact named slots and bones; preserve position |
@@ -65,7 +92,7 @@ copy for experiments and Undo before a destructive edit.
 | Slots and skins | parts, slot-motion, swap, skin, skinset, skin-create | Setup slot eye and Tint; base attachment; alternate image; skin overrides, set component order, activate/default, delete unused skin |
 | Mesh topology | mesh-create, mesh-outline, mesh | M, Auto-fit mesh, O manual outline, Enter, Create grid mesh, 1 Move, 2 Insert, 3 Remove, confirm topology replacement |
 | Weight/deform | weights, weight-paint, deform | W Inspect/Paint/Erase, choose bone, strength/radius, Auto weight, Smooth weights, Bind to slot, Set normalized weight; Animate M drag a vertex, K key mesh, Reset deform |
-| Constraints | constraint-create, ik, path-clip-create, path, closedpath, clip, transform | Constraints + Two-bone IK / Flexible IK (one or two bones), bend, mix, stretch, target; Transform translate/rotate/scale mix and offset; Path points/weights/followers/closed/driver X; clipping polygon and first/last slots |
+| Constraints | constraint-create, ik, path-clip-create, path, closedpath, clip, transform | Rules + Two-bone IK / Flexible IK (one or two bones), bend, mix, stretch, target; Transform translate/rotate/scale mix and offset; Path points/weights/followers/closed/driver X; clipping polygon and first/last slots |
 | Animation and transport | keys, timing, idle, walk/flight (study), sheet-edit, event | new clip/duration, removal, Space preview, snap/fps, timeline first/previous/next/last keys, onion skin, separate event row, grouped Shift-click / drag / Delete / Undo, preview range Shift-drag |
 | Dope Sheet and curves | sheet-focus, curve, timing, sheet-edit | bone expansion, search (EN/VI), pinned-only, filter selected, zoom/footer/scroll, resize channel width, Summary all poses vs individual property, Curve graph, Bézier control handles; crowded key chooser |
 | Mixer | mix-create, transition, layer, additive, reuse | F3 create/select/remove preset, ordered layers, Override/Additive, masks and weights; start/end/fade-in/out/rate/phase; directional points and XY pad; use actual authored demos to inspect, no dense pose bake |

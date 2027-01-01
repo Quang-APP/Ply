@@ -462,6 +462,16 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32,view:&mut Tim
  if !moved{view.cache=Some(cache);}
 }
 /// Copy, paste and turning a pose around. The same rows stand behind the button and the right click.
+/// A speed with a small drawing of it: time to the right, the way covered upwards.
+fn speed_row(ui:&mut Ui,v:ply::clips::Speed)->egui::Response{
+ let t=theme();let name=tr(super::editor::speed_name(v));let (r,resp)=ui.allocate_exact_size(vec2(ui.available_width(),27.),egui::Sense::click());
+ if resp.hovered()||resp.has_focus(){ui.painter().rect_filled(r,7.,t.hover);}
+ let mut k=Key::new(0.,0.);v.set(&mut k);let b=Rect::from_center_size(r.left_center()+vec2(17.,0.),vec2(17.,12.));
+ let pts:Vec<_>=if v==ply::clips::Speed::Hold{vec![b.left_bottom(),b.right_bottom(),b.right_top()]}else{(0..=14).map(|i|{let x=i as f32/14.;let y=if k.interpolation==Interpolation::Bezier{bezier(k.curve,x)}else{x};pos2(b.left()+b.width()*x,b.bottom()-b.height()*y)}).collect()};
+ let on=resp.enabled();ui.painter().add(egui::Shape::line(pts,Stroke::new(1.8,if on{t.time()}else{t.dim})));
+ ui.painter().text(pos2(r.left()+33.,r.center().y),Align2::LEFT_CENTER,name,font(13.),if on{t.text}else{t.dim});
+ resp.widget_info(||egui::WidgetInfo::labeled(egui::Role::Button,on,name));resp
+}
 fn keys_menu(e:&mut Editor,ui:&mut Ui){
  use ply::clips::Flip;
  let can=e.mode==Mode::Animate&&e.anim.is_some();let some=!e.selected_keys.is_empty();let n=e.copied();
@@ -475,6 +485,9 @@ fn keys_menu(e:&mut Editor,ui:&mut Ui){
   rule(ui);
   if menu_row(ui,tr("Swap left and right in this pose"),"",Some(icons::FLIP)).clicked(){ui.close();e.turn_pose(Flip::Swap);}
   if menu_row(ui,tr("Mirror this pose"),"",Some(icons::FLIP)).clicked(){ui.close();e.turn_pose(Flip::Mirror);}
+  rule(ui);
+  note(ui,if some{tr("From the chosen keys to the next")}else{tr("From the keys at the playhead to the next")});
+  for v in ply::clips::Speed::ALL{if speed_row(ui,v).clicked(){ui.close();e.speed_keys(v);}}
   rule(ui);
   if menu_row(ui,tr("Choose all keys"),"Ctrl A",Some(icons::MARQUEE)).clicked(){ui.close();e.choose_all_keys();}
   ui.add_enabled_ui(some,|ui|if menu_row(ui,tr("Delete chosen keys"),"Del",Some(icons::TRASH)).clicked(){ui.close();e.delete();});
@@ -624,7 +637,7 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect,ctx:&Context){
  if ctx.input(|i|i.pointer.any_released())&&e.timeline_drag.take().is_some(){e.finish_gesture();}
  let footer=Rect::from_min_max(pos2(r.left(),r.bottom()-26.),r.max);
  ui.painter().rect_filled(footer,0.,t.panel);ui.painter().hline(footer.x_range(),footer.top(),Stroke::new(1.,t.line));
- let text=if e.status.is_empty(){if e.mode==Mode::Setup{tr("Setup · rest pose")}else{tr("Animate · edits key the playhead")}}else{&e.status};
+ let text=if e.status.is_empty(){if e.mode==Mode::Setup{tr("Setup · rest pose")}else{tr("Drag a part to turn it · hold Shift to move it")}}else{&e.status};
  let controls=Rect::from_min_max(pos2(footer.right()-125.,footer.top()+2.),footer.right_bottom());
  let range=Rect::from_min_max(pos2((footer.left()+footer.width()*0.43).min(controls.left()-70.),footer.top()+6.),pos2(controls.left()-9.,footer.bottom()-5.));
  let status=Rect::from_min_max(footer.min,pos2(range.left()-8.,footer.bottom()));

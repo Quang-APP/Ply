@@ -6,6 +6,7 @@ notice. Klea is the licensed default sample; the legacy original technical puppe
 - Bricolage Grotesque typefaces: SIL Open Font License 1.1, see
   `assets/fonts/OFL-Bricolage.txt`. Font files match the Smock design assets.
 - The icons are our own, drawn in `tools/sheets.py` for Ply and Smock alike.
+- Pip, the wizard of the course, is our own art (`assets/course/pip`).
 - Rust libraries are recorded in Cargo.lock and carry their own upstream
   licenses (egui/eframe, glam, serde, image, rfd, tiny-skia and dependencies).
   Their license terms are unaffected by Ply's private source status.

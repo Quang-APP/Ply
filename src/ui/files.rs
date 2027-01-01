@@ -279,6 +279,7 @@ impl Editor {
         });
     }
     pub(super) fn in_game(&mut self, home: ply::godot::Home, sent: ply::godot::Sent) {
+        self.sent_epoch += 1;
         if self.project.godot.as_ref() != Some(&home) { let h = home.clone(); self.edit(false, |p| { p.godot = Some(h); Ok(()) }); }
         self.course_export_kinds[0] = self.course_export_kinds[0].wrapping_add(1);
         self.course_export_epoch = self.course_export_epoch.wrapping_add(1);

@@ -15,6 +15,33 @@ pub enum Flip {
     Mirror,
 }
 
+/// How the figure gets from one key to the next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Speed { Even, Smooth, SlowStart, SlowEnd, Hold }
+impl Speed {
+    pub const ALL: [Speed; 5] = [Speed::Smooth, Speed::SlowStart, Speed::SlowEnd, Speed::Even, Speed::Hold];
+    fn how(self) -> (Interpolation, Option<[f32; 4]>) {
+        match self {
+            Speed::Even => (Interpolation::Linear, None), Speed::Hold => (Interpolation::Step, None),
+            Speed::Smooth => (Interpolation::Bezier, Some([0.4, 0., 0.6, 1.])),
+            Speed::SlowStart => (Interpolation::Bezier, Some([0.55, 0., 0.9, 0.7])),
+            Speed::SlowEnd => (Interpolation::Bezier, Some([0.1, 0.3, 0.45, 1.])),
+        }
+    }
+    pub fn set(self, k: &mut Key) { let (i, c) = self.how(); k.interpolation = i; if let Some(c) = c { k.curve = c; } }
+    /// Whether a key moves about like this, however its curve was made.
+    pub fn is(self, k: &Key) -> bool {
+        let at = |u| bezier(k.curve, u);
+        match (self, k.interpolation) {
+            (Speed::Even, Interpolation::Linear) | (Speed::Hold, Interpolation::Step) => true,
+            (Speed::Smooth, Interpolation::Bezier) => at(0.9) > 0.92,
+            (Speed::SlowStart, Interpolation::Bezier) => at(0.25) < 0.2 && at(0.75) < 0.76,
+            (Speed::SlowEnd, Interpolation::Bezier) => at(0.25) > 0.3 && at(0.75) > 0.8,
+            _ => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 enum What {
     /// The bone's offset from its rest place has two parts that turn together, so the other one comes along.
@@ -358,4 +385,9 @@ mod tests {
         assert_eq!(b.track("r", Property::Rotation).unwrap().sample(0.5), Some(2.5));
         assert_eq!(b.track("l", Property::Rotation).unwrap().sample(0.5), Some(-2.));
     }
+}
+#[cfg(test)]
+#[test]
+fn each_speed_knows_itself() {
+    for s in Speed::ALL { let mut k = Key::new(0., 0.); s.set(&mut k); assert!(s.is(&k), "{s:?}"); for o in [Speed::SlowStart, Speed::SlowEnd, Speed::Even, Speed::Hold] { assert!(o == s || !o.is(&k), "{s:?} taken for {o:?}"); } }
 }

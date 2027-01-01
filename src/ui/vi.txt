@@ -20,7 +20,7 @@ All bones|Mọi xương
 All pictures of this project and their line to Smock|Mọi ảnh trong dự án và đường nối với Smock
 All pose keys · click or drag a pose · events are separate|Mọi key pose · nhấn hoặc kéo pose · sự kiện tách riêng
 Anchor|Điểm neo
-Animate · edits key the playhead|Hoạt ảnh · chỉnh sửa tạo key tại đầu đọc
+Drag a part to turn it · hold Shift to move it|Kéo một phần để xoay · giữ Shift để di chuyển
 Animate|Hoạt ảnh
 Animation mixer|Phối hoạt ảnh
 Appearance|Giao diện
@@ -391,7 +391,7 @@ Setup · rest pose|Thiết lập · tư thế gốc
 Setup|Thiết lập
 Shared texture|Ảnh dùng chung
 Shift-click to select multiple|Giữ Shift và nhấn để chọn nhiều keyframe
-Short lessons, each with something to move.|Bài ngắn, bài nào cũng có thứ để tự tay làm.
+Ten lessons: a little wizard learns to walk, run, jump and fight.|Mười bài: một phù thủy nhỏ học đi, chạy, nhảy và đánh.
 Show bones|Hiện xương
 Show graph|Hiện đồ thị
 Show grid|Hiện lưới
@@ -580,3 +580,13 @@ Choose a folder|Chọn thư mục
 Saved|Đã lưu
 frames|khung
 Where should the pictures go?|Lưu hình vào đâu?
+No key here. Choose some keys, or go to one.|Ở đây không có key nào. Chọn vài key, hoặc tới chỗ có key.
+From the chosen keys to the next|Từ các key đang chọn tới key sau
+From the keys at the playhead to the next|Từ các key tại kim thời gian tới key sau
+Even|Đều
+Smooth|Mượt hai đầu
+Slow start|Chậm lúc đầu
+Slow end|Chậm lúc cuối
+Hold|Giữ yên tới key sau
+First / last frame|Khung đầu / cuối
+One frame back / on|Lùi / tiến một khung

@@ -96,6 +96,11 @@ are optional and retained only as explicit local refresh references.
    button on the sheet. Ply finds the other side by name: Arm L and Arm R, left
    and right, near and far, front and back, the Vietnamese words, or Hand and
    Hand 2.
+   Right-click between two keys to choose how the part travels: even, smooth, slow
+   start, slow end or hold. **Home** and **End** jump to the ends of the clip, the
+   left and right arrows go one frame.
+   Drag an elbow or a knee and the bone above it turns; hold **Shift** to move a
+   part instead.
    Select a slot in Animate and toggle visibility, change tint, switch
    attachment or move draw order to key those properties. The first edit
    after time zero automatically records the starting value; K records the
@@ -206,13 +211,15 @@ layout, accessibility and visual QA. Third-party art/font notices in
 ## Integrated learning course
 
 Press **F2** or choose **Learn animation**. The dock stays beside the real editor.
-Start with a five-joint Owl rig (private artist pack) and then a 15-joint Klea
-humanoid. Import separated artwork into a blank project, draw and name bones,
-bind actual layers, key a two-second clip, preview, save and export. Finished
-artist references are separate from your own rig. The 46 core bilingual skill labs and six optional artist studies
-cover the rest of the editor, including detailed Dope Sheet editing, skin and
-constraint creation, mesh topology and weight painting, mixer presets, Smock
-refresh and all three export types. [Course coverage and references](COURSE.md).
+**Bring Pip to life** comes first: ten lessons around one little wizard. You give
+him arm bones, then make him breathe, walk, run, jump and attack, and in the last
+lesson he runs in your Godot project, with a script to copy. The shadow on the
+canvas shows the pose to reach; **Do it for me** makes one step for you. Go on
+with your own Pip, or start any lesson from a finished one.
+
+**Single exercises for every tool** is folded below: two guided rig builds and 52
+short exercises for the timeline, skins, rules, meshes, weights, the mixer,
+Smock links and every export. [Course coverage and references](COURSE.md).
 
 The course observes real document changes and the selected editor state. Study
 lessons are labeled as observation; they do not prove artistic mastery. Old

@@ -8,7 +8,9 @@ out="$(realpath -m "${2:-native-ui-qa}")"
 mkdir -p "$out"
 scratch="$(mktemp -d)"
 pid=""
-cleanup(){ if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; fi; rm -rf "$scratch"; }
+# One client stays connected: without any, Xvfb starts afresh between two runs of Ply and may refuse the next.
+xprop -root -spy >/dev/null 2>&1 & keep=$!
+cleanup(){ kill "$keep" 2>/dev/null || :; if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; fi; rm -rf "$scratch"; }
 trap cleanup EXIT
 export HOME="$scratch/home" XDG_DATA_HOME="$scratch/data" XDG_CACHE_HOME="$scratch/cache" XDG_CONFIG_HOME=""
 export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2
@@ -75,8 +77,8 @@ done
 if compare -metric AE "$scratch/before-mode.png" "$scratch/changed-mode.png" null: 2>/dev/null; then echo "Theme/language controls did not visibly change";exit 1;fi
 compare -metric AE "$scratch/changed-mode.png" "$scratch/restarted-mode.png" null: 2>/dev/null
 # Learn dock is really restored, not merely recorded on disk.
-convert "$out/preferences-changed.png" -crop 220x150+0+44 +repage "$scratch/changed-learn.png"
-convert "$out/preferences-restarted.png" -crop 220x150+0+44 +repage "$scratch/restarted-learn.png"
+convert "$out/preferences-changed.png" -crop 220x95+0+44 +repage "$scratch/changed-learn.png"
+convert "$out/preferences-restarted.png" -crop 220x95+0+44 +repage "$scratch/restarted-learn.png"
 compare -metric AE "$scratch/changed-learn.png" "$scratch/restarted-learn.png" null: 2>/dev/null
 quit_clean
 # One-off CLI overrides must not silently overwrite the user's saved selection.

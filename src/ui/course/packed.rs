@@ -66,7 +66,7 @@ pub fn locate(e:&Editor,id:&str)->Option<Locate>{
 pub fn cue(id:&str,p:u8)->&'static str{match (id,p){
  ("artist-tail",0)=>q("Animate walk. Select tail5 / Rotation. Select the 0.40 s key; set Time (s) to 0.467.","Hoạt ảnh walk. Chọn tail5 / Góc xoay. Chọn key 0,40 giây; đặt Thời gian = 0,467."),
  ("artist-tail",_)=>q("Scrub to about 0.85 s. Compare how the tail follows the body; play through the loop seam.","Kéo đến khoảng 0,85 giây. Xem đuôi nối tiếp thân; phát qua điểm nối vòng lặp."),
- ("artist-contact",0)=>q("Setup / Constraints. Select spineboy-front-arm-ik. Set Mix to 0; inspect the hand on the horn.","Thiết lập / Ràng buộc. Chọn spineboy-front-arm-ik. Đặt Mix = 0; nhìn tay nắm sừng."),
+ ("artist-contact",0)=>q("Setup / Rules. Select spineboy-front-arm-ik. Set Mix to 0; inspect the hand on the horn.","Thiết lập / Luật. Chọn spineboy-front-arm-ik. Đặt Mix = 0; nhìn tay nắm sừng."),
  ("artist-contact",_)=>q("Restore Mix to 1. Observe the hand returning to its target.","Đặt lại Mix = 1. Quan sát tay trở lại mục tiêu."),
  ("artist-run-curve",0)=>q("Animate run. Select torso / Rotation at 0.10 s. Change its Interpolation to Linear.","Hoạt ảnh run. Chọn torso / Góc xoay tại 0,10 giây. Đổi Nội suy thành Tuyến tính."),
  ("artist-run-curve",_)=>q("Show graph. Scrub to about 0.18 s, then compare the Bézier reference.","Hiện đồ thị. Kéo tới khoảng 0,18 giây rồi so với tham khảo Bézier."),

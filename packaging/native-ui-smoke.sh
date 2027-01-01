@@ -12,7 +12,9 @@ export XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME=
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2
 pid=""
-cleanup(){ if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; fi; rm -rf "$home"; }
+# One client stays connected: without any, Xvfb starts afresh between two runs of Ply and may refuse the next.
+xprop -root -spy >/dev/null 2>&1 & keep=$!
+cleanup(){ kill "$keep" 2>/dev/null || :; if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; fi; rm -rf "$home"; }
 trap cleanup EXIT
 # A picture once nothing moves any more: a busy machine needs longer for the same fade.
 still() {

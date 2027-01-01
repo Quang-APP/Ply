@@ -47,6 +47,12 @@ fn touch(e:&Editor,v:&View,p:Pos2)->Option<(Selection,Part)>{
  }
  hit_slot(e,v,p).map(|id|(Selection::Slot(id),Part::Art))
 }
+/// A joint is the end of the bone above it: an elbow that is pulled turns the upper arm, a neck leans the chest.
+fn above_joint(e:&Editor,v:&View,p:Pos2,hit:&Selection,part:Part,shift:bool)->Option<Selection>{
+ let Selection::Bone(id)=hit else{return None};let &i=e.rig.by_id.get(id)?;let up=&e.project.scene.bones[e.rig.parent[i]?];
+ let close=part==Part::Joint||v.screen(e.pose.world[i].translation).distance(p)<7.;
+ (close&&!shift&&up.length>0.&&!is_goal(e,id)).then(||Selection::Bone(up.id.clone()))
+}
 fn is_goal(e:&Editor,id:&str)->bool{let s=&e.project.scene;s.constraints.iter().any(|c|c.target==id)||s.live_ik.iter().any(|c|c.target==id)||s.imported_rig.iter().flat_map(|r|r.ik.iter()).any(|c|c.target==id)}
 fn ends(p:&ply::document::Project,id:&str)->Option<(GVec,GVec)>{
  let rig=RigMap::new(&p.scene.bones).ok()?;let &i=rig.by_id.get(id)?;let m=rig.evaluate(&p.scene,None,0.,false).world[i];
@@ -287,12 +293,13 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
     Some((hit,part))=>{
      if e.anim.is_none(){e.dialog=Some(super::editor::Dialog::Animation);e.draft_name="Idle".into();e.draft_duration=2.;}
      else{
-      e.set_selection(hit);if let Some(id)=e.selected_bone(){if let Some(&i)=e.rig.by_id.get(&id){
+      let above=above_joint(e,&v,p,&hit,part,ui.ctx().input(|i|i.modifiers.shift));let pulled=above.is_some();
+      e.set_selection(above.unwrap_or(hit));if let Some(id)=e.selected_bone(){if let Some(&i)=e.rig.by_id.get(&id){
        let original=e.bone_transform(&id).unwrap();let parent=e.rig.parent[i].map(|p|e.pose.world[p]).unwrap_or(Affine2::IDENTITY);let pivot=e.pose.world[i].translation;
        let shift=ui.ctx().input(|i|i.modifiers.shift);let bone=&e.project.scene.bones[i];
        let goal=is_goal(e,&id);
-       // Turning is what limbs do. The root, the goal of an IK and a joint held by its dot are moved.
-       let tool=if goal||shift||bone.length<=0.||part==Part::Joint||v.screen(pivot).distance(p)<7.{Tool::Move}else{Tool::Rotate};
+       // Turning is what limbs do. The root and the goal of an IK are moved, and anything else with Shift.
+       let tool=if goal||shift||bone.length<=0.||!pulled&&(part==Part::Joint||v.screen(pivot).distance(p)<7.){Tool::Move}else{Tool::Rotate};
        if parent.matrix2.determinant().abs()>1e-6{e.playing=false;e.begin_gesture();e.canvas_drag=Some(CanvasDrag::Transform{kind:EditTarget::Bone,id,tool,start:w,original,parent,pivot,turned:0.,last:w});}
       }}
      }
@@ -375,13 +382,18 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
  }
  e.ensure_pose();e.ensure_mesh_preview();
  let over=ui.ctx().input(|i|i.pointer.hover_pos()).filter(|q|resp.hovered()&&ui.is_enabled()&&!cursor_in_overlay&&r.contains(*q));
- e.hover=if e.canvas_drag.is_some()||e.playing||!matches!(e.tool,Tool::Select|Tool::Move|Tool::Rotate){None}else{over.and_then(|q|touch(e,&v,q))};
+ e.hover=if e.canvas_drag.is_some()||e.playing||!matches!(e.tool,Tool::Select|Tool::Move|Tool::Rotate){None}else{over.and_then(|q|touch(e,&v,q).map(|(hit,part)|{let up=if e.mode==Mode::Animate&&e.tool==Tool::Select{above_joint(e,&v,q,&hit,part,ui.ctx().input(|i|i.modifiers.shift))}else{None};match up{Some(b)=>(b,Part::Shaft),None=>(hit,part)}}))};
  if let Some(q)=over{use egui::CursorIcon as C;let i=match (&e.canvas_drag,&e.hover,e.tool){
   (Some(CanvasDrag::Pan{..}),..)=>C::Grabbing,(Some(CanvasDrag::Transform{tool:Tool::Rotate,..}),..)=>C::Grabbing,(Some(_),..)=>C::Default,
   (_,_,Tool::Pan)=>C::Grab,(_,_,Tool::Bone)=>C::Crosshair,(_,Some((_,Part::Joint|Part::Tip)),Tool::Select)=>C::Move,
   (_,Some(_),Tool::Select)=>C::PointingHand,(_,None,Tool::Select)=>C::Default,_=>C::Default};let _=q;if i!=C::Default{ui.ctx().set_cursor_icon(i);}}
  let p=ui.painter().with_clip_rect(r);draw_grid(e,&p,r,&v);
  if let Some(status)=e.preview_status(){p.text(r.center(),egui::Align2::CENTER_CENTER,status,font(13.),theme().dim);return}
+ if let Some(g)=&e.ghost{if e.mode==Mode::Animate&&!e.playing{
+  let t=theme();let y=v.screen(GVec::new(0.,super::course::pip::GROUND)).y;p.hline(r.x_range(),y,Stroke::new(1.,t.line));
+  let colors=if t.dark{[Color32::from_rgb(45,104,97),Color32::from_rgb(66,148,138)]}else{[Color32::from_rgb(163,214,207),Color32::from_rgb(112,184,174)]};
+  for (tex,pos,uv,tri,near) in g.parts.iter(){let color=colors[*near as usize];let mut m=egui::Mesh::with_texture(*tex);m.vertices.extend(pos.iter().zip(uv).map(|(&q,&u)|egui::epaint::Vertex{pos:v.screen(q),uv:pos2(u.x,u.y),color}));m.indices.extend_from_slice(tri);p.add(egui::Shape::mesh(m));}
+ }}
  if e.onion&&e.mode==Mode::Animate&&!e.playing{
   if e.onion_cache.as_ref().is_none_or(|(epoch,_,_)|*epoch!=e.pose_epoch){
    let (_,mut prev,mut next)=e.onion_cache.take().unwrap_or_else(||(0,e.draw.clone(),e.draw.clone()));if let Some(a)=e.current_animation(){let dt=1./e.fps.max(1)as f32;let pa=e.rig.evaluate(&e.project.scene,Some(a),(e.time-dt).clamp(0.,a.duration),false);let pb=e.rig.evaluate(&e.project.scene,Some(a),(e.time+dt).clamp(0.,a.duration),false);prev.deform(&e.project.scene,&pa);next.deform(&e.project.scene,&pb);e.onion_cache=Some((e.pose_epoch,prev,next));}
