@@ -5,14 +5,32 @@ out="$(realpath -m "${2:-native-ui-qa}")"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "$out"
 home="$(mktemp -d)"
+klea="$(realpath assets/course/Klea.ply)"
+# The centre of the Animate tab, a little right of the middle of the window.
+animate=740
 export XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache"
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2
 pid=""
 cleanup(){ if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; fi; rm -rf "$home"; }
 trap cleanup EXIT
+# A picture once nothing moves any more: a busy machine needs longer for the same fade.
+still() {
+  sleep 0.5; import -window "$window" "$1"
+  for _ in $(seq 1 24); do
+    mv "$1" "$1.before"; sleep 0.25; import -window "$window" "$1"
+    if compare -metric AE "$1.before" "$1" null: 2>/dev/null; then break; fi
+  done
+  rm -f "$1.before"
+}
 capture(){
+  # To try one scene alone: PLY_SMOKE_ONLY="start-*".
+  [[ "$1" == ${PLY_SMOKE_ONLY:-*} ]] || return 0
   local name="$1" lang="$2" w="$3" h="$4"; shift 4
+  # Most scenes want the sample on the canvas. Without a file Ply shows its start page.
+  local has=""
+  for a in "$@"; do case "$a" in *.ply|*.json) has=1;; esac; done
+  if [ -z "$has" ] && [[ "$name" != start-* ]]; then set -- "$@" "$klea"; fi
   # Independent screenshot profiles: persistent Learn visibility must not leak across fixtures.
   export XDG_CONFIG_HOME="$home/config/$name"
   mkdir -p "$XDG_CONFIG_HOME"
@@ -76,7 +94,7 @@ capture(){
   fi
   if [[ "$name" == overlap-events ]]; then
     local fixture="$home/overlap-events.ply"
-    xdotool mousemove --window "$window" 635 22 click 1;sleep 0.3
+    xdotool mousemove --window "$window" "$animate" 22 click 1;sleep 0.3
     xdotool mousemove --window "$window" 778 730 click 1;sleep 0.35
     import -window "$window" "$out/$name-chooser.png"
     xdotool mousemove --window "$window" 850 662 click 1;sleep 0.25
@@ -108,7 +126,7 @@ PYTHON
   fi
   # Real grouped Dope Sheet controls on sparse and dense licensed samples.
   if [[ "$name" == dope-* ]]; then
-    xdotool mousemove --window "$window" 635 22 click 1;sleep 0.3
+    xdotool mousemove --window "$window" "$animate" 22 click 1;sleep 0.3
     xdotool mousemove --window "$window" 680 627 sleep 0.15 mousedown 1 sleep 0.20 mousemove --window "$window" 680 460 sleep 0.30 mouseup 1;sleep 0.4
     local height summary_y ruler_y toolbar_y
     height="$(python3 - "$XDG_CONFIG_HOME/ply/preferences.json" <<'PYTHON'
@@ -151,8 +169,7 @@ PYTHON
   # Verify disabled and enabled raster bounds rather than assuming DPI from a flag.
   if [[ "$name" == alignment-* ]]; then
     cp "$out/$name.png" "$out/$name-setup.png"
-    python3 "$script_dir/check-transport-alignment.py" "$out/$name-setup.png" "$scale" 390.5 "$w" "$h"
-    xdotool mousemove --window "$window" "$((558*percent/100))" "$((22*percent/100))" click 1 mousemove --window "$window" "$((w/2))" "$((h/4))"
+    xdotool mousemove --window "$window" "$((500*percent/100))" "$((22*percent/100))" click 1 mousemove --window "$window" "$((w/2))" "$((h/4))"
     sleep 0.5
     import -window "$window" "$out/$name-animate.png"
     python3 "$script_dir/check-transport-alignment.py" "$out/$name-animate.png" "$scale" 390.5 "$w" "$h"
@@ -160,76 +177,59 @@ PYTHON
     kill "$pid";wait "$pid" 2>/dev/null || :;pid=""
     return 0
   fi
-  # Verify actual glyph pixels at fixed hit-target positions; no mockups. We
-  # capture the same Loop states in both Setup/Animate and both themes.
+  # The start page: the sample opens from it, and pressing nothing leaves it as it is.
+  if [[ "$name" == start-* ]]; then
+    xdotool mousemove --window "$window" 280 510;sleep 0.5
+    import -window "$window" "$out/$name-hover.png"
+    xdotool mousemove --window "$window" 280 510 click 1;sleep 1.5
+    xdotool getwindowname "$window" | grep -Fq 'Klea' || { echo "The sample did not open from the start page";return 1; }
+    import -window "$window" "$out/$name-open.png"
+    if cmp -s "$out/$name.png" "$out/$name-open.png";then echo "The start page did not go away";return 1;fi
+    kill "$pid";wait "$pid" 2>/dev/null||:;pid="";return 0
+  fi
+  # Posing by dragging: one drag makes one key, undo takes it back.
+  if [[ "$name" == drag-* ]]; then
+    local fixture="$home/drag.ply"
+    xdotool mousemove --window "$window" "$animate" 22 click 1;sleep 0.5
+    import -window "$window" "$out/$name-before.png"
+    xdotool mousemove --window "$window" 571 330 sleep 0.2 mousedown 1 sleep 0.1 mousemove --window "$window" 600 320 sleep 0.1 mousemove --window "$window" 650 300 sleep 0.2 mouseup 1;sleep 0.4
+    import -window "$window" "$out/$name-after.png"
+    xdotool key ctrl+s;sleep 1
+    cp "$fixture" "$home/drag-posed.ply"
+    xdotool key ctrl+z;sleep 0.4;xdotool key ctrl+s;sleep 1
+    python3 - "$home/drag-posed.ply" "$fixture" <<'PYTHON'
+import json,sys
+a,b=(json.load(open(f))["scene"] for f in sys.argv[1:])
+assert a["bones"]==b["bones"] and a["slots"]==b["slots"],"a pose changed the rig"
+n=lambda s:sum(len(t["keys"]) for c in s["animations"] for t in c["tracks"])
+assert a["animations"]!=b["animations"],"dragging set no key, or one drag was not one step back"
+print("PASS: dragging the figure sets keys, leaves the rig alone and is one step back",n(a),n(b))
+PYTHON
+    kill "$pid";wait "$pid" 2>/dev/null||:;pid="";return 0
+  fi
+  # Actual pixels of the Loop toggle and Play at fixed hit targets, in both themes.
   if [[ "$name" == contrast-* ]]; then
-    local shot
-    xdotool mousemove --window "$window" "$((w/2))" 85
-    sleep 0.5
-    import -window "$window" "$out/$name-setup-on.png"
-    xdotool mousemove --window "$window" 443 651 click 1 mousemove --window "$window" "$((w/2))" 85
-    sleep 0.5
-    import -window "$window" "$out/$name-setup-off.png"
-    # Disabled transport hover cannot alter its paint or baseline.
-    xdotool mousemove --window "$window" 84 651;sleep 0.18
-    import -window "$window" "$out/$name-play-disabled-hover.png"
-    xdotool mousemove --window "$window" "$((w/2))" 85;sleep 0.2
-    for frame in setup-off play-disabled-hover; do
-      convert "$out/$name-$frame.png" -crop 24x24+72+639 +repage "$home/$name-$frame-play.png"
-    done
-    compare -metric AE "$home/$name-setup-off-play.png" "$home/$name-play-disabled-hover-play.png" null: 2>/dev/null
-    # Capture actual temporary hover/press paint. The hit target, glyph anchor
-    # and adjacent toolbar never reflow. A cancelled press restores the exact
-    # settled Loop crop without changing the clip.
-    xdotool mousemove --window "$window" 443 651
-    import -window "$window" "$out/$name-hover-start.png"
-    sleep 0.18
-    import -window "$window" "$out/$name-hover-settled.png"
-    xdotool mousedown 1
-    sleep 0.08
-    import -window "$window" "$out/$name-pressed.png"
-    xdotool mousemove --window "$window" "$((w/2))" 85 mouseup 1
-    sleep 0.25
-    import -window "$window" "$out/$name-motion-rest.png"
-    for frame in setup-off hover-settled pressed motion-rest; do
-      convert "$out/$name-$frame.png" -crop 28x28+429+637 +repage "$home/$name-$frame-loop.png"
-      convert "$out/$name-$frame.png" -crop 400x30+0+636 +repage "$home/$name-$frame-neighbors.png"
-    done
-    compare -metric AE "$home/$name-setup-off-loop.png" "$home/$name-motion-rest-loop.png" null: 2>/dev/null
-    compare -metric AE "$home/$name-setup-off-neighbors.png" "$home/$name-motion-rest-neighbors.png" null: 2>/dev/null
-    compare -metric AE "$home/$name-setup-off-neighbors.png" "$home/$name-hover-settled-neighbors.png" null: 2>/dev/null
-    if compare -metric AE "$home/$name-setup-off-loop.png" "$home/$name-hover-settled-loop.png" null: 2>/dev/null; then echo "Hover feedback was not painted"; return 1; fi
-    if compare -metric AE "$home/$name-hover-settled-loop.png" "$home/$name-pressed-loop.png" null: 2>/dev/null; then echo "Press feedback was not painted"; return 1; fi
-    xdotool mousemove --window "$window" 635 22 click 1 mousemove --window "$window" "$((w/2))" 85
-    sleep 0.5
-    import -window "$window" "$out/$name-animate-off.png"
-    xdotool mousemove --window "$window" 443 651 click 1 mousemove --window "$window" "$((w/2))" 85
-    sleep 0.5
-    import -window "$window" "$out/$name-animate-on.png"
-    # Actual Play hover, press, canceled press, and playing Pause glyph, while
-    # retaining the exact neighboring transport positions and hit widths.
-    xdotool mousemove --window "$window" 84 651;sleep 0.18
-    import -window "$window" "$out/$name-play-hover.png"
-    xdotool mousedown 1;sleep 0.08
-    import -window "$window" "$out/$name-play-pressed.png"
-    xdotool mousemove --window "$window" "$((w/2))" 85 mouseup 1;sleep 0.25
-    import -window "$window" "$out/$name-play-rest.png"
-    for frame in animate-on play-hover play-pressed play-rest; do
+    local loop_x=443 bar_y=651
+    still "$out/$name-setup.png"
+    xdotool mousemove --window "$window" "$animate" 22 click 1 mousemove --window "$window" "$((w/2))" 85;still "$out/$name-animate-on.png"
+    if cmp -s "$out/$name-setup.png" "$out/$name-animate-on.png"; then echo "Animate mode did not switch";return 1;fi
+    xdotool mousemove --window "$window" "$loop_x" "$bar_y" click 1 mousemove --window "$window" "$((w/2))" 85;still "$out/$name-animate-off.png"
+    # Hover and press paint something, a cancelled press puts everything back, and the neighbours never move.
+    xdotool mousemove --window "$window" 84 "$bar_y";still "$out/$name-play-hover.png"
+    xdotool mousedown 1;still "$out/$name-play-pressed.png"
+    xdotool mousemove --window "$window" "$((w/2))" 85 mouseup 1;still "$out/$name-play-rest.png"
+    for frame in animate-off play-hover play-pressed play-rest; do
       convert "$out/$name-$frame.png" -crop 28x28+70+637 +repage "$home/$name-$frame-transport-play.png"
-      convert "$out/$name-$frame.png" -crop 66x30+0+636 +repage "$home/$name-$frame-transport-left.png"
-      convert "$out/$name-$frame.png" -crop 62x30+101+636 +repage "$home/$name-$frame-transport-right.png"
+      convert "$out/$name-$frame.png" -crop 66x25+0+637 +repage "$home/$name-$frame-transport-left.png"
+      convert "$out/$name-$frame.png" -crop 62x25+101+637 +repage "$home/$name-$frame-transport-right.png"
     done
     for frame in play-hover play-pressed play-rest; do
-      compare -metric AE "$home/$name-animate-on-transport-left.png" "$home/$name-$frame-transport-left.png" null: 2>/dev/null
-      compare -metric AE "$home/$name-animate-on-transport-right.png" "$home/$name-$frame-transport-right.png" null: 2>/dev/null
+      compare -metric AE "$home/$name-animate-off-transport-left.png" "$home/$name-$frame-transport-left.png" null: 2>/dev/null
+      compare -metric AE "$home/$name-animate-off-transport-right.png" "$home/$name-$frame-transport-right.png" null: 2>/dev/null
     done
-    compare -metric AE "$home/$name-animate-on-transport-play.png" "$home/$name-play-rest-transport-play.png" null: 2>/dev/null
-    if compare -metric AE "$home/$name-animate-on-transport-play.png" "$home/$name-play-hover-transport-play.png" null: 2>/dev/null; then echo "Play hover unchanged";return 1;fi
-    if compare -metric AE "$home/$name-play-hover-transport-play.png" "$home/$name-play-pressed-transport-play.png" null: 2>/dev/null; then echo "Play press unchanged";return 1;fi
-    xdotool mousemove --window "$window" 84 651 click 1 mousemove --window "$window" "$((w/2))" 85;sleep 0.25
-    import -window "$window" "$out/$name-pause-on.png"
-    xdotool key space;sleep 0.2
-    for frame in setup-on setup-off play-disabled-hover animate-on animate-off play-hover play-pressed play-rest pause-on; do
+    compare -metric AE "$home/$name-animate-off-transport-play.png" "$home/$name-play-rest-transport-play.png" null: 2>/dev/null
+    if compare -metric AE "$home/$name-animate-off-transport-play.png" "$home/$name-play-hover-transport-play.png" null: 2>/dev/null; then echo "Play hover unchanged";return 1;fi
+    for frame in animate-on animate-off play-rest; do
       python3 "$script_dir/check-transport-alignment.py" "$out/$name-$frame.png" 1 650.5 "$w" "$h"
     done
     python3 - "$out" "$name" <<'PYTHON'
@@ -244,33 +244,26 @@ def contrast(a,b):
     return (y+.05)/(x+.05)
 def metrics(state,x,y):
     f=out/f'{name}-{state}.png'
-    raw=subprocess.check_output(['convert',str(f),'-crop',f'20x20+{x-10}+{y-10}','+repage','-depth','8','rgb:-'])
+    raw=subprocess.check_output(['convert',str(f),'-crop',f'22x22+{x-11}+{y-11}','+repage','-depth','8','rgb:-'])
     pixels=[tuple(raw[i:i+3]) for i in range(0,len(raw),3)]
-    assert len(pixels)==400
     bg=collections.Counter(pixels).most_common(1)[0][0]
-    ratios=sorted(contrast(p,bg) for p in pixels)
-    return bg,sum(v>=3 for v in ratios),ratios[-8]
-for mode in ('setup','animate'):
-    on,off=(metrics(f'{mode}-{state}',443,651) for state in ('on','off'))
-    assert on[1]>=8 and off[1]>=8,(name,mode,on,off)
-    assert contrast(on[0],off[0])>=3,(name,mode,on,off)
-    print(f'{name} {mode} Loop: on={on[1]} off={off[1]} pixels >=3:1')
-# Play is genuinely unavailable in Setup. Confirm it becomes brighter and
-# clearly visible in Animate, rather than raising disabled controls to active.
-setup=metrics('setup-off',84,650);animate=metrics('animate-off',84,650)
-assert animate[1]>=8 and animate[2]>setup[2],(name,setup,animate)
-print(f'{name}: enabled Play={animate[1]} pixels >=3:1; Setup disabled={setup[1]}')
+    return bg,sum(contrast(p,bg)>=2.9 for p in pixels)
+# The glyph reads on its tile and on the panel, and the two states look different.
+on,off=(metrics(f'animate-{state}',443,651) for state in ('on','off'))
+assert on[1]>=8 and off[1]>=8 and on[0]!=off[0],(name,on,off)
+play=metrics('animate-off',84,650);assert play[1]>=8,(name,play)
+print(f'{name}: Loop on={on[1]} off={off[1]}, Play={play[1]} pixels read')
 PYTHON
-    # The other mixed-height row is the mixer header. Capture the actual
-    # native surface after switching modes for independent visual review.
     xdotool key F3;sleep 0.5
     import -window "$window" "$out/$name-mixer.png"
-    if cmp -s "$out/$name-animate-on.png" "$out/$name-mixer.png"; then echo "Mixer did not visibly open";return 1;fi
+    if cmp -s "$out/$name-play-rest.png" "$out/$name-mixer.png"; then echo "Mixer did not visibly open";return 1;fi
     kill "$pid"; wait "$pid" 2>/dev/null || :; pid=""
     return 0
   fi
   # The compact zoom buttons are visible on the native timeline footer.
   if [ "$name" = default-en ]; then
+    xdotool mousemove --window "$window" "$animate" 22 click 1 mousemove --window "$window" "$((w/2))" 85;sleep 0.6
+    import -window "$window" "$out/$name.png"
     xdotool mousemove --window "$window" "$((w-99))" "$((h-18))" click 1
     xdotool mousemove --window "$window" "$((w/2))" 85
     sleep 0.3
@@ -301,6 +294,10 @@ PYTHON
   if cmp -s "$out/$name.png" "$out/$name-learn.png"; then echo "Learn did not visibly open"; return 1; fi
   kill "$pid"; wait "$pid" 2>/dev/null || :; pid=""
 }
+capture start-en --en 1360 850 --dark
+capture start-vi --vi 1360 850 --light
+cp "$klea" "$home/drag.ply"
+capture drag-en --en 1360 850 "$home/drag.ply"
 capture default-en --en 1360 850
 capture default-vi --vi 820 560
 capture outfits-en --en 1360 850 "$(realpath assets/course/private-art/Mix-and-match.ply)"

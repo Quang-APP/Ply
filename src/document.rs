@@ -75,13 +75,20 @@ pub struct SmockLink {
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 pub struct LinkedAsset {
     pub asset_id:Id,pub attachment:Id,pub width:u32,pub height:u32,pub source_x:i32,pub source_y:i32,
+    /// The joint and the part it hangs on, as Smock sent them, and the bone that was made from it here.
+    #[serde(default,skip_serializing_if="Option::is_none")]pub joint:Option<[f32;2]>,
+    #[serde(default,skip_serializing_if="Option::is_none")]pub parent:Option<Id>,
+    #[serde(default,skip_serializing_if="Option::is_none")]pub bone:Option<Id>,
 }
 #[derive(Clone,Debug,Deserialize)]
 pub struct Manifest {pub schema:String,pub version:u32,pub canvas:Canvas,pub source_project:Option<PathBuf>,pub assets:Vec<ManifestAsset>}
 #[derive(Clone,Debug,Deserialize)]
-pub struct ManifestAsset {pub id:Id,pub name:String,pub image:String,pub x:i32,pub y:i32,pub width:u32,pub height:u32,pub visible:bool}
+pub struct ManifestAsset {pub id:Id,pub name:String,pub image:String,pub x:i32,pub y:i32,pub width:u32,pub height:u32,pub visible:bool,#[serde(default)]pub joint:Option<[f32;2]>,#[serde(default)]pub parent:Option<Id>}
+impl ManifestAsset{fn joint(&self)->Option<[f32;2]>{self.joint.filter(|j|j.iter().all(|v|v.is_finite()&&v.abs()<=1e6))}}
+impl RefreshReport{/// Did anything come in at all?
+    pub fn quiet(&self)->bool{self.updated+self.added+self.joints==0&&self.missing.is_empty()}}
 #[derive(Clone,Debug,Default)]
-pub struct RefreshReport {pub updated:usize,pub added:usize,pub missing:Vec<String>,pub resized:Vec<String>,pub moved:Vec<String>,pub skipped:Vec<String>}
+pub struct RefreshReport {pub updated:usize,pub added:usize,pub joints:usize,pub remeshed:usize,pub missing:Vec<String>,pub resized:Vec<String>,pub moved:Vec<String>,pub skipped:Vec<String>}
 
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 pub struct Project {
@@ -91,12 +98,14 @@ pub struct Project {
     // Small plain-text notices travel with portable copies and all exports.
     // Older projects omit this optional field; no schema migration required.
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]pub notices:BTreeMap<String,String>,
+    /// The Godot game this figure is sent to, and the folder it has there.
+    #[serde(default,skip_serializing_if="Option::is_none")]pub godot:Option<crate::godot::Home>,
     #[serde(default="first_id")]next_id:u64,
 }
 fn first_id()->u64{1}
 impl Project {
     pub fn empty(name:&str,canvas:Canvas)->Self{
-        let mut p=Self{schema:PROJECT_SCHEMA.into(),version:VERSION,name:name.into(),scene:Runtime::empty(canvas),textures:BTreeMap::new(),links:vec![],notices:BTreeMap::new(),next_id:1};
+        let mut p=Self{schema:PROJECT_SCHEMA.into(),version:VERSION,name:name.into(),scene:Runtime::empty(canvas),textures:BTreeMap::new(),links:vec![],notices:BTreeMap::new(),godot:None,next_id:1};
         let root=p.id("bone");p.scene.bones.push(Bone{id:root,name:"Root".into(),parent:None,rest:Transform::default(),length:0.});p
     }
     pub fn id(&mut self,prefix:&str)->Id{
@@ -124,7 +133,7 @@ impl Project {
         }
         for a in &self.scene.attachments{if !self.textures.contains_key(&a.texture){return Err(format!("Missing texture: {}",a.texture))}}
         let mut link_ids=HashSet::new();let mut linked_attachments=HashSet::new();for l in &self.links{
-            if !link_ids.insert(&l.id)||l.assets.len()>MAX_ASSETS||!l.manifest.is_absolute(){return Err("Invalid Smock link.".into())}
+            if !link_ids.insert(&l.id)||l.assets.len()>MAX_ASSETS||!whole_path(&l.manifest){return Err("Invalid Smock link.".into())}
             let mut ids=HashSet::new();
             for a in &l.assets{if !ids.insert(&a.asset_id)||!linked_attachments.insert(&a.attachment)||self.scene.attachment(&a.attachment).is_none(){return Err("Invalid Smock link asset.".into())}}
         }
@@ -224,15 +233,22 @@ fn manifest(path:&Path)->Result<(Manifest,Vec<Texture>)>{
     }
     Ok((m,textures))
 }
+/// A full path of this system or of another: a project made on Linux also opens on Windows, and the other way round.
+fn whole_path(p:&Path)->bool{
+ let t=p.to_string_lossy();let b=t.as_bytes();
+ p.is_absolute()||t.starts_with('/')||t.starts_with(r"\\")||b.len()>2&&b[0].is_ascii_alphabetic()&&b[1]==b':'&&matches!(b[2],b'\\'|b'/')
+}
 fn source_path(m:&Manifest,path:&Path)->Option<PathBuf>{m.source_project.as_ref().map(|p|if p.is_absolute(){p.clone()}else{path.parent().unwrap_or(Path::new(".")).join(p)})}
 pub fn from_smock(path:&Path)->Result<Project>{
     let path=canonical_manifest(path)?;let (m,textures)=manifest(&path)?;
     let name=m.source_project.as_ref().and_then(|p|p.file_stem()).and_then(|s|s.to_str()).unwrap_or("Smock import");
     let mut p=Project::empty(name,m.canvas);let root=p.scene.bones[0].id.clone();let lid=p.id("smock");
     let mut link=SmockLink{id:lid,manifest:path.clone(),source_project:source_path(&m,&path),assets:vec![]};
-    for (a,t) in m.assets.into_iter().zip(textures){let (_,attachment)=p.add_image(a.name,&root,t,Transform::at(a.x as f32,a.y as f32,0.),a.visible)?;
-        link.assets.push(LinkedAsset{asset_id:a.id,attachment,width:a.width,height:a.height,source_x:a.x,source_y:a.y});}
-    p.links.push(link);p.validate()?;Ok(p)
+    for (a,t) in m.assets.into_iter().zip(textures){let joint=a.joint();let (_,attachment)=p.add_image(a.name,&root,t,Transform::at(a.x as f32,a.y as f32,0.),a.visible)?;
+        link.assets.push(LinkedAsset{asset_id:a.id,attachment,width:a.width,height:a.height,source_x:a.x,source_y:a.y,joint,parent:a.parent,bone:None});}
+    p.links.push(link);p.validate()?;
+    // Parts that were cut apart in Smock bring their joints: the skeleton is there from the start.
+    p.skeleton_from_joints(0)?;p.validate()?;Ok(p)
 }
 /// Relink an moved Smock source only when all existing stable asset IDs match.
 pub fn relink_smock(project:&mut Project,index:usize,path:&Path)->Result<RefreshReport>{
@@ -241,36 +257,81 @@ pub fn relink_smock(project:&mut Project,index:usize,path:&Path)->Result<Refresh
     let present:HashSet<_>=m.assets.iter().map(|a|a.id.as_str()).collect();
     if link.assets.is_empty()||link.assets.iter().any(|a|!present.contains(a.asset_id.as_str())){return Err("Selected manifest does not match the linked stable asset IDs.".into())}
     link.manifest=path;
-    let report=refresh_smock_parsed(&mut next,index,false,m,textures)?;*project=next;Ok(report)
+    let report=refresh_smock_parsed(&mut next,index,m,textures)?;*project=next;Ok(report)
 }
-/// Explicit, transactional stable-ID refresh. Existing rig geometry and ordering are never rewritten.
-pub fn refresh_smock(project:&mut Project,index:usize,accept_resize:bool)->Result<RefreshReport>{
+/// Takes the newest drawing from Smock, by stable ID, all or nothing. Paint stays where it lies on the figure
+/// also when its picture got another frame; bones, weights, keys and names given here are kept.
+pub fn refresh_smock(project:&mut Project,index:usize)->Result<RefreshReport>{
     let old=project.links.get(index).ok_or("Unknown Smock link")?;
-    let (m,textures)=manifest(&old.manifest)?;refresh_smock_parsed(project,index,accept_resize,m,textures)
+    let new=read_smock(&old.manifest)?;apply_smock(project,index,new)
 }
-fn refresh_smock_parsed(project:&mut Project,index:usize,accept_resize:bool,m:Manifest,textures:Vec<Texture>)->Result<RefreshReport>{
+/// A drawing as Smock sent it, read and checked. Reading takes a while and can happen beside the editor;
+/// taking it over is quick.
+pub struct Incoming{manifest:Manifest,textures:Vec<Texture>}
+pub fn read_smock(path:&Path)->Result<Incoming>{let (manifest,textures)=manifest(path)?;Ok(Incoming{manifest,textures})}
+pub fn apply_smock(project:&mut Project,index:usize,new:Incoming)->Result<RefreshReport>{refresh_smock_parsed(project,index,new.manifest,new.textures)}
+fn refresh_smock_parsed(project:&mut Project,index:usize,m:Manifest,textures:Vec<Texture>)->Result<RefreshReport>{
     let mut next=project.clone();let old=next.links.get(index).ok_or("Unknown Smock link")?.clone();
-    let source=source_path(&m,&old.manifest);
-    let mut report=RefreshReport::default();let mut link=old.clone();link.source_project=source;
-    let present:HashSet<_>=m.assets.iter().map(|a|a.id.clone()).collect();
-    for l in &old.assets{if !present.contains(&l.asset_id){report.missing.push(l.asset_id.clone())}}
+    let mut report=RefreshReport::default();let mut link=old.clone();link.source_project=source_path(&m,&old.manifest);
+    let order:Vec<Id>=m.assets.iter().map(|a|a.id.clone()).collect();
+    let present:HashSet<&Id>=order.iter().collect();
+    for l in &old.assets{if !present.contains(&l.asset_id){report.missing.push(next.scene.attachment(&l.attachment).map_or(l.asset_id.clone(),|a|a.name.clone()))}}
     let root=next.scene.bones.first().ok_or("Rig has no bones")?.id.clone();
+    let mut fresh=vec![];
     for (a,t) in m.assets.into_iter().zip(textures){
+        let joint=a.joint();
         if let Some(l)=link.assets.iter_mut().find(|l|l.asset_id==a.id){
-            let Some(att)=next.scene.attachment(&l.attachment)else{report.skipped.push(a.name);continue};
-            if (a.x,a.y)!=(l.source_x,l.source_y){report.moved.push(format!("{}: ({}, {}) → ({}, {})",a.name,l.source_x,l.source_y,a.x,a.y));}
-            if (a.width,a.height)!=(l.width,l.height){
-                report.resized.push(format!("{}: {}×{} → {}×{}",a.name,l.width,l.height,a.width,a.height));
-                if !accept_resize{continue}
-                l.width=a.width;l.height=a.height;
+            let Some(att)=next.scene.attachments.iter_mut().find(|x|x.id==l.attachment)else{report.skipped.push(a.name);continue};
+            let same=next.textures.get(&att.texture).is_some_and(|o|o.png==t.png);
+            let by=Vec2::new((a.x-l.source_x) as f32,(a.y-l.source_y) as f32);
+            let framed=(a.width,a.height)!=(l.width,l.height)||by!=Vec2::ZERO;
+            if framed{
+                if (a.width,a.height)!=(l.width,l.height){report.resized.push(a.name.clone())}if by!=Vec2::ZERO{report.moved.push(a.name.clone())}
+                crate::rigging::reframe(att,by,(l.width,l.height),(a.width,a.height));
+                l.width=a.width;l.height=a.height;l.source_x=a.x;l.source_y=a.y;
             }
-            next.textures.insert(att.texture.clone(),t);l.source_x=a.x;l.source_y=a.y;report.updated+=1;
+            let aid=att.id.clone();
+            if !same||framed{next.textures.insert(att.texture.clone(),t);report.updated+=1;if next.refit_mesh(&aid)?{report.remeshed+=1}}
+            // A joint moved in Smock moves here too, as long as the bone still stands where it came from.
+            if joint!=l.joint{
+                if let (Some(was),Some(now),Some(b))=(l.joint,joint,l.bone.clone()){
+                    let rig=next.scene.validate()?;let pose=rig.evaluate(&next.scene,None,0.,false);
+                    if rig.by_id.get(&b).is_some_and(|i|pose.world[*i].translation.distance(Vec2::from_array(was))<0.75)&&next.move_joint(&b,Vec2::from_array(now)).is_ok(){report.joints+=1;}
+                }
+                l.joint=joint;
+            }
+            l.parent=a.parent;
         }else{
             let (_,attachment)=next.add_image(a.name.clone(),&root,t,Transform::at(a.x as f32,a.y as f32,0.),a.visible)?;
-            link.assets.push(LinkedAsset{asset_id:a.id,attachment,width:a.width,height:a.height,source_x:a.x,source_y:a.y});report.added+=1
+            fresh.push(attachment.clone());
+            link.assets.push(LinkedAsset{asset_id:a.id,attachment,width:a.width,height:a.height,source_x:a.x,source_y:a.y,joint,parent:a.parent,bone:None});report.added+=1
         }
     }
-    next.links[index]=link;next.validate()?;*project=next;Ok(report)
+    next.links[index]=link;
+    next.place_new_parts(index,&order,&fresh);
+    // Only for a figure that got its bones from Smock; one that was rigged by hand keeps its own skeleton.
+    if !fresh.is_empty()&&next.links[index].assets.iter().any(|a|a.bone.is_some()){report.joints+=next.skeleton_from_joints(index)?;}
+    next.synchronize_version();next.validate()?;*project=next;Ok(report)
+}
+impl Project{
+    /// Parts that are new go where they lie in Smock, between the same neighbours, and not on top of everything.
+    fn place_new_parts(&mut self,index:usize,order:&[Id],fresh:&[Id]){
+        let slot_of=|p:&Self,asset:&Id|p.links[index].assets.iter().find(|a|a.asset_id==*asset).and_then(|a|p.scene.attachment(&a.attachment)).map(|a|a.slot.clone());
+        for (i,id) in order.iter().enumerate(){
+            let Some(slot)=slot_of(self,id)else{continue};
+            if !self.links[index].assets.iter().any(|a|a.asset_id==*id&&fresh.contains(&a.attachment)){continue}
+            // Right above the nearest part below it, or right below the nearest one above.
+            let below=order[..i].iter().rev().find_map(|o|slot_of(self,o));
+            let above=order[i+1..].iter().find_map(|o|slot_of(self,o).filter(|_|!self.links[index].assets.iter().any(|a|a.asset_id==*o&&fresh.contains(&a.attachment))));
+            let put=|list:&mut Vec<Id>|{let Some(from)=list.iter().position(|s|*s==slot)else{return};let s=list.remove(from);
+                let at=below.as_ref().and_then(|b|list.iter().position(|s|s==b)).map(|i|i+1).or_else(||above.as_ref().and_then(|a|list.iter().position(|s|s==a))).unwrap_or(list.len());list.insert(at,s);};
+            let mut ids:Vec<Id>=self.scene.slots.iter().map(|s|s.id.clone()).collect();put(&mut ids);
+            let mut all=std::mem::take(&mut self.scene.slots);
+            for id in &ids{if let Some(k)=all.iter().position(|s|s.id==*id){let s=all.remove(k);self.scene.slots.push(s);}}
+            self.scene.slots.append(&mut all);
+            for k in self.scene.animations.iter_mut().flat_map(|a|&mut a.draw_order_keys){put(&mut k.value);}
+        }
+    }
 }
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]

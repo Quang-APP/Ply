@@ -171,6 +171,70 @@ fn auto_fit_impl(img:&RgbaImage,cols:u32,rows:u32)->Result<Mesh>{
  }}
  improve_triangulation(&mut mesh)?;validate_topology(&mesh)?;Ok(mesh)
 }
+/// A mesh for a limb: rows across it, close to its outline, so that it bends like a sleeve.
+/// `from` and `to` are the ends of its bones in the picture, `joints` where it will bend.
+pub fn limb_mesh(img:&RgbaImage,from:Vec2,to:Vec2,joints:&[Vec2])->Result<Mesh>{
+ // Where the picture ends right at the paint, only rows closer together get around it.
+ limb_rows(img,from,to,joints,1.).or_else(|_|limb_rows(img,from,to,joints,1.6)).or_else(|_|limb_rows(img,from,to,joints,2.5))
+}
+fn limb_rows(img:&RgbaImage,from:Vec2,to:Vec2,joints:&[Vec2],fine:f32)->Result<Mesh>{
+ let (w,h)=(img.width()as f32,img.height()as f32);
+ let axis=(to-from).normalize_or_zero();if axis==Vec2::ZERO{return Err("The bone has no length.".into())}
+ let side=axis.perp();let size=Vec2::new(w,h);
+ let paint:Vec<Vec2>=img.enumerate_pixels().filter(|(_,_,p)|p.0[3]>0).map(|(x,y,_)|{let p=Vec2::new(x as f32+0.5,y as f32+0.5)-from;Vec2::new(p.dot(axis),p.dot(side))}).collect();
+ let (a0,a1)=paint.iter().fold((f32::MAX,f32::MIN),|m,p|(m.0.min(p.x),m.1.max(p.x)));
+ if paint.len()<16||a1-a0<8.{return Err("Too little paint for a limb.".into())}
+ let (a0,a1)=(a0-1.,a1+1.);let long=a1-a0;let wide=paint.len()as f32/long;
+ if long<wide*1.3{return Err("Too short for a limb.".into())}
+ // Rows all along, closer together where it bends and at its round ends.
+ let n=(long/(wide*0.4)*fine).round().clamp(6.,40.)as usize;let step=long/n as f32;
+ let mut at:Vec<f32>=(0..=n).map(|i|a0+step*i as f32).collect();
+ at.extend([a0+step*0.12,a0+step*0.45,a1-step*0.45,a1-step*0.12]);
+ for j in joints{let x=(*j-from).dot(axis);at.extend([-0.5,0.,0.5].map(|k|x+k*wide*0.45));}
+ at.retain(|x|(a0..=a1).contains(x));at.sort_by(f32::total_cmp);
+ let gap=step*0.1;let mut rows:Vec<f32>=vec![];for x in at{if rows.last().is_none_or(|l|x-l>gap){rows.push(x)}else if x==a1{*rows.last_mut().unwrap()=x}}
+ let m=rows.len();if m<4{return Err("Too short for a limb.".into())}
+ let mut ends=vec![(f32::MAX,f32::MIN);m];
+ // Wide enough that the straight line from row to row leaves no paint outside.
+ for p in &paint{let i=rows.partition_point(|r|*r<=p.x).clamp(1,m-1);for i in [i-1,i]{let k=1.-((rows[i]-p.x).abs()/step).min(1.);if k>0.3{ends[i]=(ends[i].0.min(p.y-1.),ends[i].1.max(p.y+1.))}}}
+ for i in 0..m{if ends[i].0>ends[i].1{let near=(0..m).filter(|j|ends[*j].0<=ends[*j].1).min_by_key(|j|j.abs_diff(i)).ok_or("Too little paint for a limb.")?;let (a,b)=ends[near];let c=(a+b)*0.5;ends[i]=(c-1.5,c+1.5);}}
+ for _ in 0..64{
+  let mut more=vec![(0f32,0f32);m];
+  for p in &paint{let i=rows.partition_point(|r|*r<=p.x).clamp(1,m-1);let k=((p.x-rows[i-1])/(rows[i]-rows[i-1])).clamp(0.,1.);
+   let (l,r)=(ends[i-1].0*(1.-k)+ends[i].0*k,ends[i-1].1*(1.-k)+ends[i].1*k);
+   let (dl,dr)=(l-(p.y-0.6),p.y+0.6-r);let j=if k<0.5{i-1}else{i};
+   if dl>0.{more[j].0=more[j].0.max(dl)}if dr>0.{more[j].1=more[j].1.max(dr)}}
+  if more.iter().all(|m|m.0<=0.&&m.1<=0.){break}
+  for (e,m) in ends.iter_mut().zip(&more){e.0-=m.0;e.1+=m.1}
+ }
+ const ACROSS:usize=4;
+ let mut vertices=Vec::with_capacity(m*(ACROSS+1));
+ for (x,(l,r)) in rows.iter().zip(&ends){
+  // Not past the edge of the picture, along the row.
+  let c=from+axis**x;let (mut lo,mut hi)=(*l,*r);
+  for (c,d,s) in [(c.x,side.x,size.x),(c.y,side.y,size.y)]{if d.abs()>1e-5{let (a,b)=((0.-c)/d,(s-c)/d);lo=lo.max(a.min(b));hi=hi.min(a.max(b))}}
+  if lo>hi{let m=(lo+hi)*0.5;(lo,hi)=(m,m)}
+  for k in 0..=ACROSS{let p=(c+side*(lo+(hi-lo)*k as f32/ACROSS as f32)).clamp(Vec2::ZERO,size);vertices.push(local_vertex(p,img.width(),img.height()));}}
+ let mut triangles=vec![];let c=(ACROSS+1)as u32;
+ for y in 0..m as u32-1{for x in 0..ACROSS as u32{let i=y*c+x;let (a,b,d,e)=(i,i+1,i+c,i+c+1);if (x<ACROSS as u32/2)==(y%2==0){triangles.extend([a,b,e,a,e,d])}else{triangles.extend([a,b,d,b,e,d])}}}
+ let mut mesh=Mesh{vertices,triangles};
+ // The corners of the picture can cut a row short; such a mesh must still be whole and hold all the paint.
+ let pts:Vec<Vec2>=mesh.vertices.iter().map(vertex_point).collect();
+ let turn=mesh.triangles.chunks_exact(3).map(|t|cross(pts[t[0]as usize],pts[t[1]as usize],pts[t[2]as usize])).collect::<Vec<_>>();
+ let sign=if turn.iter().sum::<f64>()<0.{-1.}else{1.};
+ if turn.iter().any(|t|t*sign < -AREA_EPS){return Err("The limb does not fit its picture.".into())}
+ mesh.triangles=mesh.triangles.chunks_exact(3).zip(&turn).filter(|(_,t)|t.abs()>AREA_EPS).flat_map(|(t,_)|t.iter().copied()).collect();
+ drop_unused(&mut mesh);validate_topology(&mesh)?;
+ let holds=|q:Vec2|mesh.triangles.chunks_exact(3).any(|t|{let [a,b,c]=[0,1,2].map(|i|vertex_point(&mesh.vertices[t[i]as usize]));let s=[cross(a,b,q),cross(b,c,q),cross(c,a,q)];s.iter().all(|v|*v>=-0.01)||s.iter().all(|v|*v<=0.01)});
+ let lost=img.enumerate_pixels().filter(|(x,y,p)|(x+y)%3==0&&p.0[3]>40&&!holds(Vec2::new(*x as f32+0.5,*y as f32+0.5))).count();
+ if lost*4000>paint.len(){return Err("The limb does not fit its picture.".into())}
+ Ok(mesh)
+}
+fn drop_unused(mesh:&mut Mesh){
+ let mut to=vec![u32::MAX;mesh.vertices.len()];for t in &mesh.triangles{to[*t as usize]=0}
+ let mut n=0;for t in &mut to{if *t==0{*t=n;n+=1}}
+ let mut i=0;mesh.vertices.retain(|_|{i+=1;to[i-1]!=u32::MAX});for t in &mut mesh.triangles{*t=to[*t as usize]}
+}
 #[derive(Clone,Debug)]pub struct AutoMesh{pub mesh:Mesh,pub grid_fallback:bool}
 pub fn auto_mesh_report(img:&RgbaImage,cols:u32,rows:u32)->Result<AutoMesh>{
  if !(1..=32).contains(&cols)||!(1..=32).contains(&rows){return Err("Mesh grid must be 1–32 by 1–32.".into())}

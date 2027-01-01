@@ -60,11 +60,11 @@ copy for experiments and Undo before a destructive edit.
 | Feature family | Hands-on lesson / check | Additional exact controls to try |
 |---|---|---|
 | Workspace, appearance | workspace-preferences; view | Ctrl+, theme/language/reduce motion, show grid/bones, fps/snap, drag properties and timeline splitters; F1 shortcuts, F11 fullscreen |
-| Files and artwork | image-import; two guided rigs; smock-refresh | file open/new/save-as; PNG/JPG; select slot and Import alternate; A attachment move, rest transform; Assets → Relink Smock source, Accept resized textures (explicit confirmation), Edit in Smock, unlink; missing layers retained |
+| Files and artwork | image-import; two guided rigs; smock-refresh | file open/new/save-as; PNG/JPG; select slot and Import alternate; A attachment move, rest transform; Images → Look for a newer drawing, Relink, Edit in Smock, unlink; missing layers retained |
 | Bone editing | pivot, parent, bind, fk, rig-edit | G/R, X/Y/scale/length numeric control, Parent, safe Delete, Undo/Redo |
 | Slots and skins | parts, slot-motion, swap, skin, skinset, skin-create | Setup slot eye and Tint; base attachment; alternate image; skin overrides, set component order, activate/default, delete unused skin |
 | Mesh topology | mesh-create, mesh-outline, mesh | M, Auto-fit mesh, O manual outline, Enter, Create grid mesh, 1 Move, 2 Insert, 3 Remove, confirm topology replacement |
-| Weight/deform | weights, weight-paint, deform | W Inspect/Paint/Erase, choose bone, strength/radius, Auto weight nearest two, Bind to slot, Set normalized weight; Animate M drag a vertex, K key mesh, Reset deform |
+| Weight/deform | weights, weight-paint, deform | W Inspect/Paint/Erase, choose bone, strength/radius, Auto weight, Smooth weights, Bind to slot, Set normalized weight; Animate M drag a vertex, K key mesh, Reset deform |
 | Constraints | constraint-create, ik, path-clip-create, path, closedpath, clip, transform | Constraints + Two-bone IK / Flexible IK (one or two bones), bend, mix, stretch, target; Transform translate/rotate/scale mix and offset; Path points/weights/followers/closed/driver X; clipping polygon and first/last slots |
 | Animation and transport | keys, timing, idle, walk/flight (study), sheet-edit, event | new clip/duration, removal, Space preview, snap/fps, timeline first/previous/next/last keys, onion skin, separate event row, grouped Shift-click / drag / Delete / Undo, preview range Shift-drag |
 | Dope Sheet and curves | sheet-focus, curve, timing, sheet-edit | bone expansion, search (EN/VI), pinned-only, filter selected, zoom/footer/scroll, resize channel width, Summary all poses vs individual property, Curve graph, Bézier control handles; crowded key chooser |

@@ -6,13 +6,31 @@ turn into a dashboard or a separate AI-designed kit.
 
 ## Shared visual language
 
-Use Smock's exact Bricolage 400/600 fonts, dark/light neutral surfaces and
-pinned Lucide monoline SVG geometry. Source of truth: `src/ui/theme.rs`, `icons.rs`,
-`motion.rs` and `widgets.rs`. Keep selected controls paper white/dark; do not
-invent a brand accent for decorative chrome. Teal rig lines, amber IK/events,
-and semantic status colors represent actual editor state. Text is 12–13
-logical points, 13–15 bold for controls and 17–19 for dialog heads. Standard
-icon targets are 24–36 pt; primary actions 32 pt; 6–9 pt radii; 6 pt spacing.
+Use Smock's exact Bricolage 400/600 fonts and dark/light neutral surfaces.
+Source of truth: `src/ui/theme.rs`, `sheets.rs`, `icons.rs`, `motion.rs` and
+`widgets.rs`. Canvas and panels stay neutral, so the artwork is judged without a
+tint; colour lives in the icons, in what is chosen, in bones and on the
+timeline, and always says what a thing is about:
+
+| About | Front / back sheet, dark theme |
+| --- | --- |
+| Bones and joints, the main action | `#3ec9b0` / `#1c7f86` |
+| Cutting, meshes, weights, removing | `#ff7f6a` / `#b5405f` |
+| Keyframes, playback, the playhead | `#ffc64d` / `#d9772e` |
+| Motion: constraints, sway, mixing | `#b79bff` / `#6a55cf` |
+| Pictures, slots, files | `#6db8ff` / `#3767c4` |
+| Selecting and general | `#f5f1e8` / `#8f8a80` |
+
+The light theme has deeper colours of its own in `Family::colours`; a test keeps
+both at a readable contrast on the panel and on a chosen tile.
+
+The icons are ours: two sheets of paper on one another, the front one bright, the
+one behind darker, a gap of the ground between them. Filled shapes, no thin
+outlines. They are drawn in `tools/sheets.py`, which both apps share; run it after
+a change and look at every icon at 20 px in both themes and chosen before keeping
+it. Text is 12–13 logical points, 13–15 bold for controls and 17–19 for dialog
+heads. Standard icon targets are 24–36 pt; primary actions 32 pt; 6–9 pt radii;
+6 pt spacing. The tabs of the hierarchy carry their names.
 
 The centered canvas owns the available space. A compact left tool rail,
 fixed-height title/options bar, right Properties/Hierarchy sidebar (264 pt
@@ -35,14 +53,13 @@ replaces Properties content, never moves the hierarchy or footer.
   inside fixed hit targets; glyphs remain pixel-snapped and cached at the
   same physical size. Mixed-width transport controls reserve the complete
   row height from the first item, with common optical glyph size and baseline;
-  button hit widths are independent of visual size. Selected foreground/fill polarity switches together
-  to retain contrast. The File menu's Reduce motion preference persists and
+  button hit widths are independent of visual size. What is chosen sits on a tile of its own colour. The File menu's Reduce motion preference persists and
   makes interface transitions immediate. Animation playback and file operations must not spin
   a background loop when idle. On-demand workers keep the editor visible.
 - Preserve all rig and animation state across a view change. Undo coalesces
   pointer drags, no unrelated side effect. Confirm destructive project
-  changes, preserve source artwork on linked refresh, and describe exactly
-  what a resized texture changes before accepting it.
+  changes and preserve source artwork on linked refresh. A drawing that comes
+  back from Smock in another size keeps every pose, mesh and weight.
 - Export or save through explicit user actions. Never silently overwrite a
   changed project or existing export folder. Show useful operational status,
   not decorative progress or repeated guidance.
@@ -69,7 +86,7 @@ idle redraw; do not claim tablet or OS-specific tests that did not run.
 
 ## Rig overlay contrast
 
-Bones and joints use a dark contour plus a restrained bright inner stroke in screen points, independent of artwork luminance and application theme. Selected bones have a thicker warm-paper stroke and a compact backed label; IK targets are amber crosshairs. Check over pale and dark pixels, zoomed out and in both themes. Never let an overlay disappear into a similarly coloured sprite.
+Bones and joints use a dark contour plus a restrained bright inner stroke in screen points, independent of artwork luminance and application theme. Bones are two teal sheets, one bright and one dark. Selected bones have a thicker warm-paper contour and a compact backed label; IK targets are violet crosshairs. Whatever is under the pointer grows a little and shows its name before it is pressed. Check over pale and dark pixels, zoomed out and in both themes. Never let an overlay disappear into a similarly coloured sprite.
 
 
 ## Advanced animation interactions

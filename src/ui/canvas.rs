@@ -4,6 +4,8 @@ use egui::{Color32,Pos2,Rect,Stroke,Ui,Vec2,pos2,vec2};
 use glam::{Affine2,Vec2 as GVec};
 use std::sync::Arc;
 
+/// What of a bone the pointer is on. Art: the picture that hangs on it.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]pub enum Part{Joint,Tip,Shaft,Art}
 struct View{origin:Pos2,zoom:f32}
 impl View{
  fn screen(&self,p:GVec)->Pos2{self.origin+vec2(p.x,p.y)*self.zoom}
@@ -28,6 +30,29 @@ fn hit_bone(e:&Editor,v:&View,p:Pos2)->Option<Id>{
   let m=e.pose.world[i];let a=v.screen(m.translation);let bpos=v.screen(m.transform_point2(GVec::new(b.length,0.)));(dist(a,bpos,p),b.id.as_str())
  }).filter(|(d,_)|*d<=10.).min_by(|a,b|a.0.total_cmp(&b.0)).map(|(_,i)|i.to_owned())
 }
+/// What lies under the pointer for the Select tool: the ends of a bone before its shaft, bones before pictures.
+fn touch(e:&Editor,v:&View,p:Pos2)->Option<(Selection,Part)>{
+ // Just changed: the new pose comes with the next frame.
+ if e.pose_dirty||e.pose.world.len()!=e.project.scene.bones.len(){return None}
+ if e.show_bones{
+  let ends=|i:usize,b:&Bone|{let m=e.pose.world[i];(v.screen(m.translation),v.screen(m.transform_point2(GVec::new(b.length,0.))))};
+  let chosen=e.selected_bone();let bones=&e.project.scene.bones;
+  let mut best:Option<(f32,&Bone,Part)>=None;
+  for (i,b) in bones.iter().enumerate(){let (a,z)=ends(i,b);let on=chosen.as_ref()==Some(&b.id)&&matches!(e.selection,Selection::Bone(_));
+   let less=if on{4.}else{0.};let d=a.distance(p);if d<=9.5+less&&best.as_ref().is_none_or(|(k,..)|d-less<*k){best=Some((d-less,b,Part::Joint));}
+   if on&&e.mode==Mode::Setup&&b.length>0.{let d=z.distance(p);if d<=9.5&&a.distance(z)>14.&&best.as_ref().is_none_or(|(k,..)|d-2.<*k){best=Some((d-2.,b,Part::Tip));}}
+  }
+  if let Some((_,b,part))=best{return Some((Selection::Bone(b.id.clone()),part))}
+  if let Some(id)=hit_bone(e,v,p){return Some((Selection::Bone(id),Part::Shaft))}
+ }
+ hit_slot(e,v,p).map(|id|(Selection::Slot(id),Part::Art))
+}
+fn is_goal(e:&Editor,id:&str)->bool{let s=&e.project.scene;s.constraints.iter().any(|c|c.target==id)||s.live_ik.iter().any(|c|c.target==id)||s.imported_rig.iter().flat_map(|r|r.ik.iter()).any(|c|c.target==id)}
+fn ends(p:&ply::document::Project,id:&str)->Option<(GVec,GVec)>{
+ let rig=RigMap::new(&p.scene.bones).ok()?;let &i=rig.by_id.get(id)?;let m=rig.evaluate(&p.scene,None,0.,false).world[i];
+ Some((m.translation,m.transform_point2(GVec::new(p.scene.bones[i].length.max(1.),0.))))
+}
+fn near_turn(a:f32)->f32{(a+std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)-std::f32::consts::PI}
 fn triangle_uv(p:GVec,a:GVec,b:GVec,c:GVec,uv:[GVec;3])->Option<GVec>{
  let det=(b-a).perp_dot(c-a);if det.abs()<1e-8{return None}
  let u=(p-a).perp_dot(c-a)/det;let v=(b-a).perp_dot(p-a)/det;let w=1.-u-v;
@@ -69,7 +94,7 @@ fn hit_constraint(e:&Editor,v:&View,p:Pos2)->Option<(Id,bool,usize,GVec,Affine2)
 }
 fn draw_constraints(e:&Editor,p:&egui::Painter,v:&View){
  let Selection::Ik(ref id)=e.selection else{return};
- let c=Color32::from_rgb(128,218,173);let warm=Color32::from_rgb(255,181,74);let contour=Color32::from_rgb(26,31,34);
+ let c=super::sheets::Family::Motion.front(true);let warm=super::sheets::Family::Time.front(true);let contour=Color32::from_rgb(26,31,34);
  let line=|a:GVec,b:GVec,color:Color32,w:f32|{let pts=[v.screen(a),v.screen(b)];p.line_segment(pts,Stroke::new(w+2.,contour));p.line_segment(pts,Stroke::new(w,color));};
  if let Some(path)=e.project.scene.path_constraints.iter().find(|c|c.id==*id){
   let pts:Vec<_>=path.points.iter().filter_map(|q|q.world(&e.rig,&e.pose)).collect();
@@ -99,58 +124,56 @@ fn draw_grid(e:&Editor,p:&egui::Painter,r:Rect,v:&View){
 }
 fn draw_bones(e:&Editor,p:&egui::Painter,v:&View){
  if !e.show_bones{return}
- // The dark contour and bright inner stroke contrast with arbitrary imported
- // pixels rather than relying on canvas/theme luminance. Geometry stays in
- // screen points, so joints remain targetable even at very small zoom.
- let contour=Color32::from_rgb(27,31,34);
- let ordinary=Color32::from_rgb(83,200,236);
- let selected=Color32::from_rgb(255,181,74);
- let ik=Color32::from_rgb(150,218,136);
- let targets:std::collections::HashSet<_>=e.project.scene.constraints.iter().map(|c|c.target.as_str()).chain(e.project.scene.live_ik.iter().map(|c|c.target.as_str())).chain(e.project.scene.imported_rig.iter().flat_map(|r|r.ik.iter()).map(|c|c.target.as_str())).collect();
- for (i,b) in e.project.scene.bones.iter().enumerate(){
-  let m=e.pose.world[i];let a=v.screen(m.translation);let z=v.screen(m.transform_point2(GVec::new(b.length,0.)));let on=matches!(&e.selection,Selection::Bone(id)if *id==b.id);
+ use super::sheets::Family;
+ // Like the icon: two sheets, one bright, one dark, with a dark edge that stands out on any picture. Sizes are
+ // in points of the screen, so joints can be grabbed at any zoom.
+ let edge=Color32::from_rgb(16,26,28);let (front,back)=Family::Bones.colours(true);let (goal,_)=Family::Motion.colours(true);let paper=Color32::from_rgb(250,247,240);
+ let s=&e.project.scene;
+ let targets:std::collections::HashSet<_>=s.constraints.iter().map(|c|c.target.as_str()).chain(s.live_ik.iter().map(|c|c.target.as_str())).chain(s.imported_rig.iter().flat_map(|r|r.ik.iter()).map(|c|c.target.as_str())).collect();
+ let chosen=match &e.selection{Selection::Bone(id)=>Some(id.as_str()),_=>None};
+ let under=e.hover.as_ref().and_then(|(h,part)|match h{Selection::Bone(id)=>Some((id.as_str(),*part)),_=>None});
+ // Pictures chosen or under the pointer light up their bone a little.
+ let quiet=!matches!(e.tool,Tool::Bone|Tool::Move|Tool::Rotate|Tool::Select);
+ let mut order:Vec<usize>=(0..s.bones.len()).collect();order.sort_by_key(|&i|(chosen==Some(s.bones[i].id.as_str()),under.is_some_and(|u|u.0==s.bones[i].id)));
+ for i in order{let b=&s.bones[i];
+  let m=e.pose.world[i];let a=v.screen(m.translation);let z=v.screen(m.transform_point2(GVec::new(b.length,0.)));let on=chosen==Some(b.id.as_str());let hot=under.filter(|u|u.0==b.id).map(|u|u.1);
+  let k=if quiet&&!on{0.45}else{1.};
   if targets.contains(b.id.as_str()){
-   let c=if on{selected}else{ik};
-   for (width,col) in [(4.,contour),(1.7,c)]{
-    p.circle_stroke(a,6.5,Stroke::new(width,col));
-    p.line_segment([a-vec2(10.,0.),a+vec2(10.,0.)],Stroke::new(width,col));
-    p.line_segment([a-vec2(0.,10.),a+vec2(0.,10.)],Stroke::new(width,col));
-   }continue
+   let c=if on{paper}else{goal};for (w,c) in [(5.,edge),(2.2,c)]{let r=if hot.is_some(){8.}else{6.5};p.circle_stroke(a,r,Stroke::new(w,c));for d in [vec2(1.,0.),vec2(0.,1.)]{p.line_segment([a-d*(r+4.),a-d*(r-2.)],Stroke::new(w,c));p.line_segment([a+d*(r-2.),a+d*(r+4.)],Stroke::new(w,c));}}
+   continue
   }
-  let color=if on{selected}else{ordinary};
   let delta=z-a;let len=delta.length();
-  if len>2.{let d=delta/len;let n=vec2(-d.y,d.x)*if on{5.3}else{3.6};let q=a+d*(len*0.22).min(13.);let pts=vec![a,q+n,z,q-n];
-   p.add(egui::Shape::convex_polygon(pts.clone(),color.gamma_multiply(if on{0.20}else{0.11}),Stroke::NONE));
-   // Each edge is capped separately: an acute bone tip must never produce
-   // the long miter artifacts of a stroked convex polygon.
-   for (width,col) in [(if on{4.3}else{3.2},contour),(if on{2.0}else{1.35},color)]{
-    for k in 0..4{p.line_segment([pts[k],pts[(k+1)%4]],Stroke::new(width,col));p.circle_filled(pts[k],width*0.5,col);}
-   }
+  if len>3.&&b.length>0.{
+   let d=delta/len;let wide=(len*0.085).clamp(2.6,if on{7.5}else{6.})*if hot.is_some(){1.18}else{1.};let n=vec2(-d.y,d.x)*wide;let q=a+d*(len*0.2).min(16.);
+   let rim=if on{paper}else{edge};
+   for (w,c) in [(if on{5.}else{3.2},edge.gamma_multiply(k*0.9)),(if on{2.}else{0.},rim)]{if w>0.{for (x,y) in [(a,q+n),(q+n,z+n*0.22),(z+n*0.22,z-n*0.22),(z-n*0.22,q-n),(q-n,a)]{p.line_segment([x,y],Stroke::new(w,c));p.circle_filled(x,w*0.5,c);}}}
+   p.add(egui::Shape::convex_polygon(vec![a,q+n,z+n*0.22,z],front.gamma_multiply(k),Stroke::NONE));p.add(egui::Shape::convex_polygon(vec![a,z,z-n*0.22,q-n],back.gamma_multiply(k),Stroke::NONE));
   }
-  let radius=if on{5.1}else{3.6};
-  p.circle_filled(a,radius+1.5,contour);p.circle_stroke(a,radius,Stroke::new(if on{1.9}else{1.25},color));
-  if on{
-   p.circle_stroke(z,4.5,Stroke::new(3.5,contour));p.circle_stroke(z,4.5,Stroke::new(1.5,color));
-   // A selected pivot outside the viewport must not leave orphaned text
-   // fragments at the canvas edge. Keep a visible pivot's label fully inside.
-   let clip=p.clip_rect().shrink(2.);
-   if clip.contains(a){
-    let text=p.layout_no_wrap(b.name.chars().take(48).collect::<String>(),bold(12.),color);
-    let size=text.size()+vec2(8.,4.);
-    if size.x<=clip.width()&&size.y<=clip.height(){
-     let wanted=a+vec2(6.,-20.);
-     let at=pos2(wanted.x.clamp(clip.left(),clip.right()-size.x),wanted.y.clamp(clip.top(),clip.bottom()-size.y));
-     p.rect_filled(Rect::from_min_size(at,size),4.,contour);p.galley(at+vec2(4.,2.),text,color);
-    }
-   }
+  let big=if on{6.}else{4.6}+if hot==Some(Part::Joint){1.6}else{0.};
+  p.circle_filled(a,big+1.5,edge.gamma_multiply(k));p.circle_filled(a,big,if on{paper}else{front.gamma_multiply(k)});p.circle_filled(a,big*0.42,edge.gamma_multiply(k));
+  if on&&e.mode==Mode::Setup&&b.length>0.{let big=if hot==Some(Part::Tip){6.2}else{4.8};p.circle_filled(z,big+1.4,edge);p.circle_filled(z,big,paper);p.circle_filled(z,big-1.9,back);}
+ }
+ // The name of what is chosen or under the pointer.
+ if let Some((id,colour))=under.map(|u|(u.0,front)).filter(|u|Some(u.0)!=chosen).or(chosen.map(|c|(c,paper))){if let Some(&i)=e.rig.by_id.get(id){
+  let clip=p.clip_rect().shrink(2.);let a=v.screen(e.pose.world[i].translation);
+  if clip.contains(a){
+   let text=p.layout_no_wrap(s.bones[i].name.chars().take(48).collect::<String>(),bold(12.),colour);let size=text.size()+vec2(12.,6.);
+   if size.x<=clip.width()&&size.y<=clip.height(){let want=a+vec2(9.,-28.);let at=pos2(want.x.clamp(clip.left(),clip.right()-size.x),want.y.clamp(clip.top(),clip.bottom()-size.y));p.rect_filled(Rect::from_min_size(at,size),7.,edge.gamma_multiply(0.94));p.galley(at+vec2(6.,3.),text,colour);}
   }
+ }}
+ // How far something is being turned.
+ if let Some(CanvasDrag::Transform{kind:EditTarget::Bone,tool:Tool::Rotate,pivot,turned,last,id,..})=&e.canvas_drag{
+  let a=v.screen(*pivot);let to=v.screen(*last);let time=Family::Time.front(true);let now=(to-a).angle();let from=now-turned;let n=((turned.abs()*12.)as usize).clamp(2,240);let r=34.;
+  let arc:Vec<Pos2>=(0..=n).map(|i|a+Vec2::angled(from+turned*i as f32/n as f32)*r).collect();p.add(egui::Shape::line(arc.clone(),Stroke::new(5.,edge)));p.add(egui::Shape::line(arc,Stroke::new(2.4,time)));
+  let deg=e.bone_transform(id).map_or(0.,|t|t.rotation.to_degrees());let g=p.layout_no_wrap(format!("{:+.0}°",turned.to_degrees()),bold(13.),time);let size=g.size()+vec2(12.,6.);let at=a+Vec2::angled(now)*(r+24.)-size*0.5;let _=deg;
+  p.rect_filled(Rect::from_min_size(at,size),7.,edge);p.galley(at+vec2(6.,3.),g,time);
  }
 }
 fn draw_mesh(e:&Editor,p:&egui::Painter,v:&View){
  let Some(aid)=e.selected_attachment()else{return};let d=if e.mesh_active(){e.mesh_preview.as_ref().map(|(_,_,d)|d)}else{e.draw.items.iter().find(|d|e.project.scene.attachments[d.attachment].id==aid)};
  let Some(d)=d else{return};let t=theme();let a=&e.project.scene.attachments[d.attachment];let selected=e.tool==Tool::Mesh;
  if selected&&a.mesh.is_some()&&(!e.mesh_active()||e.mesh_op!=MeshOp::Outline){
-  let contour=Color32::from_rgb(27,31,34);let c=Color32::from_rgb(83,200,236);let warm=Color32::from_rgb(255,181,74);
+  let contour=Color32::from_rgb(27,31,34);let c=super::sheets::Family::Cuts.front(true);let warm=super::sheets::Family::Time.front(true);
   // Cached triangle indices; no topology work during a redraw. Draw thin
   // internal edges and high contrast control points at stable screen sizes.
   let draw_edge=|a:Pos2,b:Pos2,boundary:bool|{if !p.clip_rect().expand(4.).intersects(Rect::from_two_pos(a,b).expand(1.)){return}p.line_segment([a,b],Stroke::new(if boundary{3.1}else{2.3},contour));p.line_segment([a,b],Stroke::new(if boundary{1.7}else{0.85},c));};
@@ -164,12 +187,12 @@ fn draw_mesh(e:&Editor,p:&egui::Painter,v:&View){
   }
  }else if matches!(e.selection,Selection::Attachment(_)|Selection::Slot(_))&&!e.mesh_active(){
   let mut min=GVec::splat(f32::INFINITY);let mut max=GVec::splat(f32::NEG_INFINITY);for&pt in&d.positions{min=min.min(pt);max=max.max(pt);}
-  if min.is_finite()&&max.is_finite(){p.rect_stroke(Rect::from_min_max(v.screen(min),v.screen(max)),0.,Stroke::new(1.2,t.on),egui::StrokeKind::Outside);}
+  if min.is_finite()&&max.is_finite(){let r=Rect::from_min_max(v.screen(min),v.screen(max)).expand(3.);p.rect_stroke(r,5.,Stroke::new(3.2,Color32::from_black_alpha(120)),egui::StrokeKind::Middle);p.rect_stroke(r,5.,Stroke::new(1.5,super::sheets::Family::Files.front(true)),egui::StrokeKind::Middle);let _=t;}
  }
 }
 fn nearest_vertex(d:&PreparedDraw,v:&View,p:Pos2)->Option<usize>{d.positions.iter().enumerate().map(|(i,p0)|(i,v.screen(*p0).distance(p))).filter(|(_,d)|*d<12.).min_by(|a,b|a.1.total_cmp(&b.1)).map(|(i,_)|i)}
 fn mesh_outline_draw(e:&Editor,p:&egui::Painter,v:&View,pointer:Option<Pos2>){
- let Some((_,_,d))=&e.mesh_preview else{return};let a=&e.project.scene.attachments[d.attachment];let m=e.pose.world[d.bone]*a.transform.affine();let c=Color32::from_rgb(83,200,236);let warm=Color32::from_rgb(255,181,74);let dark=Color32::from_rgb(27,31,34);
+ let Some((_,_,d))=&e.mesh_preview else{return};let a=&e.project.scene.attachments[d.attachment];let m=e.pose.world[d.bone]*a.transform.affine();let c=super::sheets::Family::Cuts.front(true);let warm=super::sheets::Family::Time.front(true);let dark=Color32::from_rgb(27,31,34);
  let pts=e.mesh_outline.iter().map(|&q|v.screen(m.transform_point2(q))).collect::<Vec<_>>();
  for pair in pts.windows(2){p.line_segment([pair[0],pair[1]],Stroke::new(3.,dark));p.line_segment([pair[0],pair[1]],Stroke::new(1.5,c));}
  if let (Some(&last),Some(cursor))=(pts.last(),pointer){p.line_segment([last,cursor],Stroke::new(1.2,c));}
@@ -219,14 +242,14 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
    Tool::Move|Tool::Rotate=>{
     if let Some(id)=hit_bone(e,&v,p).or_else(||e.selected_bone()){
      if let Some(&i)=e.rig.by_id.get(&id){let original=e.bone_transform(&id).unwrap();let parent=e.rig.parent[i].map(|p|e.pose.world[p]).unwrap_or(Affine2::IDENTITY);let pivot=e.pose.world[i].translation;
-      if parent.matrix2.determinant().abs()>1e-6{e.set_selection(Selection::Bone(id.clone()));e.begin_gesture();e.canvas_drag=Some(CanvasDrag::Transform{kind:EditTarget::Bone,id,tool:e.tool,start:w,original,parent,pivot});}}
+      if parent.matrix2.determinant().abs()>1e-6{e.set_selection(Selection::Bone(id.clone()));e.begin_gesture();e.canvas_drag=Some(CanvasDrag::Transform{kind:EditTarget::Bone,id,tool:e.tool,start:w,original,parent,pivot,turned:0.,last:w});}}
     }
    }
    Tool::Attachment=>{
     if e.mode==Mode::Animate{e.say(tr("Switch to Setup to edit attachments"),true);}
     else if let Some(sid)=hit_slot(e,&v,p).or_else(||e.selected_slot()){if let Some(s)=e.project.scene.slot(&sid){if let Some(a)=e.project.scene.attachment_for(s,e.skin.as_deref()){
       let id=a.id.clone();let original=a.transform;let parent=e.pose.world[e.rig.by_id[&s.bone]];let pivot=parent.transform_point2(GVec::new(original.x,original.y));
-      e.set_selection(Selection::Attachment(id.clone()));e.begin_gesture();e.canvas_drag=Some(CanvasDrag::Transform{kind:EditTarget::Attachment,id,tool:Tool::Move,start:w,original,parent,pivot});
+      e.set_selection(Selection::Attachment(id.clone()));e.begin_gesture();e.canvas_drag=Some(CanvasDrag::Transform{kind:EditTarget::Attachment,id,tool:Tool::Move,start:w,original,parent,pivot,turned:0.,last:w});
     }}}
    }
    Tool::Mesh=>{
@@ -249,9 +272,35 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
     }
    }
 
+   Tool::Select if !e.mix_open=>{match touch(e,&v,p){
+    None=>{e.canvas_drag=Some(CanvasDrag::Pan{start:p,pan:e.camera.pan});}
+    Some((Selection::Bone(id),part)) if e.mode==Mode::Setup=>{e.set_selection(Selection::Bone(id.clone()));e.begin_gesture();e.canvas_drag=Some(CanvasDrag::Bone{id,part,start:w});}
+    Some((hit,_)) if e.mode==Mode::Setup=>{e.set_selection(hit.clone());
+     if let Selection::Slot(sid)=hit{if let Some(a)=e.project.scene.slot(&sid).and_then(|s|e.project.scene.attachment_for(s,e.skin.as_deref())).cloned(){
+      // A picture from Smock lies where it was drawn; only loose ones are for placing.
+      if e.project.links.iter().any(|l|l.assets.iter().any(|x|x.attachment==a.id)){e.say(tr("This picture comes from Smock and keeps its place. Press Animate to move the figure."),false);}
+      else{let bone=e.project.scene.slot(&sid).unwrap().bone.clone();let parent=e.pose.world[e.rig.by_id[&bone]];let pivot=parent.transform_point2(GVec::new(a.transform.x,a.transform.y));
+       e.begin_gesture();e.canvas_drag=Some(CanvasDrag::Transform{kind:EditTarget::Attachment,id:a.id,tool:Tool::Move,start:w,original:a.transform,parent,pivot,turned:0.,last:w});}
+     }}
+    }
+    Some((hit,part))=>{
+     if e.anim.is_none(){e.dialog=Some(super::editor::Dialog::Animation);e.draft_name="Idle".into();e.draft_duration=2.;}
+     else{
+      e.set_selection(hit);if let Some(id)=e.selected_bone(){if let Some(&i)=e.rig.by_id.get(&id){
+       let original=e.bone_transform(&id).unwrap();let parent=e.rig.parent[i].map(|p|e.pose.world[p]).unwrap_or(Affine2::IDENTITY);let pivot=e.pose.world[i].translation;
+       let shift=ui.ctx().input(|i|i.modifiers.shift);let bone=&e.project.scene.bones[i];
+       let goal=is_goal(e,&id);
+       // Turning is what limbs do. The root, the goal of an IK and a joint held by its dot are moved.
+       let tool=if goal||shift||bone.length<=0.||part==Part::Joint||v.screen(pivot).distance(p)<7.{Tool::Move}else{Tool::Rotate};
+       if parent.matrix2.determinant().abs()>1e-6{e.playing=false;e.begin_gesture();e.canvas_drag=Some(CanvasDrag::Transform{kind:EditTarget::Bone,id,tool,start:w,original,parent,pivot,turned:0.,last:w});}
+      }}
+     }
+    }
+   }}
    _=>{}
   }}
  }
+ if ui.is_enabled()&&!cursor_in_overlay&&e.mode==Mode::Setup&&e.tool==Tool::Select&&resp.double_clicked_by(primary){if let Some(p)=resp.interact_pointer_pos(){if let Some((Selection::Bone(id),Part::Shaft))=touch(e,&v,p){let at=v.world(p);e.add_joint(&id,at);e.ensure_pose();}}}
  if ui.is_enabled()&&!cursor_in_overlay&&resp.clicked_by(primary)&&e.canvas_drag.is_none(){
   let p=resp.interact_pointer_pos().unwrap_or(r.center());if let Some((_,_,index,_,_))=hit_constraint(e,&v,p){e.constraint_point=index;e.constraint_weight_bone=None;}else{match e.tool{
    Tool::Attachment=>if let Some(id)=hit_slot(e,&v,p){e.set_selection(Selection::Slot(id))},
@@ -268,7 +317,8 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
     }}else if let Some(aid)=e.selected_attachment(){if let Some(d)=e.draw.items.iter().find(|d|e.project.scene.attachments[d.attachment].id==aid){e.selected_vertex=nearest_vertex(d,&v,p);}}else if let Some(id)=hit_slot(e,&v,p){e.set_selection(Selection::Slot(id));e.enter_mesh();}
    }
 
-   Tool::Select|Tool::Move|Tool::Rotate=>if let Some(id)=hit_bone(e,&v,p){e.set_selection(Selection::Bone(id))}else if let Some(id)=hit_slot(e,&v,p){e.set_selection(Selection::Slot(id))}else{e.set_selection(Selection::None)},
+   Tool::Select=>e.set_selection(touch(e,&v,p).map_or(Selection::None,|t|t.0)),
+   Tool::Move|Tool::Rotate=>if let Some(id)=hit_bone(e,&v,p){e.set_selection(Selection::Bone(id))}else if let Some(id)=hit_slot(e,&v,p){e.set_selection(Selection::Slot(id))}else{e.set_selection(Selection::None)},
    _=>{}
   }}
  }
@@ -283,18 +333,22 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
    }
    CanvasDrag::Pan{start,pan}=>{e.camera.auto_fit=false;e.camera.pan=pan+(pointer-start);v=view(e,r);}
    CanvasDrag::Draw{start,parent,..}=>{e.canvas_drag=Some(CanvasDrag::Draw{start,end:w,parent})}
-   CanvasDrag::Transform{kind,id,tool,start,original,parent,pivot}=>{
+   CanvasDrag::Transform{kind,id,tool,start,original,parent,pivot,mut turned,last}=>{
     if parent.matrix2.determinant().abs()>1e-6{
      let inv=parent.inverse();let mut t=original;
      if tool==Tool::Rotate{
       let basis=match kind{EditTarget::Bone=>ply::fidelity::rotation_basis(parent,e.rig.by_id.get(&id).map(|&i|e.rig.inherit[i]).unwrap_or_default()),EditTarget::Attachment=>parent.matrix2};
-      if basis.determinant().abs()>1e-6{let inv=basis.inverse();let a=inv*(start-pivot);let b=inv*(w-pivot);if a.length()>0.01&&b.length()>0.01{t.rotation=original.rotation+(a.perp_dot(b)).atan2(a.dot(b));}}
+      if basis.determinant().abs()>1e-6{let inv=basis.inverse();let a=inv*(last-pivot);let b=inv*(w-pivot);if a.length()>0.01&&b.length()>0.01{turned+=near_turn(a.perp_dot(b).atan2(a.dot(b)));}
+       // Ctrl turns in steps of 15 degrees.
+       let step=15f32.to_radians();t.rotation=if ui.ctx().input(|i|i.modifiers.ctrl){((original.rotation+turned)/step).round()*step}else{original.rotation+turned};
+       e.canvas_drag=Some(CanvasDrag::Transform{kind,id:id.clone(),tool,start,original,parent,pivot,turned,last:if b.length()>0.01{w}else{last}});}
      }
      else{let delta=inv.transform_vector2(w-start);t.x=original.x+delta.x;t.y=original.y+delta.y;}
      match kind{EditTarget::Bone=>e.set_bone_transform(&id,t,if tool==Tool::Rotate{&[Property::Rotation][..]}else{&[Property::X,Property::Y][..]}),
       EditTarget::Attachment=>{if let Some(a)=e.project.scene.attachments.iter_mut().find(|a|a.id==id){a.transform=t;e.pose_dirty=true;}}}
     }
    }
+   CanvasDrag::Bone{id,part,start}=>{e.reshape(|p|{let (a,z)=ends(p,&id).ok_or("Unknown bone")?;let d=w-start;match part{Part::Joint=>p.move_joint(&id,a+d),Part::Tip=>p.move_tip(&id,z+d),_=>{let l=p.scene.bone(&id).map_or(0.,|b|b.length);let r=z-a;p.rebase_bone(&id,a+d,r.to_angle(),l)}}});}
    CanvasDrag::Deform{index,start,origin,basis,key}=>{e.update_deform_vertex(key,index,origin+basis.inverse()*(w-start));}
    CanvasDrag::WeightBrush{attachment,last}=>{
     let radius=e.brush_radius/v.zoom;let distance=w.distance(last);if distance>(radius*0.12).max(0.15){let steps=(distance/(radius*0.18).max(0.2)).ceil().clamp(1.,12.)as usize;let centers=(1..=steps).map(|i|last.lerp(w,i as f32/steps as f32)).collect::<Vec<_>>();e.paint_mesh_weights(&attachment,&centers,radius);e.canvas_drag=Some(CanvasDrag::WeightBrush{attachment,last:w});}
@@ -318,7 +372,14 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
    CanvasDrag::Pan{..}=>{},CanvasDrag::Vertex{attachment,..}=>{let valid=e.project.scene.attachment(&attachment).and_then(|a|a.mesh.as_ref()).map(mesh_edit::validate_topology).unwrap_or(Ok(()));if let Err(err)=valid{e.cancel_gesture(err)}else{e.finish_gesture();let _=e.rebuild();}},CanvasDrag::WeightBrush{attachment,..}=>{e.finish_gesture();let _=e.rebuild();e.refresh_mesh_weight(&attachment);},_=>e.finish_gesture(),
   }}
  }
- e.ensure_pose();e.ensure_mesh_preview();let p=ui.painter().with_clip_rect(r);draw_grid(e,&p,r,&v);
+ e.ensure_pose();e.ensure_mesh_preview();
+ let over=ui.ctx().input(|i|i.pointer.hover_pos()).filter(|q|resp.hovered()&&ui.is_enabled()&&!cursor_in_overlay&&r.contains(*q));
+ e.hover=if e.canvas_drag.is_some()||e.playing||!matches!(e.tool,Tool::Select|Tool::Move|Tool::Rotate){None}else{over.and_then(|q|touch(e,&v,q))};
+ if let Some(q)=over{use egui::CursorIcon as C;let i=match (&e.canvas_drag,&e.hover,e.tool){
+  (Some(CanvasDrag::Pan{..}),..)=>C::Grabbing,(Some(CanvasDrag::Transform{tool:Tool::Rotate,..}),..)=>C::Grabbing,(Some(_),..)=>C::Default,
+  (_,_,Tool::Pan)=>C::Grab,(_,_,Tool::Bone)=>C::Crosshair,(_,Some((_,Part::Joint|Part::Tip)),Tool::Select)=>C::Move,
+  (_,Some(_),Tool::Select)=>C::PointingHand,(_,None,Tool::Select)=>C::Default,_=>C::Default};let _=q;if i!=C::Default{ui.ctx().set_cursor_icon(i);}}
+ let p=ui.painter().with_clip_rect(r);draw_grid(e,&p,r,&v);
  if let Some(status)=e.preview_status(){p.text(r.center(),egui::Align2::CENTER_CENTER,status,font(13.),theme().dim);return}
  if e.onion&&e.mode==Mode::Animate&&!e.playing{
   if e.onion_cache.as_ref().is_none_or(|(epoch,_,_)|*epoch!=e.pose_epoch){
@@ -335,7 +396,7 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
   if e.mesh_op==MeshOp::Weights{draw_bones(e,&p,&v);}
   draw_mesh(e,&p,&v);
   if e.mesh_op==MeshOp::Outline{mesh_outline_draw(e,&p,&v,ui.ctx().input(|i|i.pointer.hover_pos()).filter(|p|r.contains(*p)&&!overlay.contains(*p)));}
-  if e.mesh_op==MeshOp::Weights&&!e.weight_select_only{if let Some(pt)=ui.ctx().input(|i|i.pointer.hover_pos()).filter(|p|r.contains(*p)&&!overlay.contains(*p)){p.circle_stroke(pt,e.brush_radius,Stroke::new(1.4,Color32::from_rgb(83,200,236)));}}
+  if e.mesh_op==MeshOp::Weights&&!e.weight_select_only{if let Some(pt)=ui.ctx().input(|i|i.pointer.hover_pos()).filter(|p|r.contains(*p)&&!overlay.contains(*p)){p.circle_stroke(pt,e.brush_radius,Stroke::new(1.4,super::sheets::Family::Cuts.front(true)));}}
   let t=theme();p.rect_filled(overlay,9.,t.panel);p.rect_stroke(overlay,9.,Stroke::new(1.,t.line),egui::StrokeKind::Inside);
   let ctx=ui.ctx().clone();let current=e.selected_attachment();let has_mesh=current.as_ref().and_then(|id|e.project.scene.attachment(id)).is_some_and(|a|a.mesh.is_some());
   let mut bar=child(ui,"mesh-context-tools",overlay.shrink(3.));bar.horizontal(|ui|{ui.spacing_mut().item_spacing.x=3.;

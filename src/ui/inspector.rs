@@ -49,7 +49,9 @@ fn bone(e:&mut Editor,ui:&mut Ui,id:Id){
     e.edit(true,|p|{let r=p.scene.imported_rig.as_mut().expect("imported rig");if inherit==Normal{r.inherit.remove(&id);}else{r.inherit.insert(id.clone(),inherit);}Ok(())});
    }
   }
-  let mut len=b.length;let r=ui.horizontal(|ui|{glyph(ui,icons::BONE,tr("Length"));ui.label(egui::RichText::new(tr("Length")).color(theme().dim).font(font(12.)));ui.add_sized([ui.available_width(),25.],egui::DragValue::new(&mut len).range(0.0..=100000.0).speed(0.5).max_decimals(2))}).inner;edit_result(e,&r,false,|p|{p.scene.bones.iter_mut().find(|b|b.id==id).unwrap().length=len;Ok(())});rule(ui);
+  let mut len=b.length;let r=ui.horizontal(|ui|{glyph(ui,icons::BONE,tr("Length"));ui.label(egui::RichText::new(tr("Length")).color(theme().dim).font(font(12.)));ui.add_sized([ui.available_width(),25.],egui::DragValue::new(&mut len).range(0.0..=100000.0).speed(0.5).max_decimals(2))}).inner;edit_result(e,&r,false,|p|{p.scene.bones.iter_mut().find(|b|b.id==id).unwrap().length=len;Ok(())});
+  if b.length>=4.&&super::widgets::button_icon(ui,icons::JOINT,tr("Add a joint"),false).on_hover_text(tr("Lets this part bend in the middle, such as an elbow or a knee. Or double-click the bone where it should bend.")).clicked(){if let Some(&i)=e.rig.by_id.get(&id){let m=e.pose.world[i].transform_point2(GVec::new(b.length*0.5,0.));e.add_joint(&id,m);}}
+  rule(ui);
  }
  title(ui,if e.mode==Mode::Animate{tr("Pose")}else{tr("Rest transform")});
  let mut t=e.bone_transform(&id).unwrap_or(b.rest);
@@ -88,7 +90,7 @@ fn slot(e:&mut Editor,ui:&mut Ui,ctx:&Context,id:Id){
  let i=e.project.scene.slots.iter().position(|s|s.id==id).unwrap();let n=e.project.scene.slots.len();
  ui.horizontal(|ui|{ui.add_enabled_ui(i+1<n,|ui|if icon(ui,icons::UP,false,30.,tr("Forward"),"").clicked(){e.edit(true,|p|{p.scene.slots.swap(i,i+1);Ok(())});});ui.add_enabled_ui(i>0,|ui|if icon(ui,icons::DOWN,false,30.,tr("Backward"),"").clicked(){e.edit(true,|p|{p.scene.slots.swap(i,i-1);Ok(())});});});
 }
-fn mesh_pos(v:&Vertex,world:glam::Affine2,rig:&RigMap,pose:&Pose)->GVec{if v.weights.is_empty(){world.transform_point2(GVec::new(v.x,v.y))}else{v.weights.iter().map(|w|pose.world[rig.by_id[&w.bone]].transform_point2(GVec::new(w.x,w.y))*w.weight).sum()}}
+#[cfg(test)]fn mesh_pos(v:&Vertex,world:glam::Affine2,rig:&RigMap,pose:&Pose)->GVec{if v.weights.is_empty(){world.transform_point2(GVec::new(v.x,v.y))}else{v.weights.iter().map(|w|pose.world[rig.by_id[&w.bone]].transform_point2(GVec::new(w.x,w.y))*w.weight).sum()}}
 fn weights_for_vertex(project:&mut Project,aid:&str,vertex:usize,bone:&str,value:f32)->Result<()>{
  let rig=project.scene.validate()?;let pose=rig.evaluate(&project.scene,None,0.,false);
  let ai=project.scene.attachments.iter().position(|a|a.id==aid).ok_or("Missing attachment")?;
@@ -107,19 +109,10 @@ fn weights_for_vertex(project:&mut Project,aid:&str,vertex:usize,bone:&str,value
  let v=&mut project.scene.attachments[ai].mesh.as_mut().unwrap().vertices[vertex];bind_vertex(v,world,&rig,&pose,&weights)
 }
 pub(super) fn auto_weights(p:&mut Project,aid:&str,only_slot:bool)->Result<()>{
+ if !only_slot{return p.auto_weights(aid).map(|_|())}
  let rig=p.scene.validate()?;let pose=rig.evaluate(&p.scene,None,0.,false);let ai=p.scene.attachments.iter().position(|a|a.id==aid).ok_or("Missing attachment")?;
- let a=&p.scene.attachments[ai];let s=p.scene.slot(&a.slot).unwrap();let world=pose.slot_transform(&rig,s,a).unwrap();let slot_bone=s.bone.clone();
- let mut mesh=a.mesh.clone().ok_or("Create a mesh first")?;
- let exclude:std::collections::HashSet<_>=p.scene.constraints.iter().map(|c|c.target.clone()).collect();
- let candidates=p.scene.bones.iter().enumerate().filter(|(_,b)|b.length>0.&&!exclude.contains(&b.id)).map(|(i,b)|{let a=pose.world[i].translation;let d=pose.world[i].transform_point2(GVec::new(b.length,0.))-a;(b.id.clone(),a,d,d.length_squared().max(0.0001))}).collect::<Vec<_>>();
- if !only_slot&&mesh.vertices.len().saturating_mul(candidates.len())>10_000_000{return Err("Dense mesh: use slot binding or paint weights, or reduce the mesh density before automatic binding.".into())}
- for v in &mut mesh.vertices{
-  let pt=mesh_pos(v,world,&rig,&pose);
-  let mut best=[(f32::INFINITY,usize::MAX);2];
-  if !only_slot{for(i,(_,a,delta,len))in candidates.iter().enumerate(){let u=((pt-*a).dot(*delta)/ *len).clamp(0.,1.);let d=pt.distance(*a+*delta*u);if d<best[0].0{best[1]=best[0];best[0]=(d,i);}else if d<best[1].0{best[1]=(d,i);}}}
-  let weights=if only_slot||best[0].1==usize::MAX{vec![(slot_bone.clone(),1.)]}else{best.into_iter().filter(|(_,i)|*i!=usize::MAX).map(|(d,i)|(candidates[i].0.clone(),1./(d*d+12.))).collect()};
-  bind_vertex(v,world,&rig,&pose,&weights)?;
- }
+ let a=&p.scene.attachments[ai];let s=p.scene.slot(&a.slot).unwrap();let world=pose.slot_transform(&rig,s,a).unwrap();let bone=s.bone.clone();
+ let mut mesh=a.mesh.clone().ok_or("Create a mesh first")?;for v in &mut mesh.vertices{bind_vertex(v,world,&rig,&pose,&[(bone.clone(),1.)])?;}
  p.scene.attachments[ai].mesh=Some(mesh);Ok(())
 }
 fn attachment(e:&mut Editor,ui:&mut Ui,id:Id){
@@ -158,8 +151,8 @@ fn mesh_workspace(e:&mut Editor,ui:&mut Ui,ctx:&Context,id:Id){
   let opts:Vec<_>=e.project.scene.bones.iter().map(|b|(Some(b.id.clone()),b.name.clone())).collect();
   if e.weight_bone.is_none(){e.weight_bone=e.project.scene.slot(&slot).map(|s|s.bone.clone());}
   ui.horizontal(|ui|{glyph(ui,icons::BONE,tr("Weight bone"));if combo(ui,"paint-bone",&mut e.weight_bone,&opts,ui.available_width()){e.refresh_mesh_weight(&id);}});
-  ui.horizontal(|ui|{let size=if ui.available_width()<220.{ui.spacing_mut().item_spacing.x=2.;((ui.available_width()-10.)/6.).clamp(23.,29.)}else{29.};if icon(ui,icons::POINTER,e.weight_select_only,size,tr("Inspect weights"),"").clicked(){e.weight_select_only=true;}if icon(ui,icons::BRUSH,!e.brush_erase&&!e.weight_select_only,size,tr("Paint weight"),"").clicked(){e.brush_erase=false;e.weight_select_only=false;}if icon(ui,icons::ERASER,e.brush_erase&&!e.weight_select_only,size,tr("Erase weight"),"").clicked(){e.brush_erase=true;e.weight_select_only=false;}
-   if icon(ui,icons::WEIGHT,false,size,tr("Auto weight"),"").on_hover_text(tr("Bind vertices to the nearest two bones")).clicked(){e.edit(true,|p|auto_weights(p,&id,false));}if icon(ui,icons::LINK,false,size,tr("Bind to slot"),"").clicked(){e.edit(true,|p|auto_weights(p,&id,true));}if icon(ui,icons::BONE,e.show_bones,size,tr("Show bones"),"").clicked(){e.show_bones=!e.show_bones;}});
+  ui.horizontal(|ui|{let size=if ui.available_width()<220.{ui.spacing_mut().item_spacing.x=2.;((ui.available_width()-12.)/7.).clamp(22.,29.)}else{29.};if ui.available_width()<250.{ui.spacing_mut().item_spacing.x=2.;}if icon(ui,icons::POINTER,e.weight_select_only,size,tr("Inspect weights"),"").clicked(){e.weight_select_only=true;}if icon(ui,icons::BRUSH,!e.brush_erase&&!e.brush_smooth&&!e.weight_select_only,size,tr("Paint weight"),"").clicked(){e.brush_erase=false;e.brush_smooth=false;e.weight_select_only=false;}if icon(ui,icons::ERASER,e.brush_erase&&!e.brush_smooth&&!e.weight_select_only,size,tr("Erase weight"),"").clicked(){e.brush_erase=true;e.brush_smooth=false;e.weight_select_only=false;}if icon(ui,icons::SMOOTH,e.brush_smooth&&!e.weight_select_only,size,tr("Smooth weights"),"").on_hover_text(tr("Evens out the bend: rub over a crease until it is soft")).clicked(){e.brush_smooth=true;e.weight_select_only=false;}
+   if icon(ui,icons::WEIGHT,false,size,tr("Auto weight"),"").on_hover_text(tr("Ties the mesh to the bones that run through it")).clicked(){e.edit(true,|p|auto_weights(p,&id,false));}if icon(ui,icons::LINK,false,size,tr("Bind to slot"),"").clicked(){e.edit(true,|p|auto_weights(p,&id,true));}if icon(ui,icons::BONE,e.show_bones,size,tr("Show bones"),"").clicked(){e.show_bones=!e.show_bones;}});
   ui.horizontal(|ui|{ui.label(egui::RichText::new("0%").font(font(11.)));let available=(ui.available_width()-32.).max(50.);let (r,_)=ui.allocate_exact_size(vec2(available,10.),egui::Sense::hover());let mut colors=egui::Mesh::default();for i in 0..=16{let u=i as f32/16.;let c=egui::Color32::from_rgb((52.+203.*u)as u8,(123.+58.*u)as u8,(198.-124.*u)as u8);let x=r.left()+r.width()*u;colors.colored_vertex(pos2(x,r.top()),c);colors.colored_vertex(pos2(x,r.bottom()),c);if i>0{let n=i as u32*2;colors.add_triangle(n-2,n-1,n);colors.add_triangle(n,n-1,n+1);}}ui.painter().add(egui::Shape::mesh(colors));ui.label(egui::RichText::new("100%").font(font(11.)));});
   ui.add_enabled_ui(!e.weight_select_only,|ui|{if ui.available_width()<220.{
    note(ui,tr("Radius"));ui.add(egui::Slider::new(&mut e.brush_radius,8.0..=100.));
@@ -307,16 +300,24 @@ fn properties(e:&mut Editor,ui:&mut Ui,ctx:&Context){
  }
  if e.tool==Tool::Mesh&&e.mode==Mode::Setup{if let Some(id)=e.selected_attachment(){mesh_workspace(e,ui,ctx,id);}else{title(ui,tr("Edit mesh"));note(ui,tr("Select an attachment to edit its mesh"));if button(ui,tr("Assets"),false).clicked(){e.tree=Tree::Assets;}}return}
  if e.mode==Mode::Animate{if e.selected_keys.len()>1{title(ui,&format!("{} · {}",tr("Keyframes"),e.selected_keys.len()));note(ui,tr("Drag selected keys together."));if button(ui,tr("Delete keys"),false).clicked(){e.delete()}return}if let Some(k)=e.advanced_key{advanced_key(e,ui,k);return}if let Some(k)=e.key{key(e,ui,k);return}}
- match e.selection.clone(){Selection::Bone(id)=>bone(e,ui,id),Selection::Slot(id)=>slot(e,ui,ctx,id),Selection::Attachment(id)=>attachment(e,ui,id),Selection::Skin(id)=>skin(e,ui,id),Selection::Ik(id)=>ik(e,ui,id),Selection::Event(i)=>event(e,ui,i),Selection::None=>{title(ui,tr("No selection"));note(ui,tr("Select a bone, slot or attachment."));if button(ui,tr("Import image"),false).clicked(){e.import_image(ctx,false)}}}
+ match e.selection.clone(){Selection::Bone(id)=>bone(e,ui,id),Selection::Slot(id)=>slot(e,ui,ctx,id),Selection::Attachment(id)=>attachment(e,ui,id),Selection::Skin(id)=>skin(e,ui,id),Selection::Ik(id)=>ik(e,ui,id),Selection::Event(i)=>event(e,ui,i),Selection::None=>{title(ui,tr("No selection"));note(ui,tr("Select a bone, slot or attachment."));if button(ui,tr("Import image"),false).clicked(){e.import_images(ctx)}}}
 }
 fn hierarchy(e:&mut Editor,ui:&mut Ui,ctx:&Context){
- ui.horizontal(|ui|{
-  let size=if ui.available_width()<220.{ui.spacing_mut().item_spacing.x=2.;((ui.available_width()-10.)/6.).clamp(23.,29.)}else{29.};
-  for (tree,ico,name)in [(Tree::Bones,icons::BONE,tr("Bones")),(Tree::Slots,icons::SLOT,tr("Slots")),(Tree::Skins,icons::LAYERS,tr("Skins")),(Tree::Ik,icons::IK,tr("Constraints")),(Tree::Assets,icons::IMAGE,tr("Assets"))]{
-   if icon(ui,ico,e.tree==tree,size,name,"").clicked(){e.tree=tree;if tree==Tree::Ik{e.constraint_reveal=true;}}
-  }
-  ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-   let add=ui.add_enabled_ui(!e.mix_open,|ui|icon(ui,icons::PLUS,false,size.min(26.),tr("Add"),"")).inner;
+ // Five small tabs with their names: what the figure is made of.
+ let tabs=[(Tree::Bones,icons::BONE,tr("Bones"),tr("The skeleton, from the root outward")),(Tree::Slots,icons::SLOT,tr("Slots"),tr("The pictures on the figure, front to back")),(Tree::Skins,icons::LAYERS,tr("Skins"),tr("Other clothes for the same skeleton")),(Tree::Ik,icons::IK,tr("Rules"),tr("Constraints: feet that stay on the ground, things that follow")),(Tree::Assets,icons::IMAGE,tr("Images"),tr("All pictures of this project and their line to Smock"))];
+ let t=theme();let (strip,_)=ui.allocate_exact_size(vec2(ui.available_width(),43.),egui::Sense::hover());let w=(strip.width()-30.)/tabs.len()as f32;
+ for (i,(tree,ico,name,what)) in tabs.into_iter().enumerate(){
+  let q=Rect::from_min_size(pos2(strip.left()+w*i as f32,strip.top()),vec2(w,43.));let resp=ui.interact(q,egui::Id::unique(("tree-tab",i)),egui::Sense::click());let on=e.tree==tree;
+  let m=super::motion::hover(&resp,ui.style().animation_time==0.);
+  if on{ui.painter().rect_filled(q.shrink(1.),9.,t.tile(ico.family()));}else if m.hover>0.{ui.painter().rect_filled(q.shrink(1.),9.,t.hover.gamma_multiply(m.hover));}
+  ico.live(ui.painter(),&resp,pos2(q.center().x,q.top()+15.),18.,on,t.icon);
+  let g=ui.painter().layout_no_wrap(name.into(),if on{bold(10.5)}else{font(10.5)},if on{t.text}else{t.dim});ui.painter().with_clip_rect(q).galley(pos2((q.center().x-g.size().x*0.5).max(q.left()+1.),q.bottom()-15.),g,t.text);
+  resp.widget_info(||egui::WidgetInfo::selected(egui::Role::Tab,true,on,name));
+  if resp.on_hover_text(what).clicked(){e.tree=tree;if tree==Tree::Ik{e.constraint_reveal=true;}}
+ }
+ {let mut ui=child(ui,"tree-add",Rect::from_min_max(pos2(strip.right()-28.,strip.top()+7.),pos2(strip.right(),strip.bottom())));let ui=&mut ui;
+  {
+   let add=ui.add_enabled_ui(!e.mix_open,|ui|icon(ui,icons::PLUS,false,27.,tr("Add"),"")).inner;
    if e.tree==Tree::Skins{popup(&add,190.,|ui|{
     if menu_row(ui,tr("New skin"),"",Some(icons::LAYERS)).clicked(){ui.close();let mut id=None;let n=format!("{} {}",tr("Skin"),e.project.scene.skins.len()+1);if e.edit(true,|p|{id=Some(p.add_skin(&n));Ok(())}){let id=id.unwrap();e.set_skin(Some(id.clone()));e.set_selection(Selection::Skin(id));}}
     if menu_row(ui,tr("New skin set"),"",Some(icons::MERGE)).clicked(){ui.close();let mut id=None;let n=format!("{} {}",tr("Skin set"),e.project.scene.skin_sets.len()+1);if e.edit(true,|p|{let key=p.id("skin-set");p.scene.skin_sets.push(ply::mixing::SkinSet{id:key.clone(),name:n,skins:vec![]});id=Some(key);Ok(())}){let id=id.unwrap();e.set_skin(Some(id.clone()));e.set_selection(Selection::Skin(id));}}
@@ -326,13 +327,13 @@ fn hierarchy(e:&mut Editor,ui:&mut Ui,ctx:&Context){
    });}
    else if add.clicked(){match e.tree{
     Tree::Bones=>{e.set_mode(Mode::Setup);e.set_tool(Tool::Bone);e.say(tr("Draw a bone on the canvas"),false);},
-    Tree::Slots=>e.import_image(ctx,false),
+    Tree::Slots=>e.import_images(ctx),
     Tree::Skins=>{},
     Tree::Ik=>{e.draft_upper=e.selected_bone();e.draft_lower=None;e.draft_target=None;e.dialog=Some(Dialog::Ik);},
-    Tree::Assets=>e.import_image(ctx,false),
+    Tree::Assets=>e.import_images(ctx),
    }}
-  });
- });
+  }
+ }
  rule(ui);
  match e.tree{
  Tree::Bones=>{
@@ -356,7 +357,7 @@ fn hierarchy(e:&mut Editor,ui:&mut Ui,ctx:&Context){
     let selected=matches!(&e.selection,Selection::Slot(id)if *id==s.id);if row(ui,&s.name,0.,selected,Some(icons::SLOT),31.).clicked(){e.set_selection(Selection::Slot(s.id.clone()));}});}
   });
  }
-  Tree::Assets=>{if !e.project.links.is_empty(){egui::ScrollArea::vertical().id_salt("ply-links").max_height(120.).show(ui,|ui|{title(ui,tr("Smock links"));let links=e.project.links.clone();for(i,l)in links.iter().enumerate(){ui.push_id(i,|ui|{let name=l.manifest.parent().and_then(|p|p.file_name()).and_then(|n|n.to_str()).unwrap_or("Smock");ui.horizontal(|ui|{glyph(ui,icons::LINK,tr("Smock links"));ui.add(egui::Label::new(name).truncate()).on_hover_text(l.manifest.display().to_string());});ui.horizontal(|ui|{if icon(ui,icons::SYNC,false,29.,tr("Refresh textures"),"").clicked(){e.refresh_link(ctx,i,false)}if icon(ui,icons::SCALE,false,29.,tr("Accept resized textures"),"").clicked(){e.dialog=Some(Dialog::RefreshResize(i))}if icon(ui,icons::FOLDER,false,29.,tr("Relink Smock source"),"").clicked(){e.relink_smock(ctx,i)}if l.source_project.is_some()&&icon(ui,icons::BRUSH,false,29.,tr("Edit in Smock"),"").clicked(){e.open_smock(i)}if icon(ui,icons::TRASH,false,29.,tr("Unlink, keep textures"),"").clicked(){e.unlink_smock(i)}});});}rule(ui);});}
+  Tree::Assets=>{if !e.project.links.is_empty(){egui::ScrollArea::vertical().id_salt("ply-links").max_height(120.).show(ui,|ui|{title(ui,tr("Smock links"));let links=e.project.links.clone();for(i,l)in links.iter().enumerate(){ui.push_id(i,|ui|{let name=l.manifest.parent().and_then(|p|p.file_name()).and_then(|n|n.to_str()).unwrap_or("Smock");ui.horizontal(|ui|{glyph(ui,icons::LINK,tr("Smock links"));ui.add(egui::Label::new(name).truncate()).on_hover_text(l.manifest.display().to_string());});ui.horizontal(|ui|{if icon(ui,icons::SYNC,false,29.,tr("Look for a newer drawing"),"").clicked(){e.refresh_link(ctx,i)}if icon(ui,icons::FOLDER,false,29.,tr("Relink Smock source"),"").clicked(){e.relink_smock(ctx,i)}if l.source_project.is_some()&&icon(ui,icons::BRUSH,false,29.,tr("Edit in Smock"),"").clicked(){e.open_smock(i)}if icon(ui,icons::TRASH,false,29.,tr("Unlink, keep textures"),"").clicked(){e.unlink_smock(i)}});});}rule(ui);});}
     let n=e.project.scene.attachments.len();
     let reveal=if e.mesh_reveal_asset{e.selected_attachment().and_then(|id|e.project.scene.attachments.iter().position(|a|a.id==id))}else{None};
     let mut scroll=egui::ScrollArea::vertical().id_salt("ply-assets-virtual").auto_shrink([false,false]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysVisible);

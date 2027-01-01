@@ -1,7 +1,7 @@
 # Ply
 
 Ply is a native Rust 2D skeletal animation editor for game art, made to share
-Smock's canvas-first interaction language and work with Godot. Version 0.2.1
+Smock's canvas-first interaction language and work with Godot. Version 0.3.0
 is a **preview** of an original editor and runtime, not a clone of Spine and
 not a claim of complete Spine Professional feature parity.
 
@@ -34,14 +34,26 @@ are optional and retained only as explicit local refresh references.
 
 ## First animation
 
-1. In Smock export **Rig assets for Ply**, or open a v1 manifest directly.
-   With no Smock project yet, start Ply and inspect the sample.
-2. In **Setup**, use **Draw bone (B)**: select a parent bone, drag from its
-   joint/pivot to the next joint. Select each artwork slot and use **Bind to
-   bone**; rebind preserves the bind-pose appearance. Reparent before animating;
-   reparenting that would introduce shear or invalidate authored keys is refused.
-3. Select a bone and use **Move (G)** or **Rotate (R)**, or set numeric rest
-   transforms in Properties. Slots can be reordered, hidden, tinted,
+0. **From a drawing to your game, the short way.** In Smock press the scissors,
+   draw a line around each part and name it, then press **Send to Ply**. Ply
+   opens with every part in place and a skeleton made from the joints. Press
+   **Animate**, make an animation and drag the arms and legs: each drag sets a
+   key where the playhead is. Press **Send to Godot** and choose the folder of
+   your game. Draw on in Smock and press Send to Ply again at any time: the open
+   project takes the new pictures, new parts and moved joints, and keeps your
+   bones, meshes, weights and animations.
+1. Without Smock, drop PNG pictures onto the window, several at once if you
+   like, or choose **From pictures** on the start page.
+2. In **Setup** drag a joint to move it; the artwork and the animations stay
+   where they are. Drag the tip of the selected bone to aim it, its shaft to move
+   the whole bone. To draw one by hand use **Draw bone (B)**: select a parent
+   bone, drag from its joint to the next joint, then select each picture and use
+   **Bind to bone**. An arm drawn in one piece gets an elbow with a double-click on
+   its bone: Ply lays a mesh over the picture and ties it to both bones. Reparenting that would introduce shear or invalidate
+   authored keys is refused.
+3. In **Animate** the Select tool turns what you drag about its joint; hold Ctrl
+   for steps of 15 degrees, Shift to move instead. **Move (G)** and **Rotate (R)**
+   do only that, and Properties takes exact numbers. Slots can be reordered, hidden, tinted,
    assigned alternate artwork and overridden by skins.
 4. For a bendable part select the artwork or attachment and choose **Edit
    mesh (M)**. This focuses the attachment on the same canvas and collapses
@@ -54,11 +66,12 @@ are optional and retained only as explicit local refresh references.
    remaps all deform keys. Replacing a whole mesh with existing weights or
    deform keys requires confirmation, and Undo restores them.
    Select **Weights (W)** to inspect, paint or erase bone influence with
-   normalized weights, a 0–100% heatmap, configurable radius/strength, nearest
-   two-bone or slot binding, and exact selected-vertex values. The rest geometry does not jump when
+   normalized weights, a 0–100% heatmap, configurable radius/strength, a smoothing brush for
+   creased bends, **Auto weight** from the bones that run through the mesh, slot
+   binding, and exact selected-vertex values. The rest geometry does not jump when
    weights change. IK requires a tip-to-root two-bone chain and a separate
    target bone, created as a child of root or another independent branch.
-   Add IK from the hierarchy's IK tab; adjust mix and bend in Properties.
+   Add IK from the hierarchy's Rules tab; adjust mix and bend in Properties.
 5. Switch to **Animate**, select/create a clip, scrub the timeline and move or
    rotate a bone. In Animate these edits insert transform keys at the playhead.
    **K** keys the selected bone's whole pose. Drag key diamonds to change time,
@@ -75,21 +88,20 @@ are optional and retained only as explicit local refresh references.
    weighted meshes. K records the current mesh pose; Reset deform keys zero
    offsets without modifying the bind mesh. Select deform or tint keys in
    the dope sheet to edit their interpolation and easing in Properties.
-7. Save a portable .ply project. File > **Export runtime** exports a new
-   directory containing `rig.plyanim` and `textures/`. Add the included
-   `godot/addons/ply` addon to a Godot project and use its importer/player.
+7. Save a portable .ply project. Unsaved work is also kept aside every few
+   seconds; if Ply or the computer stops, the start page offers it back.
+8. **Send to Godot** (Ctrl+E) writes the figure to `res://ply/<name>/`, installs
+   the addon and enables it, and makes a scene to drag into a level. Pressing it
+   again updates the figure; a scene you changed is left alone. File > **Export
+   runtime** still writes a separate folder with `rig.plyanim` and `textures/`.
    Export texture atlas (PNG + region JSON) or animation sequence (PNG + frame
    manifest) for workflows that don't need a live skeletal runtime.
 
-Smock links are under Hierarchy > Assets. **Refresh textures** reads the linked
-manifest explicitly. Existing rig, mesh weights, keyframes, slot draw order
-and artwork anchor remain intact. New layers are appended; missing layers
-keep their old texture. Same-size updates replace pixels without moving the
-rig; crop-origin changes are reported, not silently applied. Resized images
-are skipped until you explicitly accept; accepting replaces the pixels but
-keeps the existing attachment dimensions and UV geometry, so the new art is
-stretched to the original rig geometry. **Edit in Smock** launches the linked
-local source if Smock is installed; it never runs a server.
+Smock links are under Hierarchy > Images. While a project is open Ply watches
+its drawing and takes a new version by itself, as one step you can undo. New
+layers get their place in the order of the drawing, missing ones keep their old
+picture, and a mesh whose drawing grew is laid again with its weights. **Edit in
+Smock** opens the drawing; nothing runs as a server.
 
 The File menu also provides **File path…** for explicit path entry when an OS
 file picker is unavailable.
@@ -103,10 +115,10 @@ hierarchy scroll independently; drag their divider to adjust the split.
 
 - Hierarchical FK rig, local setup/pose transforms, stable IDs, parent/rebind
   operations with rest preservation, bone/slot/attachment editing.
-- Textured GPU canvas, cached image/icon geometry, pan/zoom/grid, joint overlays,
+- Textured GPU canvas, direct dragging of joints, bones and pictures, pan/zoom/grid, joint overlays,
   dedicated Mesh workspace, conservative alpha-fit, manual simple outline,
-  regular grids, bounded topology editing and normalized per-vertex weight painting and
-  nearest-bone binding, analytical two-bone IK.
+  regular grids, bounded topology editing and normalized per-vertex weight painting,
+  smoothing and automatic weights along the bones, analytical two-bone IK.
 - Named looping clips, absolute local scalar tracks, linear/step/Bezier
   interpolation, dope sheet, keyframe edits, graph handles, events, onion skin.
 - Keyed slot visibility, interpolated RGBA tint, attachment switching,
@@ -115,8 +127,9 @@ hierarchy scroll independently; drag their divider to adjust the split.
   linear/step/Bezier interpolation; visual vertex dragging.
 - Shift-click multi-key selection across scalar and advanced tracks,
   collision-safe group retime and deletion; coalesced drag undo/redo.
-- Versioned portable project save/load with conflict detection, linked Smock
-  import/refresh, Godot-compatible own runtime format, texture atlas export
+- Versioned portable project save/load with conflict detection and recovery of
+  unsaved work, a live line to Smock, a skeleton from its joints, sending into a
+  Godot project, Godot-compatible own runtime format, texture atlas export
   and rendered PNG sequence export.
 
 ## Preview limitations / roadmap
@@ -179,6 +192,8 @@ The private artist pack retains the original noncommercial license notices;
 public/commercial builds disable `private-course-art`. Klea is CC BY 4.0.
 
 ## Godot runtime setup
+
+**Send to Godot** does all of this for you. By hand:
 
 1. Copy the included `godot/addons/ply` folder into your project's `res://addons/ply`.
 2. Enable Ply under Project Settings → Plugins. Copy the **whole** exported

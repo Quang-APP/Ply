@@ -52,7 +52,7 @@ fn smock_import_raster_order_and_animated_round_trip() {
     let scene=p.scene.clone();
     // Link refresh changes the texture, not the user's animation and rig.
     png(&t.0.join("base.png"),4,4,[10,200,30,255]);
-    let report=document::refresh_smock(&mut p,0,false).unwrap();
+    let report=document::refresh_smock(&mut p,0).unwrap();
     assert!(report.resized.is_empty());assert_eq!(p.scene,scene);
     let rig=p.validate().unwrap();let half=rig.evaluate(&p.scene,p.scene.animation(&a),0.5,false);
     let at=half.world[rig.by_id[&bone]].translation;
@@ -65,16 +65,16 @@ fn smock_import_raster_order_and_animated_round_trip() {
     for a in &parsed.attachments{assert!(t.0.join("runtime").join(&a.texture).is_file());}
 }
 #[test]
-fn invalid_refresh_is_transactional_and_resize_is_not_silent() {
+fn invalid_refresh_is_transactional_and_a_new_frame_keeps_its_place() {
     let t=Scratch::new();let m=fixture(&t.0);let mut p=document::from_smock(&m).unwrap();let old=p.clone();
     png(&t.0.join("base.png"),8,2,[30,40,50,255]);write_manifest(&m,assets(8,2,"base.png"));
-    let r=document::refresh_smock(&mut p,0,false).unwrap();assert_eq!(r.resized.len(),1);
+    let r=document::refresh_smock(&mut p,0).unwrap();assert_eq!(r.resized.len(),1);
     let a=p.scene.attachment(&p.links[0].assets[0].attachment).unwrap();
-    assert_eq!(p.textures[&a.texture].width,4,"unaccepted resize keeps old texture");
-    assert_eq!(p.scene,old.scene);
+    assert_eq!(p.textures[&a.texture].width,8);assert_eq!((a.width,a.height),(8,2),"no stretching");
+    assert_eq!(a.transform,old.scene.attachment(&a.id).unwrap().transform,"same corner, same place");
     let previous=p.clone();
     write_manifest(&m,assets(8,2,"../base.png"));
-    assert!(document::refresh_smock(&mut p,0,false).is_err());assert_eq!(p,previous);
+    assert!(document::refresh_smock(&mut p,0).is_err());assert_eq!(p,previous);
 }
 #[test]
 fn project_save_conflict_preserves_external_bytes() {
@@ -126,12 +126,12 @@ fn actual_smock_bridge_fixture_and_refresh() {
     p.scene.animation_mut(&anim).unwrap().set_key(&bone,Property::Rotation,0.5,0.2).unwrap();
     let scene=p.scene.clone();
     fs::copy(fixture.join("manifest-v2.json"),&manifest).unwrap();
-    let r=document::refresh_smock(&mut p,0,false).unwrap();
+    let r=document::refresh_smock(&mut p,0).unwrap();
     assert_eq!(r.resized.len(),1);assert_eq!(r.moved.len(),1);
-    assert_eq!(p.textures[&key].width,40);
-    assert_eq!(p.scene,scene);
-    let r=document::refresh_smock(&mut p,0,true).unwrap();
-    assert_eq!(r.resized.len(),1);assert_eq!(p.scene,scene,"explicit fit updates texture, not the bone binding or animation");
+    assert_eq!(p.scene.bones,scene.bones);assert_eq!(p.scene.animations,scene.animations);assert_eq!(p.scene.slots,scene.slots);
+    let rig=p.validate().unwrap();let pose=rig.evaluate(&p.scene,None,0.,false);let a=p.scene.attachment(&head.attachment).unwrap();
+    let q=pose.vertices(&rig,p.scene.slot(&a.slot).unwrap(),a).unwrap().0;
+    assert!(q[0].distance(Vec2::new(101.,21.))<0.01&&q[2].distance(Vec2::new(145.,64.))<0.01,"the new frame lies where Smock has it: {q:?}");
     assert_eq!(p.textures[&key].width,44);
     assert!(p.textures[&key].decode().unwrap().pixels().any(|pixel|pixel[3]==200));
 }
@@ -160,9 +160,9 @@ fn relink_moved_smock_manifest_is_transactional_and_preserves_rig() {
  let t=Scratch::new();let original=t.0.join("original");fs::create_dir(&original).unwrap();
  let m=fixture(&original);let mut p=document::from_smock(&m).unwrap();
  let old=p.scene.clone();let moved=t.0.join("moved");fs::rename(&original,&moved).unwrap();
- assert!(document::refresh_smock(&mut p,0,false).is_err());
+ assert!(document::refresh_smock(&mut p,0).is_err());
  let report=document::relink_smock(&mut p,0,&moved.join("manifest.json")).unwrap();
- assert_eq!(report.updated,2);assert_eq!(p.scene,old);assert_eq!(p.links[0].manifest,fs::canonicalize(moved.join("manifest.json")).unwrap());
+ assert_eq!(report.updated,0,"the pictures are the same");assert_eq!(p.scene,old);assert_eq!(p.links[0].manifest,fs::canonicalize(moved.join("manifest.json")).unwrap());
  let incompatible=t.0.join("incompatible");fs::create_dir(&incompatible).unwrap();let bad=fixture(&incompatible);
  write_manifest(&bad,json!([{"id":"not-the-source","name":"Other","image":"base.png","x":0,"y":0,"width":4,"height":4,"visible":true}]));
  let old=p.clone();assert!(document::relink_smock(&mut p,0,&bad).is_err());assert_eq!(p,old);

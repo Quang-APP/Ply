@@ -34,10 +34,10 @@ jobs:
           cargo build --release --locked -j 2
       - name: Capture actual native editor and Learn layout
         shell: bash
-        run: timeout 180s xvfb-run -a -s "-screen 0 1920x1400x24" bash packaging/native-ui-smoke.sh target/release/ply native-ui-qa
+        run: timeout 480s xvfb-run -a -s "-screen 0 1920x1400x24" bash packaging/native-ui-smoke.sh target/release/ply native-ui-qa
       - name: Verify real workspace preferences across restart
         shell: bash
-        run: timeout 90s xvfb-run -a -s "-screen 0 1440x1000x24" bash packaging/preferences-smoke.sh target/release/ply native-ui-qa
+        run: timeout 180s xvfb-run -a -s "-screen 0 1440x1000x24" bash packaging/preferences-smoke.sh target/release/ply native-ui-qa
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -138,10 +138,9 @@ jobs:
             if (Test-Path "$check/assets/course/private-art/$notice") { throw "Private course notice remained after uninstall: $notice" }
           }
           $portable = Join-Path $env:RUNNER_TEMP 'ply-portable'
-          New-Item -ItemType Directory -Force "$portable/assets/fonts", "$portable/assets/licenses", "$portable/assets/course", "$portable/assets/course/private-art" | Out-Null
+          New-Item -ItemType Directory -Force "$portable/assets/fonts", "$portable/assets/course", "$portable/assets/course/private-art" | Out-Null
           Copy-Item target/release/ply.exe,README.md,DESIGN.md,RUNTIME.md,THIRD_PARTY.md -Destination $portable
           Copy-Item assets/fonts/OFL-Bricolage.txt "$portable/assets/fonts/"
-          Copy-Item assets/licenses/LUCIDE.txt "$portable/assets/licenses/"
           Copy-Item assets/course/Klea-LICENSE.md,assets/course/Klea-ATTRIBUTION.txt "$portable/assets/course/"
           Copy-Item assets/course/private-art/Alien-LICENSE.txt,assets/course/private-art/Owl-LICENSE.txt,assets/course/private-art/Speedy-LICENSE.txt,assets/course/private-art/Goblins-LICENSE.txt,assets/course/private-art/Mix-and-match-LICENSE.txt,assets/course/private-art/Windmill-LICENSE.txt,assets/course/private-art/Vine-LICENSE.txt,assets/course/private-art/Coin-LICENSE.txt,assets/course/private-art/ATTRIBUTION.txt "$portable/assets/course/private-art/"
           Compress-Archive -Path "$portable/*" -DestinationPath "dist/ply-$version-windows-x86_64-portable.zip"

@@ -3,6 +3,7 @@
 # theme or language flags on the relaunch. Never modify real user settings.
 set -euo pipefail
 app="$(realpath "${1:-target/release/ply}")"
+klea="$(realpath assets/course/Klea.ply)"
 out="$(realpath -m "${2:-native-ui-qa}")"
 mkdir -p "$out"
 scratch="$(mktemp -d)"
@@ -34,13 +35,13 @@ quit_clean(){
  for attempt in $(seq 1 40); do if ! kill -0 "$pid" 2>/dev/null; then wait "$pid";pid="";return 0;fi;sleep 0.15;done
  echo "Ply did not quit through its own close button";return 1
 }
-launch "$scratch/first" preferences-first
+launch "$scratch/first" preferences-first "$klea"
 capture preferences-before
 # Canonical Settings surface: open via a real File menu row, switch theme,
 # language and display option. The in-window modal has stable geometry.
 xdotool mousemove --window "$window" 23 22 click 1;sleep 0.25
 capture preferences-settings-menu
-xdotool mousemove --window "$window" 100 532 click 1;sleep 0.25
+xdotool mousemove --window "$window" 100 594 click 1;sleep 0.25
 capture preferences-settings-before
 xdotool mousemove --window "$window" 854 303 click 1;sleep 0.3
 xdotool mousemove --window "$window" 760 342 click 1;sleep 0.3
@@ -62,14 +63,14 @@ cp "$pref" "$out/preferences.json"
 quit_clean
 # Empty and relative XDG paths must both resolve to the same absolute HOME config.
 export XDG_CONFIG_HOME="relative-should-not-be-used"
-launch "$scratch/second" preferences-reopened
+launch "$scratch/second" preferences-reopened "$klea"
 capture preferences-restarted
 cmp "$pref" "$out/preferences.json"
 test ! -e "$scratch/first/relative-should-not-be-used"
 test ! -e "$scratch/second/relative-should-not-be-used"
 # Stable header crop contains the actual translated mode labels and theme.
 for name in before changed restarted; do
- convert "$out/preferences-$name.png" -crop 190x42+495+1 +repage "$scratch/$name-mode.png"
+ convert "$out/preferences-$name.png" -crop 230x42+565+1 +repage "$scratch/$name-mode.png"
 done
 if compare -metric AE "$scratch/before-mode.png" "$scratch/changed-mode.png" null: 2>/dev/null; then echo "Theme/language controls did not visibly change";exit 1;fi
 compare -metric AE "$scratch/changed-mode.png" "$scratch/restarted-mode.png" null: 2>/dev/null
@@ -79,12 +80,12 @@ convert "$out/preferences-restarted.png" -crop 220x150+0+44 +repage "$scratch/re
 compare -metric AE "$scratch/changed-learn.png" "$scratch/restarted-learn.png" null: 2>/dev/null
 quit_clean
 # One-off CLI overrides must not silently overwrite the user's saved selection.
-launch "$scratch/first" preferences-override --dark --vi
+launch "$scratch/first" preferences-override --dark --vi "$klea"
 capture preferences-override
 quit_clean
 cmp "$pref" "$out/preferences.json"
 # Open the same Settings panel through the real Ctrl+, shortcut.
-launch "$scratch/first" preferences-reduced-motion-toggle
+launch "$scratch/first" preferences-reduced-motion-toggle "$klea"
 capture preferences-motion-before
 xdotool key ctrl+comma;sleep 0.3
 capture preferences-motion-menu-before
@@ -98,7 +99,7 @@ capture preferences-motion-menu-after
 xdotool key Escape;sleep 0.2
 quit_clean
 cp "$pref" "$scratch/calm.json"
-launch "$scratch/second" preferences-reduced-motion
+launch "$scratch/second" preferences-reduced-motion "$klea"
 capture preferences-reduced-motion
 # With reduced motion selected, the Save glyph's hover tone is immediate.
 # The pure Tween test separately verifies zero duration, including reversal.

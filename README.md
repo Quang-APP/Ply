@@ -4,15 +4,17 @@ A native Rust 2D skeletal animation editor for game art, designed for Godot.
 
 **[Download for Linux or Windows](https://github.com/Quang-APP/Ply/releases)**
 
-![Ply 0.1.9: rig, bone hierarchy and grouped dope sheet](docs/showcase/ply-019-dope-sheet.png)
+![Ply 0.3: a figure sent from Smock, posed by dragging](docs/showcase/ply-030-animate.png)
 
-*Klea by Skadii, [CC BY 4.0](assets/course/Klea-LICENSE.md) · [More editor views](SHOWCASE.md#editor-in-019).*
+*[More editor views](SHOWCASE.md#editor-in-019).*
 
+- Take a figure from [Smock](https://github.com/Quang-APP/smock) with one press: every part in place, the skeleton made from its joints. Draw on, send again, and your animation stays.
+- Drag arms and legs to pose them; each drag sets a key.
 - Rig bones, IK, weighted meshes and modular skins.
 - Animate with keyframes, curves, transitions and directional blends.
 - Explore artist-authored rigs via **File → Open sample → Install artist pack…** ([guide](GUIDE.md#artist-samples)).
 - Learn with two guided rig builds, 46 core labs and six optional artist studies.
-- Export the native Ply runtime to Godot.
+- Send the figure into your Godot game with one press, and update it the same way.
 
 **[10 native demo showcases](SHOWCASE.md)** · **[Full guide](GUIDE.md)** · **[Course outline](COURSE.md)**
 

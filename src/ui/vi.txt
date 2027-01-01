@@ -1,17 +1,46 @@
-Accept resized textures|Chấp nhận ảnh đổi kích thước
-Accept resized textures?|Chấp nhận ảnh đổi kích thước?
+
+2D blend|Phối 2D
+A .ply file you saved.|File .ply bạn đã lưu.
+Activate skin set|Dùng bộ skin
 Activate skin|Dùng skin
-Add|Thêm
+Add a joint|Thêm khớp
 Add alternate|Thêm ảnh thay thế
+Add blend point|Thêm điểm phối
+Add constraint|Thêm ràng buộc
 Add event|Thêm sự kiện
-Animate|Hoạt ảnh
+Add follower|Thêm xương
+Add layer|Thêm lớp
+Add segment|Thêm đoạn
+Add skin component|Thêm skin thành phần
+Additive|Cộng thêm
+Add|Thêm
+Advanced and multiple keys are edited in the dope sheet.|Keyframe nâng cao và nhiều keyframe được chỉnh trong bảng keyframe.
+After a change, press Send to Godot again: the newest version takes its place.|Sau khi sửa, bấm Gửi sang Godot lần nữa: bản mới thay bản cũ.
+All bones|Mọi xương
+All pictures of this project and their line to Smock|Mọi ảnh trong dự án và đường nối với Smock
+All pose keys · click or drag a pose · events are separate|Mọi key pose · nhấn hoặc kéo pose · sự kiện tách riêng
+Anchor|Điểm neo
 Animate · edits key the playhead|Hoạt ảnh · chỉnh sửa tạo key tại đầu đọc
+Animate|Hoạt ảnh
+Animation mixer|Phối hoạt ảnh
+Appearance|Giao diện
+Artist projects · personal study|Dự án nghệ sĩ · học tập cá nhân
+Artist samples|Mẫu nghệ sĩ
+Artwork preview unavailable|Không thể xem trước hình
 Assets|Tài nguyên
-Attachment|Ảnh gắn
 Attachment / Mesh / Pan|Ảnh gắn / Lưới / Di chuyển góc nhìn
 Attachment geometry is edited in Setup.|Chỉnh hình học ảnh gắn trong Thiết lập.
 Attachment overrides|Ảnh thay thế
+attachments|ảnh gắn
+Attachment|Ảnh gắn
+Attack|Tấn công
+Authored IK|IK gốc
 Auto weight|Tự gán trọng số
+Auto-fit mesh|Khớp lưới tự động
+Auto-fit used a regular grid to avoid poor triangles.|Khớp tự động dùng lưới đều để tránh tam giác xấu.
+Back to front|Từ sau ra trước
+Back to keyframes|Về khung khóa
+Back to the open project|Về dự án đang mở
 Backward|Lùi xuống
 Base attachment|Ảnh gắn gốc
 Bend +|Gập +
@@ -19,388 +48,433 @@ Bend −|Gập −
 Bezier|Bezier
 Bind to bone|Gắn vào xương
 Bind to slot|Gắn theo slot
-Bind vertices to the nearest two bones|Gán đỉnh vào hai xương gần nhất
+Bone inheritance|Kế thừa bone
+Bone mask|Mặt nạ xương
 Bones|Xương
+Bone|Xương
+Bring it back|Lấy lại
+Build the figure: pictures, bones, meshes|Dựng nhân vật: ảnh, xương, lưới
 Cancel|Hủy
+Center|Về tâm
+Channels matching search|Kênh khớp tìm kiếm
+Channels|Kênh
+Choose all required references|Chọn đủ tham chiếu
 Choose all three bones|Chọn đủ ba xương
 Choose an animation first|Chọn hoạt ảnh trước
 Choose bone|Chọn xương
+Choose event|Chọn sự kiện
+Choose key|Chọn key
+Choose pose|Chọn pose
+Choose slot|Chọn slot
+Choose the folder of your Godot game|Chọn thư mục game Godot của bạn
+Clear channel filters|Xóa bộ lọc kênh
+Clear mask|Xóa mặt nạ
+Clear preview loop|Xóa vùng lặp xem trước
+Click around the artwork. Enter or click the first point to close.|Nhấn quanh hình. Enter hoặc nhấn điểm đầu để khép kín.
+Click inside a triangle, not directly on an edge.|Nhấn bên trong tam giác, không nhấn trên cạnh.
+Clipping window|Khung cắt
+Clip|Đoạn
+Closed path|Đường kín
 Close|Đóng
+Collapse all channels|Thu gọn mọi kênh
+Collapse channels|Thu gọn các kênh
+Collapse timeline|Thu gọn dòng thời gian
 Columns|Cột
+come by themselves from the joints|tự dựng theo các khớp
+Components|Thành phần
+Constraints: feet that stay on the ground, things that follow|Chân đứng yên trên đất, vật bám theo nhau
+Constraints|Ràng buộc
 Continue|Tiếp tục
-Create|Tạo
-Create IK|Tạo IK
+Control points|Điểm điều khiển
+Copy|Chép
+Could not save language preference|Không thể lưu tùy chọn ngôn ngữ
+Could not save preferences|Không thể lưu tùy chọn
+Create a mesh first|Tạo lưới trước đã
+Create a mesh in Setup first.|Tạo lưới trong chế độ Thiết lập trước.
+Create a mix to layer clips without changing their keys.|Tạo bản phối để kết hợp hoạt ảnh mà không đổi khung khóa.
+Create an animation first|Tạo một hoạt ảnh trước
 Create an animation to key a pose.|Tạo hoạt ảnh để đặt key cho tư thế.
 Create grid mesh|Tạo lưới ô
-Crop origin changed; rig anchor retained|Vùng cắt đổi vị trí; giữ điểm neo rig
+Create IK|Tạo IK
+Create|Tạo
 Curve graph|Đồ thị đường cong
-Delete IK|Xóa IK
+Cut|Cắt
+d ago|ngày trước
+Dark|Tối
 Delete bone|Xóa xương
+Delete constraint|Xóa ràng buộc
 Delete event|Xóa sự kiện
+Delete IK|Xóa IK
+Delete keys|Xóa keyframe
 Delete key|Xóa key
+Delete mix|Xóa bản phối
 Delete selection|Xóa mục chọn
+Delete skin set|Xóa bộ skin
 Delete skin|Xóa skin
 Delete slot|Xóa slot
+Dense mesh: use slot binding or paint weights, or reduce the mesh density before automatic binding.|Lưới dày: gắn vào xương của lớp, tô trọng số hoặc giảm mật độ trước khi tự gắn.
+Disable interface animations|Tắt chuyển động giao diện
 Discard|Bỏ thay đổi
+Done|Xong
 Dope sheet|Bảng keyframe
+Drag a joint to move it; the picture stays.|Kéo khớp để dời khớp; ảnh đứng yên.
+Drag an arm or a leg: a key is set where the playhead is.|Kéo tay hoặc chân: key được đặt ngay tại đầu đọc.
+Drag polygon vertices in Setup. Only the selected slot range is masked.|Kéo đỉnh đa giác ở chế độ thiết lập. Chỉ các slot được chọn bị cắt.
+Drag selected keys together.|Kéo các keyframe đã chọn cùng nhau.
+drag the parts from pose to pose|kéo từng phần qua từng dáng
+Drag the path points on the canvas in Setup.|Kéo các điểm đường dẫn trên canvas ở chế độ thiết lập.
+Drag this scene into your level:|Kéo scene này vào màn chơi:
+Drag timeline range · Shift+wheel|Kéo phạm vi dòng thời gian · Shift+cuộn
+Drag to resize channels · double-click to reset|Kéo để đổi độ rộng kênh · nhấp đúp để đặt lại
+Drag to resize panels|Kéo để đổi kích thước bảng
+Drag to resize properties · double-click to reset|Kéo để đổi độ rộng bảng thuộc tính · nhấp đúp để đặt lại
+Drag to resize · double-click to collapse|Kéo để đổi kích thước · nhấp đúp để thu gọn
 Draw a bone on the canvas|Kéo để vẽ xương trên canvas
+Draw and cut the parts there, then press Send to Ply.|Vẽ và cắt phần ở đó, rồi bấm Gửi sang Ply.
 Draw bone|Vẽ xương
 Draw order|Thứ tự vẽ
-Duration|Thời lượng
+Draw outline|Vẽ viền
+Draw|Vẽ
+Driven bone|Xương bị điều khiển
+Drop pictures here, or press Send to Ply in Smock.|Thả ảnh vào đây, hoặc bấm Gửi sang Ply trong Smock.
+Drop pictures or a project here|Thả ảnh hoặc dự án vào đây
 Duration (s)|Thời lượng (s)
+Duration|Thời lượng
 Edit attachment|Chỉnh ảnh gắn
+Edit constraints in Setup.|Chỉnh ràng buộc ở chế độ Setup.
 Edit in Smock|Sửa bằng Smock
+Edit mesh pose|Chỉnh biến dạng lưới
+Edit mesh|Chỉnh lưới
+Edit source clips to change keys.|Sửa hoạt ảnh nguồn để đổi khung khóa.
 Edit vertices|Chỉnh đỉnh lưới
+Editor|Trình chỉnh sửa
+Edit|Chỉnh sửa
+Empty project|Dự án trống
+End|Kết thúc
 Enter a local file path or new export folder.|Nhập đường dẫn tệp hoặc thư mục xuất mới.
-Event|Sự kiện
+Erase weight|Xóa trọng số
+Evens out the bend: rub over a crease until it is soft|Làm đều chỗ gập: tô qua nếp gãy tới khi mềm
 Event needs a name|Sự kiện cần tên
 Events|Sự kiện
+Event|Sự kiện
+Exit mesh|Thoát chỉnh lưới
+Expand / collapse|Mở / thu gọn
+Expand all channels|Mở mọi kênh
+Expand channels|Mở các kênh
+Expand timeline|Mở dòng thời gian
 Export animation sequence|Xuất chuỗi hoạt ảnh
 Export runtime|Xuất runtime
 Export texture atlas|Xuất atlas ảnh
+Export|Xuất
+Fade in|Tăng dần
+Fade out|Giảm dần
 File menu|Menu tệp
 File path…|Đường dẫn tệp…
+Find a bone or channel|Tìm bone hoặc kênh
+Finish outline|Hoàn tất viền
+First frame|Khung đầu
+First slot|Slot đầu
+Fit artwork|Vừa hình vẽ
 Fit canvas|Vừa canvas
+Fit entire timeline|Hiện toàn bộ dòng thời gian
+Flexible IK|IK linh hoạt
+Followers|Xương đi theo
+Follower|Xương đi theo
 Forward|Đưa lên
+Frame rate|Tốc độ khung hình
+Frame ruler · Shift-drag to set preview loop|Thước khung hình · Shift-kéo để đặt vùng lặp xem trước
+From a drawing to your game|Từ bản vẽ tới game của bạn
+From pictures|Từ ảnh
+From Smock|Từ Smock
 Fullscreen|Toàn màn hình
+Go back to Godot. If it was open, choose Project > Reload Current Project once.|Quay lại Godot. Nếu Godot đang mở sẵn, chọn Project > Reload Current Project một lần.
+h ago|giờ trước
+Handle|Tay nắm
+Here is the work that was not saved. Save it to keep it.|Đây là phần chưa kịp lưu. Lưu lại để giữ nó.
+Hidden|Ẩn
 Hierarchy|Cấu trúc rig
+Idle|Đứng thở
 IK skipped|IK bị bỏ qua
+Images|Ảnh
 Import image|Nhập ảnh
+Insert vertex|Thêm đỉnh
+Inspect weights|Kiểm tra trọng số
+Install an extracted artist pack to explore authentic rigs.|Cài gói dự án đã giải nén để học rig thực tế.
+Install artist pack|Cài gói mẫu nghệ sĩ
+Install artist pack…|Cài gói mẫu nghệ sĩ…
+Install Smock to draw, cut and send a figure with its bones.|Cài Smock để vẽ, cắt và gửi nhân vật kèm xương.
+Installed|Đã cài
 Interpolation|Nội suy
+into parts that will move|thành từng phần sẽ cử động
+It bends here now. Drag the joint to move it, or press Animate to try.|Giờ gập được ở đây rồi. Kéo khớp để dời, hoặc bấm Hoạt ảnh để thử.
+It is in your game|Đã có trong game của bạn
+Jump|Nhảy
+Key deform|Đặt keyframe biến dạng
+Key draw order|Đặt keyframe thứ tự vẽ
 Key pose|Đặt key tư thế
+Key slot|Đặt keyframe lớp gắn
 Keyboard shortcuts|Phím tắt
+Keyframes|Keyframe
 Keyframe|Keyframe
+keys|key
 Language|Ngôn ngữ
+Last frame|Khung cuối
+Last slot|Slot cuối
+Later skins override earlier ones.|Skin phía sau ghi đè skin phía trước.
+Layer timing|Thời gian lớp
+Layer weight|Trọng số lớp
+Layer|Lớp
+Learn animation|Học animation
+Learn step by step|Học từng bước
+Leave the lower bone empty for single-bone IK. Stretch is optional.|Để trống xương dưới cho IK một xương. Có thể bật kéo giãn.
 Length|Chiều dài
+Let it move from a script, with the name of your animation:|Cho cử động từ script, dùng tên hoạt ảnh của bạn:
+Lets this part bend in the middle, such as an elbow or a knee. Or double-click the bone where it should bend.|Cho phần này gập được ở giữa, như khuỷu tay hay đầu gối. Hoặc nhấp đúp lên xương ở đúng chỗ cần gập.
+Light|Sáng
 Linear|Tuyến tính
+Loading artwork…|Đang tải hình…
 Local pose · changes insert keys|Tư thế cục bộ · chỉnh sửa tạo key
+Look at the sample figure|Xem nhân vật mẫu
+Look for a newer drawing|Tìm bản vẽ mới hơn
 Loop|Lặp
+Lower (optional)|Xương dưới (tùy chọn)
 Lower|Xương dưới
+M · Mesh   Esc · Exit|M · Lưới   Esc · Thoát
+Make an animation first, then drag the parts.|Tạo hoạt ảnh trước, rồi kéo từng phần.
+Make it move: poses on a timeline|Cho cử động: đặt dáng trên dòng thời gian
+Mask bone|Xương khung cắt
+Max stretch|Giãn tối đa
 Maximize|Phóng to
-Mesh|Lưới
+Mesh deform|Biến dạng lưới
+Mesh updated|Đã cập nhật lưới
 Mesh vertices|Đỉnh lưới
+Mesh|Lưới
+min ago|phút trước
 Minimize|Thu nhỏ
+Mixed pose|Tư thế phối
+Mixer preview · edit source keys in Animate.|Xem bản phối · sửa khung khóa ở Hoạt ảnh.
+Mixer|Bộ phối
 Mix|Mức ảnh hưởng
+Move layer earlier|Đưa lớp lên
+Move layer later|Đưa lớp xuống
+Move skin earlier|Đưa skin lên
+Move skin later|Đưa skin xuống
+Move vertex|Di chuyển đỉnh
 Move|Di chuyển
 Name|Tên
 New animation|Hoạt ảnh mới
 New event|Sự kiện mới
+New mix|Tạo bản phối
 New project|Dự án mới
-No Smock source linked|Chưa liên kết nguồn Smock
+New skin set|Tạo bộ skin
+New skin|Tạo skin
+Next key|Key sau
+Next: choose a picture and tie it to its bone on the right.|Tiếp theo: chọn một ảnh rồi gắn nó vào xương ở khung bên phải.
+Next: press B and drag from one joint to the next to draw a bone.|Tiếp theo: bấm B rồi kéo từ khớp này tới khớp kia để vẽ xương.
 No animation|Chưa có hoạt ảnh
 No attachment|Không có ảnh gắn
+No driver|Không có xương điều khiển
+No independent follower bone is available.|Không có xương đi theo độc lập phù hợp.
+no longer in the drawing, kept here|không còn trong bản vẽ, vẫn giữ ở đây
 No parent|Không có xương cha
+No rotation or reflection|Không xoay hoặc phản chiếu
+No scale|Không tỉ lệ
 No selection|Chưa chọn
+No Smock source linked|Chưa liên kết nguồn Smock
+Normal inheritance|Kế thừa bình thường
+Offset|Độ lệch
+one figure, in Smock|một nhân vật, trong Smock
+One PNG for each part, or drop them here.|Mỗi phần một file PNG, hoặc thả ảnh vào đây.
+one press puts it into Godot|bấm một nút là vào Godot
 Onion skin|Bóng khung hình
+Only translation|Chỉ vị trí
+Open a project|Mở dự án
 Open project or Smock manifest|Mở dự án hoặc manifest Smock
+Open project|Mở dự án
+Open reference copy|Mở bản tham khảo
 Open sample|Mở mẫu
+Open this drawing in Smock and press Send to Ply there.|Mở bản vẽ này trong Smock rồi bấm Gửi sang Ply ở đó.
 Opened in Smock|Đã mở trong Smock
+Other clothes for the same skeleton|Bộ đồ khác cho cùng bộ xương
+Outline points must stay inside the attachment|Điểm viền phải nằm trong ảnh gắn
+Outline|Viền
+Overlapping events · click to choose|Sự kiện chồng nhau · nhấn để chọn
+Overlapping keys · click to choose|Key chồng nhau · nhấn để chọn
+Overlapping poses · zoom in to edit|Pose chồng nhau · phóng to để sửa
+Override|Ghi đè
+Paint weight|Tô trọng số
 Pan|Di chuyển góc nhìn
 Parent|Xương cha
+Path anchor|Xương neo đường
+Path constraint|Ràng buộc đường dẫn
+Path influences|Ảnh hưởng đường dẫn
+Path position|Vị trí trên đường
+Phase|Pha
+Pin bone|Ghim bone
+Pinned bones only|Chỉ bone được ghim
 Play / pause|Phát / tạm dừng
+Playhead time|Thời gian đầu phát
+Play|Chạy
+Ply opens its own projects and PNG or JPEG pictures.|Ply mở được dự án của nó và ảnh PNG hoặc JPEG.
+Pose|Tư thế
+Position driver (optional)|Xương điều khiển vị trí (tùy chọn)
+Position X|Vị trí X
+Position Y|Vị trí Y
+Position|Vị trí
+Practice artwork imported|Đã nhập hình luyện tập
+Preview decode failed|Không thể đọc ảnh xem trước
+Preview loop|Lặp xem trước
+Preview texture budget reached|Đạt giới hạn ảnh xem trước
+Previous key|Key trước
 Project saved|Đã lưu dự án
 Properties|Thuộc tính
+Puts the figure into your game, ready to drag into a level|Đặt nhân vật vào game, sẵn sàng để kéo vào màn chơi
+Puts the newest version into your game|Đặt bản mới nhất vào game của bạn
+Radius|Bán kính
+Rate|Tốc độ
+Ready. Press Animate at the top to make it move.|Xong rồi. Bấm Hoạt ảnh ở trên để cho cử động.
+Recent|Gần đây
 Redo|Làm lại
-Refresh textures|Cập nhật ảnh
+Reduce motion|Giảm chuyển động
+Refresh Smock link|Cập nhật liên kết Smock
+Relink Smock source|Liên kết lại nguồn Smock
 Remove animation|Xóa hoạt ảnh
+Remove blend point|Xóa điểm phối
+Remove last segment|Xóa đoạn cuối
+Remove layer|Xóa lớp
 Remove mesh|Xóa lưới
-Resized images replace texture pixels but keep existing geometry and weights. Crop-origin changes retain the current rig anchor.|Ảnh đổi kích thước thay pixel nhưng giữ hình học và trọng số. Nếu vùng cắt dịch chuyển, điểm neo rig vẫn được giữ nguyên.
-Resized textures|Ảnh đổi kích thước
+Remove skin component|Bỏ skin thành phần
+Remove vertex|Xóa đỉnh
+Remove|Bỏ
+Replace mesh?|Thay lưới?
+Replace mesh|Thay lưới
+Replacing this mesh discards its current topology, weights and deform keys. Undo can restore them.|Thay lưới sẽ xóa cấu trúc, trọng số và keyframe biến dạng cũ. Có thể hoàn tác.
+Reset deform|Đặt lại biến dạng
 Rest transform|Biến đổi gốc
 Rotate|Xoay
 Rotation (°)|Góc xoay (°)
+Rotation mix|Trộn góc
+Rotation offset (°)|Góc lệch (°)
 Rotation|Góc xoay
 Rows|Hàng
-Save|Lưu
+Rules|Luật
+Run|Chạy bộ
 Save As|Lưu thành
 Save changes before continuing?|Lưu thay đổi trước khi tiếp tục?
 Save project|Lưu dự án
+Save|Lưu
+Scale mix|Trộn tỷ lệ
 Scale X|Tỉ lệ X
 Scale Y|Tỉ lệ Y
-Select|Chọn
+Scale|Tỉ lệ
 Select / Bone / Move / Rotate|Chọn / Xương / Di chuyển / Xoay
 Select a bone, slot or attachment.|Chọn xương, slot hoặc ảnh gắn.
 Select a connected upper and lower bone, and an independent target.|Chọn hai xương nối nhau và một mục tiêu độc lập.
 Select a keyed track to show its curve.|Chọn track có key để xem đường cong.
 Select a slot first|Chọn slot trước
+Select an attachment to edit its mesh|Chọn ảnh gắn để chỉnh lưới
 Select slot|Chọn slot
 Selected bone tracks|Track của xương đang chọn
+Selected keys would collide with another key.|Các key đã chọn sẽ đụng key khác.
+Select|Chọn
+Send to another game…|Gửi sang game khác…
+Send to Godot|Gửi sang Godot
+Set default skin set|Bộ skin mặc định
 Set default skin|Đặt skin mặc định
+Set end at playhead|Đặt cuối vùng tại playhead
 Set normalized weight|Đặt trọng số chuẩn hóa
-Setup|Thiết lập
+Set start at playhead|Đặt đầu vùng tại playhead
+Settings|Cài đặt
+Setup / Animate|Thiết lập / Hoạt ảnh
+Setup · mesh workspace|Thiết lập · Chỉnh lưới
 Setup · rest pose|Thiết lập · tư thế gốc
+Setup|Thiết lập
+Shared texture|Ảnh dùng chung
+Shift-click to select multiple|Giữ Shift và nhấn để chọn nhiều keyframe
+Short lessons, each with something to move.|Bài ngắn, bài nào cũng có thứ để tự tay làm.
 Show bones|Hiện xương
 Show graph|Hiện đồ thị
 Show grid|Hiện lưới
+Single-bone IK|IK một xương
+Skin component|Skin thành phần
 Skin override|Ảnh thay thế theo skin
+Skin sets|Bộ skin
+Skin set|Bộ skin
 Skins|Skin
+Skin|Skin
+Skipped|Đã bỏ qua
 Slot bindings are edited in Setup.|Chỉnh gắn slot trong Thiết lập.
 Slots|Slot
+Slot|Slot
+Smock is opening. Cut the drawing with the scissors, then press Send to Ply.|Smock đang mở. Dùng kéo cắt bản vẽ, rồi bấm Gửi sang Ply.
 Smock links|Liên kết Smock
 Smock not found|Chưa tìm thấy Smock
 Smock source missing|Thiếu tệp nguồn Smock
+Smock was not found on this computer. Install it first, then press this again.|Không thấy Smock trên máy này. Cài Smock trước, rồi bấm lại.
+Smooth weights|Làm mượt trọng số
 Snap frames|Bám khung hình
+Softness|Độ mềm
+Start page|Trang mở đầu
+Start with the empty practice rig|Bắt đầu với rig luyện tập trống
+Start|Bắt đầu
 Step|Bậc
+Strength|Cường độ
+Stretch to target|Kéo giãn tới đích
+Summary|Tổng hợp
+Switch to Animate to edit keys|Chuyển sang Hoạt ảnh để sửa key
 Switch to Setup to edit attachments|Chuyển sang Thiết lập để chỉnh ảnh gắn
 Switch to Setup to edit the mesh|Chuyển sang Thiết lập để chỉnh lưới
 Switch to Setup to edit the rig|Chuyển sang Thiết lập để chỉnh rig
+Take off this list; the file stays|Bỏ khỏi danh sách; file vẫn còn
 Target|Mục tiêu
+The drawing from Smock could not be read|Không đọc được bản vẽ từ Smock
+The figure, its player and a scene are in the folder of your game.|Nhân vật, phần chạy hoạt ảnh và một scene đã nằm trong thư mục game.
+The pictures on the figure, front to back|Các ảnh trên nhân vật, từ trước ra sau
+The skeleton, from the root outward|Bộ xương, từ gốc ra ngoài
 Theme|Giao diện
+There is nothing to show in the game yet. Bring pictures in first.|Chưa có gì để hiện trong game. Đưa ảnh vào trước đã.
+This bone is too short for another joint.|Xương này quá ngắn để thêm khớp.
+This folder is not a Godot game: it has no project.godot. Make a project in Godot first, then choose its folder.|Thư mục này không phải game Godot: không có file project.godot. Tạo dự án trong Godot trước, rồi chọn thư mục của nó.
+This is the newest drawing already.|Đây đã là bản vẽ mới nhất.
+This picture comes from Smock and keeps its place. Press Animate to move the figure.|Ảnh này từ Smock sang nên giữ nguyên chỗ. Bấm Hoạt ảnh để cho nhân vật cử động.
+Throw away|Bỏ đi
+Ties the mesh to the bones that run through it|Gắn lưới vào các xương chạy qua nó
 Time (s)|Thời gian (s)
+Timeline filters and loop range|Bộ lọc và vùng lặp
+Timeline options|Tùy chọn dòng thời gian
 Tint|Màu phủ
 Toggle visibility|Bật/tắt hiển thị
+Transform constraint|Ràng buộc biến đổi
+Translation mix|Trộn vị trí
+triangles|tam giác
 Two-bone IK|IK hai xương
+Undo memory budget reached|Đạt giới hạn bộ nhớ hoàn tác
 Undo|Hoàn tác
+Unlink, keep textures|Bỏ liên kết, giữ ảnh
+Unpin bone|Bỏ ghim bone
 Unsaved changes|Thay đổi chưa lưu
 Unweighted · follows attachment|Chưa có trọng số · theo ảnh gắn
+Updated from Smock|Đã cập nhật từ Smock
+Updated in|Đã cập nhật trong
 Upper|Xương trên
+Use a separate bone’s X value to animate travel along the path.|Dùng giá trị X của một xương riêng để tạo chuyển động trên đường.
 Use base attachment|Dùng ảnh gắn gốc
+Use mix duration|Dùng độ dài bản phối
+Used only when Loop is enabled. Does not change the clip.|Chỉ dùng khi bật lặp. Không đổi clip.
 Value|Giá trị
+Vertex inserted|Đã chèn đỉnh
 Vertex|Đỉnh
+vertices|đỉnh
+Vertices|Đỉnh
+Visibility|Hiển thị
 Visible|Hiển thị
 Wait for the active file operation to finish.|Chờ thao tác tệp hoàn thành.
-Weight|Trọng số
+Walk|Đi
+was not saved when Ply closed.|chưa được lưu lúc Ply tắt.
 Weight bone|Xương gán trọng số
-added|đã thêm
-missing; retained|bị thiếu; vẫn giữ
-triangles|tam giác
-updated|đã cập nhật
-vertices|đỉnh
-Open project|Mở dự án
-Refresh Smock link|Cập nhật liên kết Smock
-Export|Xuất
-Fit artwork|Vừa hình vẽ
-Bone|Xương
-Slot|Slot
-Position|Vị trí
-Scale|Tỉ lệ
-Pose|Tư thế
-Expand / collapse|Mở / thu gọn
-First frame|Khung đầu
-Last frame|Khung cuối
-Previous key|Key trước
-Next key|Key sau
-
-Visibility|Hiển thị
-Key slot|Đặt keyframe lớp gắn
-Key draw order|Đặt keyframe thứ tự vẽ
-Back to front|Từ sau ra trước
-Hidden|Ẩn
-Advanced and multiple keys are edited in the dope sheet.|Keyframe nâng cao và nhiều keyframe được chỉnh trong bảng keyframe.
-Mesh deform|Biến dạng lưới
-Key deform|Đặt keyframe biến dạng
-Reset deform|Đặt lại biến dạng
-Create a mesh in Setup first.|Tạo lưới trong chế độ Thiết lập trước.
-Edit mesh pose|Chỉnh biến dạng lưới
-Keyframes|Keyframe
-Drag selected keys together.|Kéo các keyframe đã chọn cùng nhau.
-Delete keys|Xóa keyframe
-Shift-click to select multiple|Giữ Shift và nhấn để chọn nhiều keyframe
-Learn animation|Học animation
-Drag to resize · double-click to collapse|Kéo để đổi kích thước · nhấp đúp để thu gọn
-Drag to resize panels|Kéo để đổi kích thước bảng
-Expand timeline|Mở dòng thời gian
-Collapse timeline|Thu gọn dòng thời gian
-Timeline options|Tùy chọn dòng thời gian
-Playhead time|Thời gian đầu phát
-Edit mesh|Chỉnh lưới
-Exit mesh|Thoát chỉnh lưới
-Select an attachment to edit its mesh|Chọn ảnh gắn để chỉnh lưới
-Mesh updated|Đã cập nhật lưới
-Replace mesh?|Thay lưới?
-Replace mesh|Thay lưới
-Replacing this mesh discards its current topology, weights and deform keys. Undo can restore them.|Thay lưới sẽ xóa cấu trúc, trọng số và keyframe biến dạng cũ. Có thể hoàn tác.
-Auto-fit mesh|Khớp lưới tự động
-Draw outline|Vẽ viền
-Outline|Viền
-Move vertex|Di chuyển đỉnh
-Insert vertex|Thêm đỉnh
-Remove vertex|Xóa đỉnh
 Weights|Trọng số
-Paint weight|Tô trọng số
-Erase weight|Xóa trọng số
-Radius|Bán kính
-Strength|Cường độ
-Edit|Chỉnh sửa
-Finish outline|Hoàn tất viền
-Click around the artwork. Enter or click the first point to close.|Nhấn quanh hình. Enter hoặc nhấn điểm đầu để khép kín.
-Outline points must stay inside the attachment|Điểm viền phải nằm trong ảnh gắn
-Click inside a triangle, not directly on an edge.|Nhấn bên trong tam giác, không nhấn trên cạnh.
-Dense mesh: use slot binding or paint weights, or reduce the mesh density before automatic binding.|Lưới dày: gắn vào xương của lớp, tô trọng số hoặc giảm mật độ trước khi tự gắn.
-Setup · mesh workspace|Thiết lập · Chỉnh lưới
-M · Mesh   Esc · Exit|M · Lưới   Esc · Thoát
-Auto-fit used a regular grid to avoid poor triangles.|Khớp tự động dùng lưới đều để tránh tam giác xấu.
-Inspect weights|Kiểm tra trọng số
-Could not save language preference|Không thể lưu tùy chọn ngôn ngữ
-Add constraint|Thêm ràng buộc
-Constraints|Ràng buộc
-Transform constraint|Ràng buộc biến đổi
-Path constraint|Ràng buộc đường dẫn
-Clipping window|Khung cắt
-Driven bone|Xương bị điều khiển
-Follower|Xương đi theo
-Path anchor|Xương neo đường
-Position driver (optional)|Xương điều khiển vị trí (tùy chọn)
-Mask bone|Xương khung cắt
-First slot|Slot đầu
-Last slot|Slot cuối
-Choose slot|Chọn slot
-Choose all required references|Chọn đủ tham chiếu
-Use a separate bone’s X value to animate travel along the path.|Dùng giá trị X của một xương riêng để tạo chuyển động trên đường.
-Translation mix|Trộn vị trí
-Rotation mix|Trộn góc
-Scale mix|Trộn tỷ lệ
-Offset|Độ lệch
-Delete constraint|Xóa ràng buộc
-Drag the path points on the canvas in Setup.|Kéo các điểm đường dẫn trên canvas ở chế độ thiết lập.
-Closed path|Đường kín
-No driver|Không có xương điều khiển
-Path position|Vị trí trên đường
-Control points|Điểm điều khiển
-Anchor|Điểm neo
-Handle|Tay nắm
-Add segment|Thêm đoạn
-Remove last segment|Xóa đoạn cuối
-Followers|Xương đi theo
-Rotation offset (°)|Góc lệch (°)
-Add follower|Thêm xương
-Drag polygon vertices in Setup. Only the selected slot range is masked.|Kéo đỉnh đa giác ở chế độ thiết lập. Chỉ các slot được chọn bị cắt.
-Flexible IK|IK linh hoạt
-Single-bone IK|IK một xương
-Lower (optional)|Xương dưới (tùy chọn)
-Leave the lower bone empty for single-bone IK. Stretch is optional.|Để trống xương dưới cho IK một xương. Có thể bật kéo giãn.
-Stretch to target|Kéo giãn tới đích
-Max stretch|Giãn tối đa
-
-
-Create an animation first|Tạo một hoạt ảnh trước
-Animation mixer|Phối hoạt ảnh
-Mixer|Bộ phối
-Back to keyframes|Về khung khóa
-New mix|Tạo bản phối
-Delete mix|Xóa bản phối
-Create a mix to layer clips without changing their keys.|Tạo bản phối để kết hợp hoạt ảnh mà không đổi khung khóa.
-Layer|Lớp
-Clip|Đoạn
-2D blend|Phối 2D
-Override|Ghi đè
-Additive|Cộng thêm
-Layer weight|Trọng số lớp
-Bone mask|Mặt nạ xương
-All bones|Mọi xương
-Clear mask|Xóa mặt nạ
-Move layer earlier|Đưa lớp lên
-Move layer later|Đưa lớp xuống
-Remove layer|Xóa lớp
-Layer timing|Thời gian lớp
-Rate|Tốc độ
-Phase|Pha
-Use mix duration|Dùng độ dài bản phối
-Fade in|Tăng dần
-Fade out|Giảm dần
-Center|Về tâm
-Remove blend point|Xóa điểm phối
-Add blend point|Thêm điểm phối
-Mixer preview · edit source keys in Animate.|Xem bản phối · sửa khung khóa ở Hoạt ảnh.
-Skin set|Bộ skin
-Activate skin set|Dùng bộ skin
-Set default skin set|Bộ skin mặc định
-Components|Thành phần
-Skin component|Skin thành phần
-Move skin earlier|Đưa skin lên
-Move skin later|Đưa skin xuống
-Remove skin component|Bỏ skin thành phần
-Add skin component|Thêm skin thành phần
-Later skins override earlier ones.|Skin phía sau ghi đè skin phía trước.
-Delete skin set|Xóa bộ skin
-New skin|Tạo skin
-New skin set|Tạo bộ skin
-Skin sets|Bộ skin
-Skin|Skin
-Add layer|Thêm lớp
-Start|Bắt đầu
-End|Kết thúc
-Mixed pose|Tư thế phối
-Edit source clips to change keys.|Sửa hoạt ảnh nguồn để đổi khung khóa.
-Path influences|Ảnh hưởng đường dẫn
-No independent follower bone is available.|Không có xương đi theo độc lập phù hợp.
-Shared texture|Ảnh dùng chung
-attachments|ảnh gắn
-
-Vertex inserted|Đã chèn đỉnh
-
-Relink Smock source|Liên kết lại nguồn Smock
-Unlink, keep textures|Bỏ liên kết, giữ ảnh
-Preview texture budget reached|Đạt giới hạn ảnh xem trước
-Preview decode failed|Không thể đọc ảnh xem trước
-Zoom out timeline|Thu nhỏ dòng thời gian
+Weight|Trọng số
+What do you want to bring to life?|Bạn muốn cho gì cử động?
+Wheel · zoom   Middle button · pan|Con lăn · phóng to   Nút giữa · di chuyển
 Zoom in timeline|Phóng to dòng thời gian
-Fit entire timeline|Hiện toàn bộ dòng thời gian
-Drag timeline range · Shift+wheel|Kéo phạm vi dòng thời gian · Shift+cuộn
-Open reference copy|Mở bản tham khảo
-Undo memory budget reached|Đạt giới hạn bộ nhớ hoàn tác
-Artwork preview unavailable|Không thể xem trước hình
-Loading artwork…|Đang tải hình…
-
-Could not save preferences|Không thể lưu tùy chọn
-
-Reduce motion|Giảm chuyển động
-Disable interface animations|Tắt chuyển động giao diện
-Position X|Vị trí X
-Position Y|Vị trí Y
-Frame ruler · Shift-drag to set preview loop|Thước khung hình · Shift-kéo để đặt vùng lặp xem trước
-Summary|Tổng hợp
-All pose keys · click or drag a pose · events are separate|Mọi key pose · nhấn hoặc kéo pose · sự kiện tách riêng
-Overlapping poses · zoom in to edit|Pose chồng nhau · phóng to để sửa
-keys|key
-Expand channels|Mở các kênh
-Collapse channels|Thu gọn các kênh
-Pin bone|Ghim bone
-Unpin bone|Bỏ ghim bone
-Timeline filters and loop range|Bộ lọc và vùng lặp
-Channels|Kênh
-Find a bone or channel|Tìm bone hoặc kênh
-Pinned bones only|Chỉ bone được ghim
-Clear channel filters|Xóa bộ lọc kênh
-Collapse all channels|Thu gọn mọi kênh
-Expand all channels|Mở mọi kênh
-Preview loop|Lặp xem trước
-Set start at playhead|Đặt đầu vùng tại playhead
-Set end at playhead|Đặt cuối vùng tại playhead
-Clear preview loop|Xóa vùng lặp xem trước
-Used only when Loop is enabled. Does not change the clip.|Chỉ dùng khi bật lặp. Không đổi clip.
-Drag to resize channels · double-click to reset|Kéo để đổi độ rộng kênh · nhấp đúp để đặt lại
-Selected keys would collide with another key.|Các key đã chọn sẽ đụng key khác.
-Settings|Cài đặt
-Appearance|Giao diện
-Editor|Trình chỉnh sửa
-Dark|Tối
-Light|Sáng
-Frame rate|Tốc độ khung hình
-Done|Xong
-Drag to resize properties · double-click to reset|Kéo để đổi độ rộng bảng thuộc tính · nhấp đúp để đặt lại
-Channels matching search|Kênh khớp tìm kiếm
-Overlapping keys · click to choose|Key chồng nhau · nhấn để chọn
-Overlapping events · click to choose|Sự kiện chồng nhau · nhấn để chọn
-Choose event|Chọn sự kiện
-Choose key|Chọn key
-Choose pose|Chọn pose
-Switch to Animate to edit keys|Chuyển sang Hoạt ảnh để sửa key
-Start with the empty practice rig|Bắt đầu với rig luyện tập trống
-Practice artwork imported|Đã nhập hình luyện tập
-
-Artist samples|Mẫu nghệ sĩ
-Artist projects · personal study|Dự án nghệ sĩ · học tập cá nhân
-Install an extracted artist pack to explore authentic rigs.|Cài gói dự án đã giải nén để học rig thực tế.
-Install artist pack…|Cài gói mẫu nghệ sĩ…
-Install artist pack|Cài gói mẫu nghệ sĩ
-Installed|Đã cài
-Skipped|Đã bỏ qua
-Bone inheritance|Kế thừa bone
-Normal inheritance|Kế thừa bình thường
-Only translation|Chỉ vị trí
-No scale|Không tỉ lệ
-No rotation or reflection|Không xoay hoặc phản chiếu
-Authored IK|IK gốc
-Softness|Độ mềm
-Edit constraints in Setup.|Chỉnh ràng buộc ở chế độ Setup.
+Zoom out timeline|Thu nhỏ dòng thời gian

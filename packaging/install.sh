@@ -16,7 +16,6 @@ for doc in README.md DESIGN.md RUNTIME.md THIRD_PARTY.md LICENSE; do
     [ ! -f "$here/$doc" ] || install -m 644 "$here/$doc" "$doc_dir/"
 done
 install -m 644 "$here/assets/fonts/OFL-Bricolage.txt" "$doc_dir/assets/fonts/"
-install -m 644 "$here/assets/licenses/LUCIDE.txt" "$doc_dir/assets/licenses/"
 if [ -d "$here/assets/course" ]; then
     install -d "$doc_dir/assets/course"
     install -m 644 "$here/assets/course/Klea-LICENSE.md" "$here/assets/course/Klea-ATTRIBUTION.txt" "$doc_dir/assets/course/"

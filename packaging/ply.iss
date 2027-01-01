@@ -17,17 +17,18 @@ OutputBaseFilename=ply-{#AppVersion}-windows-x86_64-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayIcon={app}\ply.exe
+UninstallDisplayIcon={app}\ply.ico
+SetupIconFile=windows\ply.ico
 CloseApplications=yes
 RestartApplications=no
 [Files]
 Source: "..\target\release\ply.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "windows\ply.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\DESIGN.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\RUNTIME.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD_PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\assets\fonts\OFL-Bricolage.txt"; DestDir: "{app}\assets\fonts"; Flags: ignoreversion
-Source: "..\assets\licenses\LUCIDE.txt"; DestDir: "{app}\assets\licenses"; Flags: ignoreversion
 Source: "..\assets\course\Klea-LICENSE.md"; DestDir: "{app}\assets\course"; Flags: ignoreversion
 Source: "..\assets\course\Klea-ATTRIBUTION.txt"; DestDir: "{app}\assets\course"; Flags: ignoreversion
 Source: "..\assets\course\private-art\Alien-LICENSE.txt"; DestDir: "{app}\assets\course\private-art"; Flags: ignoreversion skipifsourcedoesntexist
@@ -40,6 +41,6 @@ Source: "..\assets\course\private-art\Vine-LICENSE.txt"; DestDir: "{app}\assets\
 Source: "..\assets\course\private-art\Coin-LICENSE.txt"; DestDir: "{app}\assets\course\private-art"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\assets\course\private-art\ATTRIBUTION.txt"; DestDir: "{app}\assets\course\private-art"; Flags: ignoreversion skipifsourcedoesntexist
 [Icons]
-Name: "{userprograms}\Ply"; Filename: "{app}\ply.exe"; WorkingDir: "{app}"
+Name: "{userprograms}\Ply"; Filename: "{app}\ply.exe"; WorkingDir: "{app}"; IconFilename: "{app}\ply.ico"
 [Run]
 Filename: "{app}\ply.exe"; Description: "Launch Ply"; Flags: nowait postinstall skipifsilent

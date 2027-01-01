@@ -110,7 +110,7 @@ fn header(e:&mut Editor,ui:&mut Ui,ctx:&Context,r:Rect){
    }
   });
   if !narrow&&icon(ui,icons::MAGNET,e.snap,28.,tr("Snap frames"),"").clicked(){e.snap=!e.snap;}
-  if !compact{let mut fps=e.fps;let opts=[12,24,30,60].map(|f|(f,format!("{f} fps")));if combo(ui,"fps",&mut fps,&opts,62.){e.fps=fps;}if icon(ui,icons::CROSSHAIR,e.only_selected,28.,tr("Selected bone tracks"),"").clicked(){e.only_selected=!e.only_selected;}}
+  if !compact{let mut fps=e.fps;let opts=[12,24,30,60].map(|f|(f,format!("{f} fps")));if combo(ui,"fps",&mut fps,&opts,62.){e.fps=fps;}if icon(ui,icons::POINTER,e.only_selected,28.,tr("Selected bone tracks"),"").clicked(){e.only_selected=!e.only_selected;}}
   if icon(ui,if e.graph{icons::LAYERS}else{icons::GRAPH},e.graph,28.,if e.graph{tr("Dope sheet")}else{tr("Curve graph")},"").clicked(){e.graph=!e.graph;e.timeline_collapsed=false;}
   if !compact&&icon(ui,icons::BLEND,false,28.,tr("Animation mixer"),"F3").clicked(){e.toggle_mixer();}
   let opts=icon(ui,icons::DOTS,false,28.,tr("Timeline options"),"");
@@ -164,7 +164,7 @@ fn ruler(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,view:&mut TimelineView){
    if x+3.+label.size().x<=r.right(){p.galley(pos2(x+3.,r.top()+4.),label,t.dim);}
   }time+=step
  }
- let at=axis.x(e.time);if at>=axis.left&&at<=axis.right{p.line_segment([pos2(at,r.top()),pos2(at,r.bottom())],Stroke::new(1.4,t.on));p.add(egui::Shape::convex_polygon(vec![pos2(at-4.,r.top()),pos2(at+4.,r.top()),pos2(at,r.top()+7.)],t.on,Stroke::NONE));}
+ let at=axis.x(e.time);if at>=axis.left&&at<=axis.right{p.line_segment([pos2(at,r.top()),pos2(at,r.bottom())],Stroke::new(1.6,t.time()));p.add(egui::Shape::convex_polygon(vec![pos2(at-5.,r.top()),pos2(at+5.,r.top()),pos2(at,r.top()+7.)],t.time(),Stroke::NONE));}
  let resp=ui.interact(r,egui::Id::unique("timeline-ruler"),egui::Sense::click_and_drag()).on_hover_text(tr("Frame ruler · Shift-drag to set preview loop"));
  let range_drag=egui::Id::unique("timeline-loop-drag");
  if resp.drag_started()&&ui.ctx().input(|i|i.modifiers.shift){if let Some(pos)=ui.ctx().input(|i|i.pointer.press_origin()){let a=e.snap_time(axis.time(pos.x)).clamp(0.,e.duration());ui.ctx().data_mut(|d|d.insert_temp(range_drag,a));}}
@@ -178,17 +178,16 @@ fn ruler(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,view:&mut TimelineView){
 fn row_grid(p:&egui::Painter,r:Rect,axis:&Axis,time:f32,fps:u32){
  let t=theme();let step=grid_ticks(axis,fps);let mut tick=(axis.start/step).floor()*step;
  while tick<=axis.start+axis.span+step{let x=axis.x(tick);if x>=axis.left&&x<=axis.right{p.line_segment([pos2(x,r.top()),pos2(x,r.bottom())],Stroke::new(0.7,t.line));}tick+=step}
- let x=axis.x(time);if x>=axis.left&&x<=axis.right{p.line_segment([pos2(x,r.top()),pos2(x,r.bottom())],Stroke::new(1.2,t.on));}
+ let x=axis.x(time);if x>=axis.left&&x<=axis.right{p.line_segment([pos2(x,r.top()),pos2(x,r.bottom())],Stroke::new(1.3,t.time()));}
 }
+/// Where: blue. Turn: teal. Size: violet. Events: coral. All of a pose: amber, like time itself.
 fn key_color(kind:u8)->Color32{
- let rgb=match (theme().dark,kind){
-  (true,0)=>[150,183,211],(true,1)=>[116,195,182],(true,2)=>[193,167,219],(true,3)=>[226,173,107],(true,_)=>[179,185,196],
-  (false,0)=>[46,103,154],(false,1)=>[25,115,103],(false,2)=>[113,72,150],(false,3)=>[154,91,20],(false,_)=>[90,102,119],
- };Color32::from_rgb(rgb[0],rgb[1],rgb[2])
+ use super::sheets::Family::*;
+ match kind{0=>Files,1=>Bones,2=>Motion,3=>Cuts,_=>Time}.front(theme().dark)
 }
 fn property_color(p:Property)->Color32{key_color(match p{Property::X|Property::Y=>0,Property::Rotation=>1,Property::ScaleX|Property::ScaleY=>2})}
 fn key_diamond(p:&egui::Painter,at:egui::Pos2,selected:bool,interp:Interpolation,color:Color32){
- let t=theme();let c=if selected{t.on}else{color};let fill=if interp==Interpolation::Step{t.panel}else{c};
+ let t=theme();let c=if selected{t.text}else{color};let fill=if interp==Interpolation::Step{t.panel}else{c};
  let pts=vec![at+vec2(0.,-5.5),at+vec2(5.5,0.),at+vec2(0.,5.5),at+vec2(-5.5,0.)];
  p.add(egui::Shape::convex_polygon(pts,fill,Stroke::new(1.1,c)));
 }
@@ -236,7 +235,7 @@ fn summary_keys(e:&mut Editor,ui:&mut Ui,p:&egui::Painter,track_rect:Rect,axis:&
  for (from,to,end) in groups{let crowded=end>to;
   let time=keys[from].time;let at=pos2(axis.x(time),y);let selected=selection.and_then(|s|s.get(&time_key(time))).copied().unwrap_or(0);let all=selected==to-from;
   let some=selected>0||crowded&&selection.is_some_and(|s|s.range(time_key(time)..=time_key(keys[end-1].time)).next().is_some());
-  let c=if some{t.on}else{key_color(4)};let fill=if some&&!all{t.panel}else{c};
+  let c=if some{t.text}else{key_color(4)};let fill=if some&&!all{t.panel}else{c};
   if crowded{p.rect_filled(Rect::from_center_size(at,vec2(3.,10.)),1.,c);}
   else{p.add(egui::Shape::convex_polygon(vec![at+vec2(0.,-6.),at+vec2(6.,0.),at+vec2(0.,6.),at+vec2(-6.,0.)],fill,Stroke::new(1.,c)));}
   let hit=Rect::from_center_size(at,vec2(12.,20.)).intersect(track_rect);if hit.width()<=0.{continue}
@@ -325,7 +324,7 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32,view:&mut Tim
      let mut j=from;while j<to{
       let begin=j;let (time,i)=cache.events[j];let dt=axis.span/(axis.right-axis.left).max(1.)*12.;let next=j+cache.events[j..to].partition_point(|v|v.0<time+dt).max(1);let crowded=next>j+1;j=next;
       let name=e.current_animation().and_then(|a|a.events.get(i)).map(|ev|ev.name.clone()).unwrap_or_default();
-      let pos=pos2(axis.x(time),rr.center().y);let q=Rect::from_center_size(pos,vec2(12.,20.)).intersect(track_rect);let color=if matches!(e.selection,Selection::Event(k)if e.current_animation().and_then(|a|a.events.get(k)).is_some_and(|ev|ev.time>=time&&ev.time<=cache.events[next-1].0)){t.on}else{key_color(3)};
+      let pos=pos2(axis.x(time),rr.center().y);let q=Rect::from_center_size(pos,vec2(12.,20.)).intersect(track_rect);let color=if matches!(e.selection,Selection::Event(k)if e.current_animation().and_then(|a|a.events.get(k)).is_some_and(|ev|ev.time>=time&&ev.time<=cache.events[next-1].0)){t.text}else{key_color(3)};
       painter.with_clip_rect(track_rect).rect_filled(Rect::from_center_size(pos,vec2(5.,14.)),2.,color);
       if crowded{painter.with_clip_rect(track_rect).rect_filled(Rect::from_center_size(pos+vec2(4.,0.),vec2(2.,10.)),1.,color);}
       let resp=ui.interact(q,egui::Id::unique(("event",i,&anim_id)),egui::Sense::click()).on_hover_text(if crowded{tr("Overlapping events · click to choose").to_owned()}else{name});
@@ -391,7 +390,7 @@ fn dope(e:&mut Editor,ui:&mut Ui,r:Rect,axis:&Axis,label_width:f32,view:&mut Tim
     let resp=ui.interact(Rect::from_center_size(at,vec2(12.,20.)).intersect(track_rect),egui::Id::unique(("key",i,k,&anim_id)),egui::Sense::click_and_drag()).on_hover_text(if crowded{tr("Overlapping keys · click to choose").to_owned()}else{format!("{} · F {} · {:.3} s · {:.3}  |  {}",tooltip,(key.time*e.fps as f32).round()as u32,key.time,key.value,tr("Shift-click to select multiple"))});
     if crowded{
      let anchor=selected_in_range(&counts,TimelineTrack::Bone(i),k,end);
-     painter.with_clip_rect(track_rect).rect_filled(Rect::from_center_size(at,vec2(3.,10.)),1.,if anchor.is_some(){t.on}else{color});
+     painter.with_clip_rect(track_rect).rect_filled(Rect::from_center_size(at,vec2(3.,10.)),1.,if anchor.is_some(){t.text}else{color});
      cluster_menu(&resp,tr("Choose key"),end-k,|ui,row|{
       let index=k+row;let kr=TimelineKey{track:TimelineTrack::Bone(i),key:index};
       if let Some(time)=e.current_animation().and_then(|a|a.timeline_key_time(kr)){let label=key_menu_label(e.fps,time,row);
@@ -451,7 +450,7 @@ fn advanced_row(e:&mut Editor,ui:&mut Ui,rr:Rect,lp:Rect,track_rect:Rect,axis:&A
   let resp=ui.interact(Rect::from_center_size(at,vec2(12.,20.)).intersect(track_rect),egui::Id::unique(("advanced-key",k,aid)),egui::Sense::click_and_drag()).on_hover_text(if crowded{tr("Overlapping keys · click to choose").to_owned()}else{format!("{} · {:.3} s  |  {}",label,time,tr("Shift-click to select multiple"))});
   if crowded{
    let anchor=selected_in_range(counts,TimelineTrack::Advanced(track),k.key,end);
-   p.with_clip_rect(track_rect).rect_filled(Rect::from_center_size(at,vec2(3.,10.)),1.,if anchor.is_some(){t.on}else{color});
+   p.with_clip_rect(track_rect).rect_filled(Rect::from_center_size(at,vec2(3.,10.)),1.,if anchor.is_some(){t.text}else{color});
    cluster_menu(&resp,tr("Choose key"),end-k.key,|ui,row|{
     let kr=TimelineKey{track:TimelineTrack::Advanced(track),key:k.key+row};
     if let Some(time)=e.current_animation().and_then(|a|a.timeline_key_time(kr)){

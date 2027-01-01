@@ -1,6 +1,7 @@
-//! Colours and type. The app itself stays grey, so that nothing on the screen competes with the
-//! colours being mixed: what is chosen is paper white, not tinted.
+//! Colours and type. The ground stays grey, so that nothing competes with the artwork. Colour is kept for the
+//! icons, for what is chosen and for the one button that matters, and always means the same: see sheets.rs.
 use egui::{Color32, FontFamily, FontId, epaint::Shadow};
+use super::sheets::Family;
 use std::cell::Cell;
 
 #[derive(Clone, Copy)]
@@ -22,11 +23,19 @@ pub struct Theme {
     pub dark: bool,
 }
 const fn g(v: u8) -> Color32 { Color32::from_gray(v) }
-pub const DARK: Theme = Theme { table: g(48), panel: g(30), raised: g(44), hover: g(58), line: g(56), text: g(236), dim: g(158), icon: g(206), on: Color32::from_rgb(243, 240, 233), on_text: g(24), good: Color32::from_rgb(126, 201, 140), bad: Color32::from_rgb(236, 128, 110), shade: 110, dark: true };
-pub const LIGHT: Theme = Theme { table: g(186), panel: g(246), raised: g(232), hover: g(219), line: g(214), text: g(28), dim: g(102), icon: g(64), on: g(34), on_text: g(250), good: Color32::from_rgb(42, 130, 66), bad: Color32::from_rgb(190, 56, 36), shade: 46, dark: false };
+pub const DARK: Theme = Theme { table: g(48), panel: g(30), raised: g(44), hover: g(58), line: g(56), text: g(236), dim: g(158), icon: g(236), on: Family::Bones.front(true), on_text: g(24), good: Color32::from_rgb(126, 201, 140), bad: Color32::from_rgb(236, 128, 110), shade: 110, dark: true };
+pub const LIGHT: Theme = Theme { table: g(186), panel: g(246), raised: g(232), hover: g(219), line: g(214), text: g(28), dim: g(102), icon: g(28), on: Family::Bones.front(false), on_text: g(250), good: Color32::from_rgb(42, 130, 66), bad: Color32::from_rgb(190, 56, 36), shade: 46, dark: false };
 
 thread_local!(static NOW: Cell<Theme> = const { Cell::new(DARK) });
 pub fn theme() -> Theme { NOW.get() }
+impl Theme {
+    /// The ground under something chosen, in the colour of what it is about.
+    pub fn tile(&self, f: Family) -> Color32 { f.tile(self.panel, self.dark) }
+    /// The same for a plain choice in this app's own colour.
+    pub fn chosen(&self) -> Color32 { self.raised.lerp_to_gamma(self.on, if self.dark { 0.3 } else { 0.22 }) }
+    /// The colour of time: the playhead and the keys.
+    pub fn time(&self) -> Color32 { Family::Time.front(self.dark) }
+}
 
 pub const BOLD: &str = "bold";
 pub fn font(size: f32) -> FontId { FontId::new(size, FontFamily::Proportional) }
@@ -48,8 +57,8 @@ pub fn setup(ctx: &egui::Context, dark: bool) {
 }
 
 const MOTION_ID:&str="ply-reduced-motion";
-pub fn reduced_motion(ctx:&egui::Context)->bool{ctx.data(|d|d.get_temp::<bool>(egui::Id::new(MOTION_ID)).unwrap_or(false))}
-pub fn set_reduced_motion(ctx:&egui::Context,value:bool){ctx.data_mut(|d|d.insert_temp(egui::Id::new(MOTION_ID),value));ctx.all_styles_mut(|s|s.animation_time=if value{0.}else{0.12});ctx.request_repaint();}
+pub fn reduced_motion(ctx:&egui::Context)->bool{ctx.data(|d|d.get_temp::<bool>(egui::Id::unique(MOTION_ID)).unwrap_or(false))}
+pub fn set_reduced_motion(ctx:&egui::Context,value:bool){super::sheets::set_calm(value);ctx.data_mut(|d|d.insert_temp(egui::Id::unique(MOTION_ID),value));ctx.all_styles_mut(|s|s.animation_time=if value{0.}else{0.12});ctx.request_repaint();}
 pub fn apply(ctx: &egui::Context, dark: bool) {
     let calm=reduced_motion(ctx);
     let t = if dark { DARK } else { LIGHT };

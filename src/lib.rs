@@ -4,6 +4,8 @@ pub mod document;
 pub mod sample;
 
 pub mod mesh_edit;
+pub mod rigging;
+pub mod godot;
 
 pub mod constraints;
 pub mod clipping;
