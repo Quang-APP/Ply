@@ -119,23 +119,21 @@ their local keyboard handling.
 
 The canvas remains the only primary composition. Learn is a compact,
 resizable utility region (230 pt default), visually aligned with the
-Properties panel. The outline is a simple numbered list grouped by topic,
-with a single completion count and quiet completed marks. During practice
-the outline is hidden, accessible by one native back icon. Returning to the
-current lesson maintains its observation and checklist. No progress bars,
-intro cards, duplicate resume controls or decorative preview blocks.
+Properties panel. The outline has one card per chapter with a small figure that
+moves, one thin bar of marks per lesson, and one button: start here, or go on.
+One chapter stands open at a time. During a lesson the outline is hidden behind
+one back arrow.
 
-A lesson opens directly to one actionable cue in the actual editor. The
-header has the lesson position and native options/close icons. The body
-contains its title, current instruction, and the one required action when
-a project must be chosen. Other project choices are in the native options
-menu. Details and optional interactive illustrations are explicit, reversible
-disclosures, never a separate concept screen or a prerequisite. Real
-numbered canvas marks indicate exact joint placement, and the next cue follows
-observed user actions. On success, a technical observation and a human
-review question remain distinct. The footer keeps Next stable; progression
-never modifies the rig, camera, selection or playhead. Copy replacement
-always uses the normal unsaved-changes check. Cancel does not clear evidence.
+A lesson opens with small moving figures, wrong next to right, then one short
+idea and one button. After that one step is open at a time: what to do, where
+(a button goes to that clip and time, another selects the part), and why. The
+canvas shows the pose to reach as a shadow, or numbered marks. **Do it for me**
+makes that single step. Nothing counts as done by pressing next; the document
+decides, and an undone step opens again. Practice files never replace a project
+without the usual unsaved-changes check.
+
+The little figures redraw at 24 to 30 frames a second, and stand still with
+reduced motion.
 
 Hidden Learn schedules no repaint, runs no observation, and pauses demos.
 Progress persists only on explicit navigation/completion. QA both 1360×850

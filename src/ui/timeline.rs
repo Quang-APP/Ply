@@ -40,12 +40,8 @@ pub(super) struct TimelineView{
 struct Marquee{time:f32,y:f32,summary:bool,base:Vec<TimelineKey>}
 impl Default for TimelineView{fn default()->Self{Self{width:197.,expanded:HashSet::new(),pinned:HashSet::new(),query:String::new(),pinned_only:false,cache:None,range:None,reveal_top:false,scroll:0.,marquee:None}}}
 impl TimelineView{
- #[cfg(test)] pub(super) fn course_test_focus(&mut self,bone:&str,phase:u8){match phase{0=>{self.expanded.insert(bone.into());},1=>{self.pinned.insert(bone.into());},2=>self.query="Rotation".into(),3=>self.pinned_only=true,_=>{}}}
- pub(super) fn course_focus(&self)->(bool,bool,bool,bool){(!self.expanded.is_empty(),!self.pinned.is_empty(),self.query.trim().eq_ignore_ascii_case("Rotation")||self.query.trim().eq_ignore_ascii_case(super::i18n::vi_text("Rotation")),self.pinned_only)}
- pub(super) fn reveal_course_channel(&mut self,bone:Option<&str>,query:&str){if let Some(id)=bone{self.expanded.insert(id.to_owned());}self.query=query.to_owned();self.pinned_only=false;self.reveal_top=true;}
  pub(super) fn requested_width(&self)->f32{self.width}
  pub(super) fn set_width(&mut self,width:f32){self.width=width;}
- pub(super) fn clear_sheet_cache(&mut self){self.cache=None;}
  pub(super) fn forget_range(&mut self){self.range=None;}
  pub(super) fn reset_document(&mut self){let width=self.width;*self=Self::default();self.width=width;}
  pub(super) fn playback_range(&self,aid:&str,duration:f32)->Option<(f32,f32)>{
@@ -162,7 +158,7 @@ fn header(e:&mut Editor,ui:&mut Ui,ctx:&Context,r:Rect){
   ui.add_enabled_ui(can,|ui|{
    if !narrow&&transport_icon(ui,icons::START,false,false,tr("First frame"),"").clicked(){jump(e,-2)}
    if transport_icon(ui,icons::PREV_KEY,false,false,tr("Previous key"),"").clicked(){jump(e,-1)}
-   if transport_icon(ui,if e.playing{icons::PAUSE}else{icons::PLAY},e.playing,true,tr("Play / pause"),"Space").clicked(){e.playing=!e.playing;e.frame_time=std::time::Instant::now()}
+   if transport_icon(ui,if e.playing{icons::PAUSE}else{icons::PLAY},e.playing,true,tr("Play / pause"),"Space").clicked(){e.toggle_play()}
    if transport_icon(ui,icons::NEXT_KEY,false,false,tr("Next key"),"").clicked(){jump(e,1)}
    if !narrow&&transport_icon(ui,icons::END,false,false,tr("Last frame"),"").clicked(){jump(e,2)}
    if !narrow{rate_button(e,ui);}

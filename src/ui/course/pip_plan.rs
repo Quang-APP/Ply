@@ -1,5 +1,6 @@
 //! What the lessons with Pip say and ask for. How a step is checked, shown and done for the learner is in pip.rs.
-use super::plan::Text;
+use super::{cast::Cast, more_plan, Text};
+use std::sync::LazyLock;
 
 /// What a step asks for. Times are in seconds; poses are those of the finished Pip.
 #[derive(Clone, Copy, Debug)]
@@ -29,19 +30,72 @@ pub enum Ask {
     Godot,
     /// Outside Ply; the learner says when it works.
     Script,
+    /// From this moment the slot shows another picture.
+    Swap(&'static str, &'static str, f32, &'static str),
+    /// How much of a slot can be seen at a time, from 0 to 1.
+    Fade(&'static str, &'static str, f32, f32, f32),
+    Place(&'static str, f32, &'static str),
+    Size(&'static str, f32, &'static str),
+    /// The X of a bone that stands for a number.
+    Value(&'static str, f32, &'static str),
+    Copy(&'static str, &'static str),
+    Long(&'static str, f32),
+    /// Chest and head hang, all the way through.
+    Bow(&'static str),
+    Net(&'static str), Soft(&'static str), Face(&'static str),
+    /// Points of the net pulled out, or all back in place.
+    Dent(&'static str, f32, bool),
+    Under(&'static str, &'static str),
+    Reach(&'static str, &'static str, &'static str),
+    /// This skin is on.
+    On(&'static str),
+    Wear(&'static str, &'static str, &'static str),
+    Follow(&'static str, f32),
+    Drive(&'static str),
+    Window(&'static str, &'static str, &'static str),
+    Frame,
+    NewMix(f32),
+    Layer(usize, &'static str),
+    When(usize, f32, f32),
+    Soften(usize, f32),
+    Mask(usize, &'static str),
+    Steer(usize, bool),
+    Between(usize, &'static str),
+    PlayMix,
+    Look(&'static str, &'static str),
+    Legs, Tied, Wag,
+    /// Something turns at this moment.
+    Any(&'static str, f32),
+    Drawn, Newest,
+    /// Saved as a GIF (0) or as sheets (1).
+    Film(u8),
 }
 pub struct Step { pub ask: Ask, pub name: Text, pub act: Text, pub why: Text }
-/// One small Pip that moves in the lesson. `bend` spoils or changes the clip to show a point.
-pub struct Show { pub clip: &'static str, pub bend: Bend, pub good: Option<bool>, pub say: Text }
+/// One small figure that moves in the lesson. `bend` spoils or changes the clip to show a point.
+pub struct Show { pub cast: Cast, pub clip: &'static str, pub bend: Bend, pub good: Option<bool>, pub say: Text, /// Seen from close: the middle, how much of it from top to bottom, and the lowest line.
+    pub view: Option<[f32; 3]> }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Bend { No, Bellows, Stiff, Skate, Wooden, Grounded, NoCrouch, NoWind }
-pub struct Lesson { pub id: &'static str, pub name: Text, pub goal: Text, pub idea: Text, pub shows: &'static [Show], pub steps: &'static [Step], pub end: Text }
+pub enum Bend { No, Bellows, Stiff, Skate, Wooden, Grounded, NoCrouch, NoWind, /// Never blinks.
+    Stare, NoLight, /// The blow takes its time.
+    Lazy, /// Keeps its shape.
+    Stone, /// Only the bones move.
+    Bones }
+pub struct Lesson { pub id: &'static str, pub cast: Cast, pub name: Text, pub goal: Text, pub idea: Text, pub shows: &'static [Show], pub steps: &'static [Step], pub end: Text }
+pub struct Chapter { pub name: Text, pub line: Text, pub face: Show, pub lessons: &'static [Lesson] }
+/// All lessons in the order they are learned.
+pub static LESSONS: LazyLock<Vec<&'static Lesson>> = LazyLock::new(|| more_plan::CHAPTERS.iter().flat_map(|c| c.lessons).collect());
+/// The chapter of a lesson, and its place in it.
+pub fn chapter(lesson: usize) -> (usize, usize) {
+    let mut i = lesson;
+    for (k, c) in more_plan::CHAPTERS.iter().enumerate() { if i < c.lessons.len() { return (k, i); } i -= c.lessons.len(); }
+    (0, 0)
+}
 
 pub const LEGS: &[&str] = &["Upper leg near", "Lower leg near", "Foot near", "Upper leg far", "Lower leg far", "Foot far"];
 pub const TOP: &[&str] = &["Chest", "Head", "Upper arm near", "Lower arm near", "Upper arm far", "Lower arm far", "Staff"];
 pub const ALL: &[&str] = &["Chest", "Head", "Upper leg near", "Lower leg near", "Foot near", "Upper leg far", "Lower leg far", "Foot far", "Upper arm near", "Lower arm near", "Upper arm far", "Lower arm far", "Staff"];
-const fn t(en: &'static str, vi: &'static str) -> Text { Text(en, vi) }
-const fn s(ask: Ask, name: Text, act: Text, why: Text) -> Step { Step { ask, name, act, why } }
+pub(super) const fn t(en: &'static str, vi: &'static str) -> Text { Text(en, vi) }
+pub(super) const fn s(ask: Ask, name: Text, act: Text, why: Text) -> Step { Step { ask, name, act, why } }
 use ply::clips::Speed;
 use Ask::*;
 
@@ -54,17 +108,23 @@ pub fn part(name: &str) -> Text {
         "Upper arm far" => t("the far upper arm", "bắp tay xa"), "Lower arm far" => t("the far forearm", "cẳng tay xa"),
         "Upper leg near" => t("the near thigh", "đùi gần"), "Lower leg near" => t("the near shin", "cẳng chân gần"), "Foot near" => t("the near foot", "bàn chân gần"),
         "Upper leg far" => t("the far thigh", "đùi xa"), "Lower leg far" => t("the far shin", "cẳng chân xa"), "Foot far" => t("the far foot", "bàn chân xa"),
+        "Slime" => t("the slime", "slime"), "Pull 1" => t("Pull 1", "Pull 1"), "Pull 2" => t("Pull 2", "Pull 2"), "Pull 3" => t("Pull 3", "Pull 3"),
+        "Upper front leg L" => t("the near front leg", "chân trước bên gần"), "Lower front leg L" => t("the lower part of the near front leg", "nửa dưới chân trước bên gần"),
+        "Upper front leg R" => t("the far front leg", "chân trước bên xa"), "Lower front leg R" => t("the lower part of the far front leg", "nửa dưới chân trước bên xa"),
+        "Upper back leg L" => t("the near back leg", "chân sau bên gần"), "Lower back leg L" => t("the lower part of the near back leg", "nửa dưới chân sau bên gần"),
+        "Upper back leg R" => t("the far back leg", "chân sau bên xa"), "Lower back leg R" => t("the lower part of the far back leg", "nửa dưới chân sau bên xa"),
         _ => t("this part", "phần này"),
     }
 }
 
-pub const LESSONS: &[Lesson] = &[
+pub const PIP: &[Lesson] = &[
     Lesson {
+        cast: Cast::Pip,
         id: "pip-meet", name: t("Meet Pip", "Làm quen với Pip"),
         goal: t("Look at the finished Pip, so you know where you are going.", "Xem Pip đã làm xong, để biết mình sẽ đi tới đâu."),
         idea: t("In this course you bring one little wizard to life: he will breathe, walk, run, jump, swing his staff, and end up in your Godot game. This is the Pip you will have at the end.",
             "Trong khóa này bạn làm cho một cậu phù thủy nhỏ sống dậy: biết thở, đi, chạy, nhảy, vung gậy, rồi vào game Godot của bạn. Đây là Pip mà bạn sẽ có ở cuối khóa."),
-        shows: &[Show { clip: "Walk", bend: Bend::No, good: None, say: t("Walk", "Đi") }, Show { clip: "Attack", bend: Bend::No, good: None, say: t("Attack", "Đánh") }],
+        shows: &[Show { view: None, cast: Cast::Pip, clip: "Walk", bend: Bend::No, good: None, say: t("Walk", "Đi") }, Show { view: None, cast: Cast::Pip, clip: "Attack", bend: Bend::No, good: None, say: t("Attack", "Đánh") }],
         steps: &[
             s(Play("Idle"), t("Let him breathe", "Cho Pip thở"), t("Press Space and watch him for a few breaths. Space again stops him.", "Nhấn Space và nhìn Pip thở vài nhịp. Nhấn Space lần nữa để dừng."),
                 t("Watch the chest, then the head, then the hat tip: they do not move at the same moment. That small delay is what makes a drawing look alive.", "Nhìn ngực, rồi đầu, rồi chóp mũ: chúng không nhúc nhích cùng một lúc. Chính chút trễ đó làm hình vẽ trông như sống.")),
@@ -82,6 +142,7 @@ pub const LESSONS: &[Lesson] = &[
         end: t("You know the two halves of Ply now: Setup for the figure, Animate for the movement.", "Giờ bạn đã biết hai nửa của Ply: Thiết lập cho nhân vật, Hoạt ảnh cho chuyển động."),
     },
     Lesson {
+        cast: Cast::Pip,
         id: "pip-bones", name: t("Give the arm its bones", "Gắn xương cho cánh tay"),
         goal: t("Draw the two missing bones and tie the arm to them.", "Vẽ hai khúc xương còn thiếu và gắn cánh tay vào."),
         idea: t("Pip has bones everywhere except in the arm closest to you. A bone is only a line with a joint at its start; the picture tied to it turns around that joint. So one thing matters: the start has to sit exactly where the real joint would be.",
@@ -102,11 +163,12 @@ pub const LESSONS: &[Lesson] = &[
         end: t("Pip can move every limb now. Next he starts to breathe.", "Giờ Pip cử động được cả tay lẫn chân. Bài sau cậu bắt đầu thở."),
     },
     Lesson {
+        cast: Cast::Pip,
         id: "pip-idle", name: t("Idle: he breathes", "Đứng yên: Pip thở"),
         goal: t("Two seconds of breathing that repeat without a jump.", "Hai giây thở, lặp lại mà không bị giật."),
         idea: t("In a game the player sees the idle longer than anything else. It must be quiet. Too little and he is a picture, too much and he pants like after a race.",
             "Trong game, người chơi nhìn dáng đứng yên lâu hơn mọi dáng khác. Nó phải êm. Ít quá thì như tấm ảnh, nhiều quá thì như vừa chạy đua xong."),
-        shows: &[Show { clip: "Idle", bend: Bend::Bellows, good: Some(false), say: t("Too much", "Quá đà") }, Show { clip: "Idle", bend: Bend::No, good: Some(true), say: t("Quiet", "Vừa phải") }],
+        shows: &[Show { view: None, cast: Cast::Pip, clip: "Idle", bend: Bend::Bellows, good: Some(false), say: t("Too much", "Quá đà") }, Show { view: None, cast: Cast::Pip, clip: "Idle", bend: Bend::No, good: Some(true), say: t("Quiet", "Vừa phải") }],
         steps: &[
             s(Clip("Idle", 2., true), t("Make the clip", "Tạo clip"), t("Press Animate at the top. In the window click Idle, then Create.", "Bấm Hoạt ảnh ở thanh trên. Trong cửa sổ, bấm Idle rồi Tạo."),
                 t("A clip is one movement with a length. Two seconds is one calm breath in and out.", "Clip là một chuyển động có độ dài. Hai giây là một nhịp thở chậm: hít vào, thở ra.")),
@@ -128,11 +190,12 @@ pub const LESSONS: &[Lesson] = &[
         end: t("Small, slow, and not all at once. That is the whole secret of an idle.", "Nhỏ, chậm, và không cùng một lúc. Bí quyết của dáng đứng yên chỉ có vậy."),
     },
     Lesson {
+        cast: Cast::Pip,
         id: "pip-sway", name: t("Hat and scarf swing by themselves", "Mũ và khăn tự đung đưa"),
         goal: t("Let Ply move what hangs loose.", "Để Ply tự lo những thứ treo lủng lẳng."),
         idea: t("You could key the hat tip by hand in every clip. Do not: say once how soft it is, and Ply swings it in every animation, and in the game too, even when he is thrown around by something you never animated.",
             "Bạn có thể tự đặt key cho chóp mũ trong từng clip. Đừng làm vậy: chỉ cần nói một lần nó mềm cỡ nào, Ply sẽ cho nó đung đưa trong mọi hoạt ảnh, và cả trong game, kể cả lúc Pip bị hất văng mà bạn chưa từng làm hoạt ảnh."),
-        shows: &[Show { clip: "Run", bend: Bend::Stiff, good: Some(false), say: t("Stiff", "Cứng đờ") }, Show { clip: "Run", bend: Bend::No, good: Some(true), say: t("With sway", "Có đung đưa") }],
+        shows: &[Show { view: None, cast: Cast::Pip, clip: "Run", bend: Bend::Stiff, good: Some(false), say: t("Stiff", "Cứng đờ") }, Show { view: None, cast: Cast::Pip, clip: "Run", bend: Bend::No, good: Some(true), say: t("With sway", "Có đung đưa") }],
         steps: &[
             s(Sway("Hat"), t("The hat tip", "Chóp mũ"), t("In the list on the right click the bone Hat. Further down, under Sway, press Hair.", "Trong danh sách bên phải, bấm xương Hat. Kéo xuống mục Đung đưa, bấm Tóc."),
                 t("Hair is soft and bouncy, which suits a floppy hat. The bone below it, Hat 2, follows by itself.", "Kiểu Tóc mềm và nảy, hợp với chiếc mũ ẻo lả. Xương bên dưới, Hat 2, sẽ tự đi theo.")),
@@ -144,11 +207,12 @@ pub const LESSONS: &[Lesson] = &[
         end: t("From now on everything you animate gets this for free.", "Từ giờ, mọi hoạt ảnh bạn làm đều được hưởng phần này miễn phí."),
     },
     Lesson {
+        cast: Cast::Pip,
         id: "pip-walk", name: t("Walk 1: the two steps", "Đi 1: hai bước chân"),
         goal: t("Make one step, and let Ply make the other.", "Làm một bước, bước kia để Ply làm."),
         idea: t("A walk is falling forward and catching yourself, again and again. It has one pose that matters most: contact, when the front heel touches down. Make it well once, swap the legs, and half of the walk is done.",
             "Đi bộ là ngã về trước rồi tự đỡ mình, cứ thế lặp lại. Dáng quan trọng nhất là contact: gót chân trước vừa chạm đất. Làm đẹp dáng đó một lần, đổi chân, là xong nửa dáng đi."),
-        shows: &[Show { clip: "Walk", bend: Bend::Wooden, good: Some(false), say: t("Arm and leg on the same side", "Tay và chân cùng bên") }, Show { clip: "Walk", bend: Bend::No, good: Some(true), say: t("Arm against leg", "Tay ngược chân") }],
+        shows: &[Show { view: None, cast: Cast::Pip, clip: "Walk", bend: Bend::Wooden, good: Some(false), say: t("Arm and leg on the same side", "Tay và chân cùng bên") }, Show { view: None, cast: Cast::Pip, clip: "Walk", bend: Bend::No, good: Some(true), say: t("Arm against leg", "Tay ngược chân") }],
         steps: &[
             s(Clip("Walk", 0.8, true), t("Make the clip", "Tạo clip"), t("Press + next to the list of clips, choose Walk, then Create.", "Bấm + cạnh danh sách clip, chọn Walk rồi Tạo."),
                 t("0.8 seconds is two steps of someone who knows where he is going. A longer clip walks slower and looks tired, a shorter one is in a hurry.", "0,8 giây là hai bước chân của người biết mình đi đâu. Clip dài hơn thì đi chậm và trông mệt, ngắn hơn thì trông vội.")),
@@ -168,11 +232,12 @@ pub const LESSONS: &[Lesson] = &[
         end: t("The steps are there. Next, he learns to lift his feet.", "Hai bước đã có. Bài sau, Pip học nhấc chân lên."),
     },
     Lesson {
+        cast: Cast::Pip,
         id: "pip-walk2", name: t("Walk 2: over the standing leg", "Đi 2: bước qua chân trụ"),
         goal: t("Add the pose in the middle, and the walk comes alive.", "Thêm dáng ở giữa, và dáng đi sống dậy."),
         idea: t("Between two contacts he stands on one leg and the other one passes it with a bent knee. He is at his tallest there. Down at contact, up in the middle: that bobbing is the weight of a body.",
             "Giữa hai lần chạm đất, Pip đứng trên một chân, chân kia co gối đi ngang qua. Lúc đó cậu cao nhất. Chạm đất thì thấp, ở giữa thì cao: nhịp nhấp nhô đó chính là sức nặng của cơ thể."),
-        shows: &[Show { clip: "Walk", bend: Bend::Skate, good: Some(false), say: t("Without it", "Khi thiếu") }, Show { clip: "Walk", bend: Bend::No, good: Some(true), say: t("With it", "Khi có") }],
+        shows: &[Show { view: None, cast: Cast::Pip, clip: "Walk", bend: Bend::Skate, good: Some(false), say: t("Without it", "Khi thiếu") }, Show { view: None, cast: Cast::Pip, clip: "Walk", bend: Bend::No, good: Some(true), say: t("With it", "Khi có") }],
         steps: &[
             s(Hips("Walk", 0.2), t("Tall on one leg", "Cao lên trên một chân"), t("Choose Walk and go to 0.20 s. Hold Shift and drag the hips up to the shadow.", "Chọn Walk và tới giây 0,20. Giữ Shift và kéo hông lên cho khớp bóng."),
                 t("This pose is called passing. The straight standing leg lifts the whole body.", "Dáng này gọi là passing (lướt qua). Chân trụ thẳng ra sẽ nâng cả thân lên.")),
@@ -186,11 +251,12 @@ pub const LESSONS: &[Lesson] = &[
         end: t("Want a mood? Lean the chest back and he is proud, hang the head and he is sad. The legs can stay.", "Muốn có tâm trạng? Ngả ngực ra sau là kiêu hãnh, cúi đầu xuống là buồn. Chân cứ để nguyên."),
     },
     Lesson {
+        cast: Cast::Pip,
         id: "pip-run", name: t("Run: off the ground", "Chạy: rời khỏi mặt đất"),
         goal: t("Turn what you know about walking into a run.", "Biến những gì đã biết về đi bộ thành chạy."),
         idea: t("A run is not a fast walk. In a walk one foot is always on the ground; in a run there is a moment when both are in the air. He leans into it, the arms fold, and he lands on a bent knee that catches the weight.",
             "Chạy không phải là đi nhanh. Khi đi, luôn có một chân trên đất; khi chạy, có lúc cả hai chân đều ở trên không. Thân chúi tới, hai tay gập lại, và tiếp đất bằng gối cong để đỡ sức nặng."),
-        shows: &[Show { clip: "Run", bend: Bend::Grounded, good: Some(false), say: t("A hurried walk", "Chỉ là đi vội") }, Show { clip: "Run", bend: Bend::No, good: Some(true), say: t("A run", "Đang chạy") }],
+        shows: &[Show { view: None, cast: Cast::Pip, clip: "Run", bend: Bend::Grounded, good: Some(false), say: t("A hurried walk", "Chỉ là đi vội") }, Show { view: None, cast: Cast::Pip, clip: "Run", bend: Bend::No, good: Some(true), say: t("A run", "Đang chạy") }],
         steps: &[
             s(Clip("Run", 0.6, true), t("Make the clip", "Tạo clip"), t("Press +, choose Run, then Create.", "Bấm +, chọn Run rồi Tạo."), t("Two strides in 0.6 seconds.", "Hai sải chân trong 0,6 giây.")),
             s(Hips("Run", 0.), t("Into the air", "Bay lên"), t("At 0.00 s, hold Shift and drag the hips to the shadow. The line is the ground: his feet will be above it.", "Ở giây 0,00, giữ Shift và kéo hông tới bóng. Đường kẻ là mặt đất: hai chân sẽ ở phía trên nó."),
@@ -207,11 +273,12 @@ pub const LESSONS: &[Lesson] = &[
         end: t("Flight, landing, and the same mirrored. Every run is built like this.", "Bay, đáp, rồi đổi bên. Mọi dáng chạy đều dựng như vậy."),
     },
     Lesson {
+        cast: Cast::Pip,
         id: "pip-jump", name: t("Jump: down before up", "Nhảy: xuống trước, lên sau"),
         goal: t("Crouch, stretch, tuck, land.", "Nhún, duỗi, co, đáp."),
         idea: t("Nobody jumps from straight legs. He goes down first, so the eye knows something is coming, and the jump looks stronger than it is. Your game moves him up and down; the clip only shows what his body does.",
             "Không ai nhảy lên khi chân đang thẳng. Pip nhún xuống trước để mắt người xem biết sắp có chuyện, và cú nhảy trông mạnh hơn. Game sẽ đưa cậu lên xuống; clip chỉ diễn phần cơ thể."),
-        shows: &[Show { clip: "Jump", bend: Bend::NoCrouch, good: Some(false), say: t("No crouch", "Không nhún") }, Show { clip: "Jump", bend: Bend::No, good: Some(true), say: t("With crouch", "Có nhún") }],
+        shows: &[Show { view: None, cast: Cast::Pip, clip: "Jump", bend: Bend::NoCrouch, good: Some(false), say: t("No crouch", "Không nhún") }, Show { view: None, cast: Cast::Pip, clip: "Jump", bend: Bend::No, good: Some(true), say: t("With crouch", "Có nhún") }],
         steps: &[
             s(Clip("Jump", 1., false), t("Make the clip", "Tạo clip"), t("Press +, choose Jump, then Create. Loop stays off.", "Bấm +, chọn Jump rồi Tạo. Để tắt Lặp."), t("A jump happens once. If Loop is on, the game would make him jump forever.", "Nhảy chỉ xảy ra một lần. Nếu bật Lặp, vào game Pip sẽ nhảy mãi.")),
             s(Hips("Jump", 0.2), t("Go down", "Nhún xuống"), t("At 0.20 s drag the hips far down with Shift.", "Ở giây 0,20, giữ Shift và kéo hông xuống thật thấp."), t("The lower he goes, the higher the jump feels.", "Nhún càng sâu, cú nhảy càng có cảm giác cao.")),
@@ -229,11 +296,12 @@ pub const LESSONS: &[Lesson] = &[
         end: t("Down before up. The same trick works for a throw, a hit, a door that opens.", "Xuống trước, lên sau. Mẹo này dùng được cho cú ném, cú đánh, cả cánh cửa bật mở."),
     },
     Lesson {
+        cast: Cast::Pip,
         id: "pip-attack", name: t("Attack: wait, then hit", "Đánh: chờ, rồi vung"),
         goal: t("A hit that feels heavy, and tells the game when it lands.", "Một cú đánh có lực, và báo cho game biết lúc nào trúng."),
         idea: t("What makes a hit strong is not the hit. It is the moment of stillness before it. He winds up, holds his breath for two frames, and then the staff is suddenly there.",
             "Thứ làm cú đánh mạnh không phải là cú đánh, mà là khoảnh khắc đứng im ngay trước đó. Pip lấy đà, nín thở một chút, rồi cây gậy bỗng đã ở phía trước."),
-        shows: &[Show { clip: "Attack", bend: Bend::NoWind, good: Some(false), say: t("Even speed: he pushes", "Đều đều: như đang đẩy") }, Show { clip: "Attack", bend: Bend::No, good: Some(true), say: t("Hold, then snap", "Chờ, rồi bật") }],
+        shows: &[Show { view: None, cast: Cast::Pip, clip: "Attack", bend: Bend::NoWind, good: Some(false), say: t("Even speed: he pushes", "Đều đều: như đang đẩy") }, Show { view: None, cast: Cast::Pip, clip: "Attack", bend: Bend::No, good: Some(true), say: t("Hold, then snap", "Chờ, rồi bật") }],
         steps: &[
             s(Clip("Attack", 0.8, false), t("Make the clip", "Tạo clip"), t("Press +, choose Attack, then Create.", "Bấm +, chọn Attack rồi Tạo."), t("Players press the button and want the hit now. Keep the wind-up short.", "Người chơi bấm nút là muốn đánh liền. Đoạn lấy đà phải ngắn.")),
             s(Hips("Attack", 0.2), t("Weight back", "Dồn người ra sau"), t("At 0.20 s move the hips to the shadow with Shift.", "Ở giây 0,20, giữ Shift và đưa hông tới bóng."), t("The strike goes forward, so the wind-up goes back.", "Cú đánh đi về trước, nên lấy đà phải đi về sau.")),
@@ -249,11 +317,12 @@ pub const LESSONS: &[Lesson] = &[
         end: t("Wind up, hold, hit, recover. Five clips, one Pip. Time to play with him.", "Lấy đà, giữ, đánh, thu về. Năm clip, một cậu Pip. Tới lúc chơi với cậu rồi."),
     },
     Lesson {
+        cast: Cast::Pip,
         id: "pip-godot", name: t("Into your game", "Đưa vào game"),
         goal: t("Walk, run, jump and hit in Godot with your own Pip.", "Đi, chạy, nhảy và đánh trong Godot với Pip của bạn."),
         idea: t("Ply puts Pip into your Godot project as a ready scene. A short script then chooses the clip: on the floor it is idle, walk or run, in the air it is the jump.",
             "Ply đưa Pip vào dự án Godot của bạn dưới dạng một scene có sẵn. Một script ngắn sẽ chọn clip: trên đất thì đứng, đi hoặc chạy; trên không thì nhảy."),
-        shows: &[Show { clip: "Idle", bend: Bend::No, good: None, say: t("Idle", "Đứng") }, Show { clip: "Run", bend: Bend::No, good: None, say: t("Run", "Chạy") }, Show { clip: "Jump", bend: Bend::No, good: None, say: t("Jump", "Nhảy") }],
+        shows: &[Show { view: None, cast: Cast::Pip, clip: "Idle", bend: Bend::No, good: None, say: t("Idle", "Đứng") }, Show { view: None, cast: Cast::Pip, clip: "Run", bend: Bend::No, good: None, say: t("Run", "Chạy") }, Show { view: None, cast: Cast::Pip, clip: "Jump", bend: Bend::No, good: None, say: t("Jump", "Nhảy") }],
         steps: &[
             s(Save, t("Save first", "Lưu trước đã"), t("Press Ctrl+S.", "Nhấn Ctrl+S."), t("Then a later change is only two keys away from the game.", "Để sau này có sửa gì, chỉ cần hai phím là vào game.")),
             s(Godot, t("Send him over", "Gửi Pip sang"), t("Press Send to Godot at the top right and choose the folder of your game, the one that holds project.godot.", "Bấm Gửi sang Godot ở góc trên bên phải và chọn thư mục game của bạn, thư mục có file project.godot."), t("No game yet? Make an empty project in Godot first. Changed something later? Send again: the new Pip takes the old one's place.", "Chưa có game? Tạo một dự án trống trong Godot trước. Sau này sửa gì, cứ gửi lại: Pip mới thay chỗ Pip cũ.")),

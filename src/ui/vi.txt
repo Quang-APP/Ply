@@ -291,7 +291,6 @@ Only translation|Chỉ vị trí
 Open a project|Mở dự án
 Open project or Smock manifest|Mở dự án hoặc manifest Smock
 Open project|Mở dự án
-Open reference copy|Mở bản tham khảo
 Open sample|Mở mẫu
 Open this drawing in Smock and press Send to Ply there.|Mở bản vẽ này trong Smock rồi bấm Gửi sang Ply ở đó.
 Opened in Smock|Đã mở trong Smock
@@ -321,7 +320,6 @@ Position driver (optional)|Xương điều khiển vị trí (tùy chọn)
 Position X|Vị trí X
 Position Y|Vị trí Y
 Position|Vị trí
-Practice artwork imported|Đã nhập hình luyện tập
 Preview decode failed|Không thể đọc ảnh xem trước
 Preview loop|Lặp xem trước
 Preview texture budget reached|Đạt giới hạn ảnh xem trước
@@ -391,7 +389,7 @@ Setup · rest pose|Thiết lập · tư thế gốc
 Setup|Thiết lập
 Shared texture|Ảnh dùng chung
 Shift-click to select multiple|Giữ Shift và nhấn để chọn nhiều keyframe
-Ten lessons: a little wizard learns to walk, run, jump and fight.|Mười bài: một phù thủy nhỏ học đi, chạy, nhảy và đánh.
+31 short lessons, from loose parts to a figure in your game.|31 bài ngắn, từ các mảnh rời tới nhân vật chạy trong game.
 Show bones|Hiện xương
 Show graph|Hiện đồ thị
 Show grid|Hiện lưới
@@ -415,7 +413,6 @@ Smooth weights|Làm mượt trọng số
 Snap frames|Bám khung hình
 Softness|Độ mềm
 Start page|Trang mở đầu
-Start with the empty practice rig|Bắt đầu với rig luyện tập trống
 Start|Bắt đầu
 Step|Bậc
 Strength|Cường độ
@@ -606,3 +603,4 @@ A fifth shorter|Ngắn đi một phần năm
 New length, with all its keys|Độ dài mới, kéo theo mọi key
 All keys keep their share of the time. To change only some, choose them and pull the bar above them.|Mọi key giãn hoặc co theo. Muốn chỉnh một đoạn thì chọn các key đó rồi kéo thanh nằm phía trên chúng.
 Pull to make the chosen keys slower or faster|Kéo để các key đang chọn chậm lại hoặc nhanh lên
+Opacity|Độ đậm nhạt

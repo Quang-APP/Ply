@@ -222,18 +222,14 @@ lesson he runs in your Godot project, with a script to copy. The shadow on the
 canvas shows the pose to reach; **Do it for me** makes one step for you. Go on
 with your own Pip, or start any lesson from a finished one.
 
-**Single exercises for every tool** is folded below: two guided rig builds and 52
-short exercises for the timeline, skins, rules, meshes, weights, the mixer,
-Smock links and every export. [Course coverage and references](COURSE.md).
+Five more chapters follow: faces and light, a soft slime, tricks such as feet that
+stay on the ground or a portal to step out of, mixing two moves, and your own
+drawings. Each of them opens a practice file of its own and never touches your
+projects. Every lesson starts with small moving figures that show what goes wrong
+and what it should look like. [What each lesson teaches](COURSE.md).
 
-The course observes real document changes and the selected editor state. Study
-lessons are labeled as observation; they do not prove artistic mastery. Old
-progress is preserved as study history; new checks start fresh. No project is
-overwritten without the usual save confirmation. Open a saved rig and choose
-Continue current rig to resume. The course panel has short sequential cues,
-actual control locators and optional official reference links.
-The private artist pack retains the original noncommercial license notices;
-public/commercial builds disable `private-course-art`. Klea is CC BY 4.0.
+The course looks at the real document to see whether a step is done, and notices
+when it is undone. Whether a movement looks good is still for your eye.
 
 ## Godot runtime setup
 

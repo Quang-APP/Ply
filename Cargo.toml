@@ -1,6 +1,6 @@
 [package]
 name = "ply"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Ply, a native 2D skeletal animation editor for game art"
@@ -8,9 +8,7 @@ publish = false
 default-run = "ply"
 
 [features]
-default = ["desktop", "private-course-art"]
-# Disable this feature for any public/commercial distribution.
-private-course-art = []
+default = ["desktop"]
 desktop = ["dep:eframe", "dep:egui", "dep:rfd", "dep:tiny-skia"]
 
 [dependencies]

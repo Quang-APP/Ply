@@ -60,9 +60,6 @@ jobs:
           cmp "$check/expected-preferences.json" "$check/home/.config/ply/preferences.json"
           cmp assets/course/Klea-LICENSE.md "$check/data/ply/assets/course/Klea-LICENSE.md"
           cmp assets/course/Klea-ATTRIBUTION.txt "$check/data/ply/assets/course/Klea-ATTRIBUTION.txt"
-          for notice in Alien-LICENSE.txt Owl-LICENSE.txt Speedy-LICENSE.txt Goblins-LICENSE.txt Mix-and-match-LICENSE.txt Windmill-LICENSE.txt Vine-LICENSE.txt Coin-LICENSE.txt ATTRIBUTION.txt; do
-            cmp "assets/course/private-art/$notice" "$check/data/ply/assets/course/private-art/$notice"
-          done
           desktop-file-validate "$check/data/applications/io.github.quangapp.Ply.desktop"
           grep -Fx 'Icon=io.github.quangapp.Ply' "$check/data/applications/io.github.quangapp.Ply.desktop"
           grep -Fx 'StartupWMClass=io.github.quangapp.Ply' "$check/data/applications/io.github.quangapp.Ply.desktop"
@@ -73,9 +70,6 @@ jobs:
           cmp "$check/expected-preferences.json" "$check/home/.config/ply/preferences.json"
           test ! -e "$check/data/ply/assets/course/Klea-LICENSE.md"
           test ! -e "$check/data/ply/assets/course/Klea-ATTRIBUTION.txt"
-          for notice in Alien-LICENSE.txt Owl-LICENSE.txt Speedy-LICENSE.txt Goblins-LICENSE.txt Mix-and-match-LICENSE.txt Windmill-LICENSE.txt Vine-LICENSE.txt Coin-LICENSE.txt ATTRIBUTION.txt; do
-            test ! -e "$check/data/ply/assets/course/private-art/$notice"
-          done
           test ! -e "$check/home/.local/bin/ply"
           test ! -e "$check/data/applications/io.github.quangapp.Ply.desktop"
           test ! -e "$check/data/icons/hicolor/scalable/apps/io.github.quangapp.Ply.svg"
@@ -121,11 +115,6 @@ jobs:
             $installed = (Get-FileHash "$check/assets/course/$notice" -Algorithm SHA256).Hash
             if ($source -ne $installed) { throw "Installed course notice mismatch: $notice" }
           }
-          foreach ($notice in 'Alien-LICENSE.txt','Owl-LICENSE.txt','Speedy-LICENSE.txt','Goblins-LICENSE.txt','Mix-and-match-LICENSE.txt','Windmill-LICENSE.txt','Vine-LICENSE.txt','Coin-LICENSE.txt','ATTRIBUTION.txt') {
-            $source = (Get-FileHash "assets/course/private-art/$notice" -Algorithm SHA256).Hash
-            $installed = (Get-FileHash "$check/assets/course/private-art/$notice" -Algorithm SHA256).Hash
-            if ($source -ne $installed) { throw "Installed private course notice mismatch: $notice" }
-          }
           $result = Start-Process -FilePath $app -ArgumentList '--version' -Wait -PassThru
           if ($result.ExitCode -ne 0) { throw "Version smoke failed: $($result.ExitCode)" }
           $uninstaller = Join-Path $check 'unins000.exe'
@@ -134,15 +123,11 @@ jobs:
           foreach ($notice in 'Klea-LICENSE.md','Klea-ATTRIBUTION.txt') {
             if (Test-Path "$check/assets/course/$notice") { throw "Course notice remained after uninstall: $notice" }
           }
-          foreach ($notice in 'Alien-LICENSE.txt','Owl-LICENSE.txt','Speedy-LICENSE.txt','Goblins-LICENSE.txt','Mix-and-match-LICENSE.txt','Windmill-LICENSE.txt','Vine-LICENSE.txt','Coin-LICENSE.txt','ATTRIBUTION.txt') {
-            if (Test-Path "$check/assets/course/private-art/$notice") { throw "Private course notice remained after uninstall: $notice" }
-          }
           $portable = Join-Path $env:RUNNER_TEMP 'ply-portable'
-          New-Item -ItemType Directory -Force "$portable/assets/fonts", "$portable/assets/course", "$portable/assets/course/private-art" | Out-Null
+          New-Item -ItemType Directory -Force "$portable/assets/fonts", "$portable/assets/course" | Out-Null
           Copy-Item target/release/ply.exe,README.md,DESIGN.md,RUNTIME.md,THIRD_PARTY.md -Destination $portable
           Copy-Item assets/fonts/OFL-Bricolage.txt "$portable/assets/fonts/"
           Copy-Item assets/course/Klea-LICENSE.md,assets/course/Klea-ATTRIBUTION.txt "$portable/assets/course/"
-          Copy-Item assets/course/private-art/Alien-LICENSE.txt,assets/course/private-art/Owl-LICENSE.txt,assets/course/private-art/Speedy-LICENSE.txt,assets/course/private-art/Goblins-LICENSE.txt,assets/course/private-art/Mix-and-match-LICENSE.txt,assets/course/private-art/Windmill-LICENSE.txt,assets/course/private-art/Vine-LICENSE.txt,assets/course/private-art/Coin-LICENSE.txt,assets/course/private-art/ATTRIBUTION.txt "$portable/assets/course/private-art/"
           Compress-Archive -Path "$portable/*" -DestinationPath "dist/ply-$version-windows-x86_64-portable.zip"
       - uses: actions/upload-artifact@v4
         with:

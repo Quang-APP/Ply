@@ -220,6 +220,7 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
   let imported=e.project.scene.imported_rig.is_some()&&!mesh_active;
   let mut min=if imported{GVec::ZERO}else{GVec::splat(f32::INFINITY)};
   let mut max=if imported{GVec::new(c.width as f32,c.height as f32)}else{GVec::splat(f32::NEG_INFINITY)};
+  if let Some([a,b,x,y])=e.camera.room.filter(|_|!mesh_active){min=min.min(GVec::new(a,b));max=max.max(GVec::new(x,y));}
   if let Some((_,_,d))=&e.mesh_preview{for &p in &d.positions{min=min.min(p);max=max.max(p);}}
   else{for d in &e.draw.items{if !d.visible||d.color[3]<=0.{continue}for &p in &d.positions{min=min.min(p);max=max.max(p);}}}
   if min.is_finite()&&max.is_finite()&&max.x>min.x&&max.y>min.y{
@@ -390,7 +391,7 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
  let p=ui.painter().with_clip_rect(r);draw_grid(e,&p,r,&v);
  if let Some(status)=e.preview_status(){p.text(r.center(),egui::Align2::CENTER_CENTER,status,font(13.),theme().dim);return}
  if let Some(g)=&e.ghost{if e.mode==Mode::Animate&&!e.playing{
-  let t=theme();let y=v.screen(GVec::new(0.,super::course::pip::GROUND)).y;p.hline(r.x_range(),y,Stroke::new(1.,t.line));
+  let t=theme();if let Some(y)=g.ground{p.hline(r.x_range(),v.screen(GVec::new(0.,y)).y,Stroke::new(1.,t.line));}
   let colors=if t.dark{[Color32::from_rgb(45,104,97),Color32::from_rgb(66,148,138)]}else{[Color32::from_rgb(163,214,207),Color32::from_rgb(112,184,174)]};
   for (tex,pos,uv,tri,near) in g.parts.iter(){let color=colors[*near as usize];let mut m=egui::Mesh::with_texture(*tex);m.vertices.extend(pos.iter().zip(uv).map(|(&q,&u)|egui::epaint::Vertex{pos:v.screen(q),uv:pos2(u.x,u.y),color}));m.indices.extend_from_slice(tri);p.add(egui::Shape::mesh(m));}
  }}

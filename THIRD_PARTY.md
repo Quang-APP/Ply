@@ -6,7 +6,8 @@ notice. Klea is the licensed default sample; the legacy original technical puppe
 - Bricolage Grotesque typefaces: SIL Open Font License 1.1, see
   `assets/fonts/OFL-Bricolage.txt`. Font files match the Smock design assets.
 - The icons are our own, drawn in `tools/sheets.py` for Ply and Smock alike.
-- Pip, the wizard of the course, is our own art (`assets/course/pip`).
+- All figures of the course are our own art: Pip, the slime, the paper dragon and the
+  kitten (`assets/course/pip`, `slime`, `dragon`, `cat`).
 - Rust libraries are recorded in Cargo.lock and carry their own upstream
   licenses (egui/eframe, glam, serde, image, rfd, tiny-skia and dependencies).
   Their license terms are unaffected by Ply's private source status.
@@ -23,32 +24,11 @@ the creator's license notice are included in `assets/course/Klea-ATTRIBUTION.txt
 and `assets/course/Klea-LICENSE.md`. Include this credit when redistributing
 the practice project or exports containing the artwork.
 
-The texture-reuse lesson cites measured runtime and sprite-sequence storage
-for [Peasant (animated)](https://opengameart.org/content/peasantanimated) by
-ruberboy, CC0 1.0 Universal. The Peasant art is not embedded in this course;
-the figures describe this specific measured project, not a universal ratio.
+## Pictures in the documentation
 
-## Optional private noncommercial course artwork
-
-Alien (2013) and Owl (2018), copyright Esoteric Software LLC. Original sources:
-[Alien](https://github.com/EsotericSoftware/spine-runtimes/tree/4.2/examples/alien)
-and [Owl](https://github.com/EsotericSoftware/spine-runtimes/tree/4.2/examples/owl).
-The original project files permit derivative work; individual image licenses
-permit redistribution with the license but explicitly forbid commercial use.
-See the original `assets/course/private-art/Alien-LICENSE.txt` and
-`Owl-LICENSE.txt`, and `ATTRIBUTION.txt` for adaptations. They are not
-covered by Ply's application/source terms. No Spine runtime code is used.
-Keep the author credit and individual license with copies or exports.
-
-The artist rig payloads are embedded once per fixture in the default
-private build; they are decoded only when opening a practice copy. Every
-exercise is a fresh in-memory copy. For public/commercial builds, **remove
-these art files, their screenshots/references, and build with
-`--no-default-features --features desktop`**. The original 31 lessons and
-stable progress IDs remain, with appropriately licensed alternative fixtures.
-Never distribute the private art in a commercial project.
-
-Additional artist source examples in 0.1.3: Speedy, Goblins, Mix-and-match, Windmill, Vine and Coin (Esoteric Software LLC). Each original individual license is bundled in `assets/course/private-art/*-LICENSE.txt`; source links and adaptation scope are listed in `ATTRIBUTION.txt`. Goblins includes two distinct authored character variants. Windmill and Owl derive native teaching variants from one existing texture payload, avoiding duplicate embedded raster bytes. Source-fidelity baked references are clearly distinguished from sparse authoring practice, and live teaching constraints are not claimed to reproduce unsupported source constraints. These images are not for commercial use.
+Two showcase pictures show Owl (2018), copyright Esoteric Software LLC, for
+noncommercial use only: [attribution](docs/showcase/ATTRIBUTION.md). The artwork
+is not part of the application. No Spine runtime code is used.
 
 ## Optional Artist Samples
 

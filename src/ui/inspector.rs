@@ -102,7 +102,14 @@ fn slot(e:&mut Editor,ui:&mut Ui,ctx:&Context,id:Id){
  if icon(ui,if state.visible{icons::EYE}else{icons::EYE_OFF},false,24.,tr("Toggle visibility"),"").clicked(){e.change_slot(&id,AdvancedValue::Visibility(!state.visible));}
  });});
  if e.mode==Mode::Setup&&e.selected_attachment().is_some(){if button_with_key(ui,tr("Edit mesh"),false,"M").clicked(){e.enter_mesh();}}
- let mut color=state.color;ui.horizontal(|ui|{glyph(ui,icons::PALETTE,tr("Tint"));if ui.color_edit_button_rgba_unmultiplied(&mut color).changed(){e.change_slot(&id,AdvancedValue::Color(ColorKey{time:e.time,value:color,interpolation:Interpolation::Linear,curve:[0.25,0.1,0.25,1.]}));}});
+ // Colour and strength apart: a colour that nobody can see would be forgotten by the picker.
+ ui.horizontal(|ui|{glyph(ui,icons::PALETTE,tr("Tint"));let mut color=state.color;let mut rgb=[color[0],color[1],color[2]];let mut changed=false;
+  if ui.color_edit_button_rgb(&mut rgb).on_hover_text(tr("Tint")).changed(){color[..3].copy_from_slice(&rgb);changed=true;}
+  let room=(ui.available_width()-50.).max(50.);ui.spacing_mut().slider_width=room;
+  if ui.add(egui::Slider::new(&mut color[3],0.0..=1.).show_value(false)).on_hover_text(tr("Opacity")).changed(){changed=true;}
+  ui.label(egui::RichText::new(format!("{:.0}%",color[3]*100.)).font(font(12.)).color(theme().dim));
+  if changed{e.change_slot(&id,AdvancedValue::Color(ColorKey{time:e.time,value:color,interpolation:Interpolation::Linear,curve:[0.25,0.1,0.25,1.]}));}
+ });
  if e.mode==Mode::Animate{
   let mut attachment=e.slot_attachment(&id);let mut opts=vec![(None,tr("No attachment").into())];opts.extend(e.project.scene.attachments.iter().filter(|a|a.slot==id).map(|a|(Some(a.id.clone()),a.name.clone())));
   ui.horizontal(|ui|{glyph(ui,icons::IMAGE,tr("Attachment"));if combo(ui,"animated-attachment",&mut attachment,&opts,ui.available_width()){e.change_slot(&id,AdvancedValue::Attachment(attachment));}});
@@ -425,9 +432,9 @@ fn hierarchy(e:&mut Editor,ui:&mut Ui,ctx:&Context){
 #[cfg(test)]mod tests {
  use super::*;
  #[test]fn numeric_weight_splits_implicit_slot_without_moving_art(){
-  let mut p=crate::ui::course::Exercise::Ribbon.project().unwrap();
+  let mut p=crate::ui::course::File::Finished(crate::ui::course::cast::Cast::SlimeStiff).project().unwrap();
   let id=p.scene.attachments[0].id.clone();let slot=p.scene.slot(&p.scene.attachments[0].slot).unwrap().bone.clone();
-  let other=p.scene.bones.iter().find(|b|b.name=="Ribbon middle").unwrap().id.clone();
+  let other=p.scene.bones.iter().find(|b|b.name=="Middle").unwrap().id.clone();
   p.scene.attachments[0].mesh=Some(grid_mesh(p.scene.attachments[0].width,p.scene.attachments[0].height,6,3).unwrap());
   let rig=p.scene.validate().unwrap();let pose=rig.evaluate(&p.scene,None,0.,false);let a=p.scene.attachment(&id).unwrap();let world=pose.slot_transform(&rig,p.scene.slot(&a.slot).unwrap(),a).unwrap();let before=mesh_pos(&a.mesh.as_ref().unwrap().vertices[8],world,&rig,&pose);
   weights_for_vertex(&mut p,&id,8,&other,0.25).unwrap();let v=&p.scene.attachment(&id).unwrap().mesh.as_ref().unwrap().vertices[8];
@@ -523,7 +530,10 @@ fn live_constraint(e:&mut Editor,ui:&mut Ui,id:&str)->bool{
     if button(ui,tr("Add follower"),false).clicked(){
      let compatible=|id:&str|{let i=e.rig.by_id[id];let depends=|other:&str|e.rig.by_id.get(other).is_some_and(|&j|i==j||e.rig.is_descendant(j,i));
       !c.followers.iter().any(|f|depends(&f.bone)||e.rig.is_descendant(i,e.rig.by_id[&f.bone]))&&!c.points.iter().any(|p|depends(&p.bone)||p.weights.iter().any(|w|depends(&w.bone)))&&!c.driver.as_ref().is_some_and(|b|depends(b))};
-     if let Some((bone,_))=bones.iter().find(|(id,_)|compatible(id)){c.followers.push(ply::constraints::PathFollower{bone:bone.clone(),position:0.5,rotation_offset:0.});e.constraint_follower=c.followers.len()-1;changed=true}else{e.say(tr("No independent follower bone is available."),true)}
+     // The next one is most likely a relative of the last: Wagon 1, then Wagon 2.
+     let last=c.followers.last().and_then(|f|e.project.scene.bone(&f.bone));
+     let alike=|id:&str|e.project.scene.bone(id).zip(last).map_or(0,|(b,l)|b.name.chars().zip(l.name.chars()).take_while(|(x,y)|x==y).count()*2+usize::from(b.parent==l.parent));
+     if let Some((bone,_))=bones.iter().filter(|(id,_)|compatible(id)).min_by_key(|(id,_)|std::cmp::Reverse(alike(id))){c.followers.push(ply::constraints::PathFollower{bone:bone.clone(),position:0.5,rotation_offset:0.});e.constraint_follower=c.followers.len()-1;changed=true}else{e.say(tr("No independent follower bone is available."),true)}
     }
     if c.followers.len()>1&&button(ui,tr("Remove"),false).clicked(){c.followers.remove(e.constraint_follower);e.constraint_follower=0;changed=true}
    });

@@ -1,6 +1,7 @@
 # Learn: practical editor curriculum
 
-Learn (F2) opens with **Bring Pip to life**: one character, ten lessons, one
+Learn (F2) has 31 lessons in six chapters. The first one is **Bring Pip to life**:
+one character, ten lessons, one
 project that the learner keeps.
 
 | Lesson | What is made | What it teaches |
@@ -26,10 +27,47 @@ The texts are in `src/ui/course/pip_plan.rs`, what counts as done in
 `src/ui/course/pip.rs`. `assets/course/Pip.ply` is built by
 `cargo run --example make_pip`. Pip is original art made for this course.
 
-Below it, folded away, are two guided rig builds and 52 short exercises, one for
-each tool. They kept their identifiers, so progress made earlier is still there.
-The exercises check what was done in the editor; whether a motion looks good is
-still for the eye.
+## The other chapters
+
+Each lesson brings its own figure, finished or half finished, as a practice file.
+
+| Lesson | What is made | What it teaches |
+|---|---|---|
+| mood-blink | eyes that close for a tenth of a second | swapping a picture at a time |
+| mood-magic | a glow at the staff | fading a slot, growing a bone, one clip with a beginning and an end |
+| mood-hurt | a hit | back, hold, slow return; face and flash on the same frame |
+| mood-sad | a second walk out of the first | duplicate, rename, slow down, change one pose |
+| slime-hop | a hop | squash and stretch, the same amount of slime, time in the air |
+| slime-net | a body that bends | mesh, auto weights, sway |
+| slime-face | a face that stays in shape | painting weights |
+| slime-spikes | spikes | moving mesh points over time |
+| trick-feet | feet on the ground | two-bone IK |
+| trick-clothes | a fire wizard | skins |
+| trick-fireflies | three lights on a ring | path constraint, position driver, opacity |
+| trick-dragon | a paper dragon | handles on a path, moves that come one after another |
+| trick-portal | stepping out of a portal | clipping window |
+| mix-fade | run into jump | mixer, fades |
+| mix-mask | hit while running | bone mask |
+| mix-aim | aim anywhere | directional blend |
+| own-cut | a head under a hat | where to cut a drawing and what to paint on |
+| own-kitten | a kitten from one picture | skeleton template, tying the picture to it |
+| own-walk | a walk on four legs | diagonal pairs, mirrored paste |
+| own-smock | a repainted figure | fetching a new drawing, keys stay |
+| own-film | a GIF and a sprite sheet | exports outside Godot |
+
+The texts are in `src/ui/course/more_plan.rs`, the figures in
+`src/ui/course/cast.rs`. The kittens are built by `cargo run --example make_kitten`.
+Tests walk through every lesson in the real editor: each opens with its first
+step to do, each step can be done, and a step that is undone opens again.
+
+## What went away in 0.7
+
+Until 0.6 there were two guided rig builds and 52 short exercises, one for each
+tool, on borrowed figures. Most repeated what the Pip lessons teach (bones, keys,
+curves, loops, events, sending to Godot) or only asked for a look at a finished
+rig. What they covered beyond that is now part of the lessons above: pictures
+that swap and skins, meshes, weights and deformation, IK, paths and clipping, the
+mixer, Smock links and exports. Progress in the Pip lessons is kept.
 
 ## Sources and design decisions
 
@@ -38,88 +76,3 @@ still for the eye.
 - [Figma Design for beginners](https://help.figma.com/hc/en-us/articles/30848209492887-Course-overview-Figma-Design-for-beginners-2025) and [Godot first 2D game](https://docs.godotengine.org/en/stable/getting_started/first_2d_game/index.html): carry one working project through progressive checkpoints, plus a separate finished reference.
 - [Unity editor tutorial framework](https://docs.unity3d.com/Packages/com.unity.learn.iet-framework@4.0/manual/index.html): guided tasks in real workspace, contextual feedback and control focus.
 - [Rive bones](https://rive.app/docs/editor/manipulating-shapes/bones), [keys](https://rive.app/docs/editor/animate-mode/keys), [interpolation](https://rive.app/docs/editor/animate-mode/interpolation-easing), [graph editor](https://rive.app/docs/editor/animate-mode/graph-editor): separate setup and animation, meaningful pose keys and easing.
-
-## Skill-lab audit
-
-| Existing ID | Real operation / outcome | Previous risk addressed or limitation |
-|---|---|---|
-| view | Pan, fit, animate, return Setup | Sequential real view changes, not reading a diagram |
-| parts | Hide and restore front-thigh | Actual named layer visibility |
-| smock | Open linked manifest and Images | Requires real external Smock project |
-| pivot | Draw joint from marked endpoints | Validate parent and geometry |
-| parent | Draw second joint under existing parent | Reject wrong hierarchy/pivot |
-| bind | Bind Upper arm plate and Forearm plate | Exact named slots and bones; preserve position |
-| skin | Activate named skin | Verify actual rendered skin mapping; checked wrong target and restore |
-| fk | Rotate target joint | Exact artist bone not unrelated change |
-| ik | Move hand target to solve | Verify actual solved endpoint |
-| walk | Inspect authored support poses | Study, not authored walk |
-| mesh | Split real mesh triangle | Validate new vertex/topology and weight |
-| weights | Edit normalized vertex influence | Require changed weight and normalized sum |
-| deform | Author middle deviation; inspect neutral endpoints | Target mesh and sparse keys |
-| keys | Create named Arm study; 0/1/2s poses | Phase advances only when required key exists |
-| curve | Change key interpolation, then inspect graph | Actual Bézier and graph |
-| timing | Retime middle pose | Same values and endpoint keys |
-| idle | Create Tail idle, change middle, match endpoints | Real loop; not just scrub |
-| flight | Inspect authored action stages | Study, not authored flight |
-| event | Add named event at contact | Target clip/time/name |
-| reuse | Observe real repeated texture | Study, not proof of authoring reuse |
-| swap | Author attachment changes at required times | Validate sequence |
-| transition | Adjust fade, inspect mixed result | Explicit real layer settings |
-| layer | Set bone mask and weight | Verify mask, weight, output |
-| additive | Set additive layer and driver | Verify active mix settings |
-| skinset | Activate specified outfit | Verify active set |
-| path | Change path point, preview followers | Real constraint edit and motion |
-| closedpath | Key driver at both loop endpoints | Preserve spacing and loop |
-| clip | Set correct clipping scope, inspect gaze | Verify scope and pupil geometry |
-| transform | Set rotation inheritance | Real target constraint and preview |
-| export | Write runtime bundle | Actual successful export |
-| finish | Export current rig/clip successfully | No checklist checkbox pretending artistic mastery |
-
-Per-lesson links open official documentation; content was written for Ply's controls rather than copied from those guides.
-
-## Coverage map: practical editor workshops
-
-The new fifteen workshops complement the original 31 labs. They mark actual
-editor state or successful file operations; optional controls below remain
-explicit practice/reference, not independently graded skills. Use a practice
-copy for experiments and Undo before a destructive edit.
-
-| Feature family | Hands-on lesson / check | Additional exact controls to try |
-|---|---|---|
-| Workspace, appearance | workspace-preferences; view | Ctrl+, theme/language/reduce motion, show grid/bones, fps/snap, drag properties and timeline splitters; F1 shortcuts, F11 fullscreen |
-| Files and artwork | image-import; two guided rigs; smock-refresh | file open/new/save-as; PNG/JPG; select slot and Import alternate; A attachment move, rest transform; Images → Look for a newer drawing, Relink, Edit in Smock, unlink; missing layers retained |
-| Bone editing | pivot, parent, bind, fk, rig-edit | G/R, X/Y/scale/length numeric control, Parent, safe Delete, Undo/Redo |
-| Slots and skins | parts, slot-motion, swap, skin, skinset, skin-create | Setup slot eye and Tint; base attachment; alternate image; skin overrides, set component order, activate/default, delete unused skin |
-| Mesh topology | mesh-create, mesh-outline, mesh | M, Auto-fit mesh, O manual outline, Enter, Create grid mesh, 1 Move, 2 Insert, 3 Remove, confirm topology replacement |
-| Weight/deform | weights, weight-paint, deform | W Inspect/Paint/Erase, choose bone, strength/radius, Auto weight, Smooth weights, Bind to slot, Set normalized weight; Animate M drag a vertex, K key mesh, Reset deform |
-| Constraints | constraint-create, ik, path-clip-create, path, closedpath, clip, transform | Rules + Two-bone IK / Flexible IK (one or two bones), bend, mix, stretch, target; Transform translate/rotate/scale mix and offset; Path points/weights/followers/closed/driver X; clipping polygon and first/last slots |
-| Animation and transport | keys, timing, idle, walk/flight (study), sheet-edit, event | new clip/duration, removal, Space preview, snap/fps, timeline first/previous/next/last keys, onion skin, separate event row, grouped Shift-click / drag / Delete / Undo, preview range Shift-drag |
-| Dope Sheet and curves | sheet-focus, curve, timing, sheet-edit | bone expansion, search (EN/VI), pinned-only, filter selected, zoom/footer/scroll, resize channel width, Summary all poses vs individual property, Curve graph, Bézier control handles; crowded key chooser |
-| Mixer | mix-create, transition, layer, additive, reuse | F3 create/select/remove preset, ordered layers, Override/Additive, masks and weights; start/end/fade-in/out/rate/phase; directional points and XY pad; use actual authored demos to inspect, no dense pose bake |
-| Output | export, finish, outputs | portable .ply save, runtime rig+textures+notice, PNG sequence+manifest, atlas PNG+regions; external [Godot setup](GUIDE.md#godot-runtime-setup) (ungraded) |
-
-The guided Owl and Klea are rigid cutout examples; the advanced source-authored
-artist files teach flexible weighted deformation, skins and complex blends.
-
-### Artist motion studies (optional sample pack)
-
-Install the **Artist Samples** pack from the Learn sidebar or File → Open sample.
-These six advanced labs launch an unsaved copy of an exact artist-authored rig;
-the installed original and its notices remain intact. They supplement rather
-than replace the beginner rig-building projects. Save your edited copy as a
-separate .ply; revisit its lesson and Continue saved practice to check it again.
-
-- [Raptor](https://esotericsoftware.com/spine-examples-raptor): retime the tail
-  and inspect the original rider hand IK in Setup.
-- [Spineboy](https://esotericsoftware.com/spine-examples-spineboy): compare a
-  running torso's Bézier and linear segment without adding keys.
-- [Alien](https://esotericsoftware.com/spine-examples-alien): adjust one head
-  stretch key within the authored jump.
-- [Goblins](https://github.com/EsotericSoftware/spine-runtimes/tree/0cc0803ea7003a51a1939b87262c8bedb4986494/examples/goblins): retime the
-  selected Goblin Girl skin's eye attachment while preserving the cyclic walk.
-- [Spinosaurus](https://github.com/EsotericSoftware/spine-runtimes/tree/0cc0803ea7003a51a1939b87262c8bedb4986494/examples/spinosaurus):
-  retime paired Scale X/Y keys in its menu animation.
-
-The motion gates check specific edited channels or constraint settings; opening
-a source project alone does not pass the lab. Source art is noncommercial and
-separately installed. Labs can be skipped without losing existing progress.

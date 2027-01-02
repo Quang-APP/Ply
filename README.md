@@ -6,7 +6,7 @@ A native Rust 2D skeletal animation editor for game art, designed for Godot.
 
 ![Ply 0.3: a figure sent from Smock, posed by dragging](docs/showcase/ply-030-animate.png)
 
-![The course: the shadow shows the pose to reach](docs/showcase/ply-050-course.png)
+![The course: what is wrong and what is right, side by side and moving](docs/showcase/ply-070-course.png)
 
 *[More editor views](SHOWCASE.md#editor-in-019).*
 
@@ -17,7 +17,7 @@ A native Rust 2D skeletal animation editor for game art, designed for Godot.
 - Animate with keyframes, curves, transitions and directional blends. Draw a box around keys, copy and paste them or a whole pose, and swap left and right for the other half of a walk. Rename and duplicate animations, make a whole animation or only some keys slower or faster, and watch in slow motion.
 - Let hair, tails and clothes sway by themselves, in the editor and in your game, where they also answer to how the figure runs and jumps.
 - Explore artist-authored rigs via **File → Open sample → Install artist pack…** ([guide](GUIDE.md#artist-samples)).
-- Learn by making one little wizard: ten lessons take Pip from loose parts to idle, walk, run, jump and attack, and into Godot. 52 short exercises cover every single tool.
+- Learn by doing: 31 short lessons in six chapters. One little wizard learns to walk, run, jump and attack and goes into Godot. Then faces, a slime, a paper dragon, a portal, mixing two moves at once, and your own drawings.
 - Send the figure into your Godot game with one press, and update it the same way. Or save an animation as a GIF, or as sprite sheets with a ready SpriteFrames file.
 
 **[10 native demo showcases](SHOWCASE.md)** · **[Full guide](GUIDE.md)** · **[Course outline](COURSE.md)**

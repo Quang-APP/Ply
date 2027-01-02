@@ -302,7 +302,7 @@ cp "$klea" "$home/drag.ply"
 capture drag-en --en 1360 850 "$home/drag.ply"
 capture default-en --en 1360 850
 capture default-vi --vi 820 560
-capture outfits-en --en 1360 850 "$(realpath assets/course/private-art/Mix-and-match.ply)"
+capture outfits-en --en 1360 850 "$(realpath assets/course/Lumen-MotionLab.ply)"
 
 capture contrast-dark --en 1360 850 --dark
 capture contrast-light --en 1360 850 --light
@@ -315,7 +315,7 @@ capture alignment-200-dark --en 1640 1120 --dark
 capture alignment-200-light --en 1640 1120 --light
 
 capture dope-dark --en 1360 850 --dark
-capture dope-dense-light --en 1360 850 --light "$(realpath assets/course/private-art/Owl.ply)"
+capture dope-dense-light --en 1360 850 --light "$(realpath assets/course/KittenWalk.ply)"
 
 python3 - "$home/overlap-events.ply" <<'PYTHON'
 import json,sys

@@ -1,6 +1,0 @@
-artist-tail|9|Raptor: a heavier tail|Raptor: cái đuôi nặng hơn|Move one key in a finished tail and feel its weight change.|Dời một key trong cái đuôi có sẵn và thấy độ nặng của nó đổi.
-artist-contact|9|Raptor: a hand that holds on|Raptor: bàn tay nắm chặt|Turn the rider's arm control off and on to see what keeps the hand on the horn.|Tắt rồi bật điều khiển tay người cưỡi để thấy cái gì giữ tay nắm trên sừng.
-artist-run-curve|9|Spineboy: the snap in a run|Spineboy: cái bật khi chạy|Make one part of the run go at an even speed, and see what gets lost.|Cho một đoạn chạy thành tốc độ đều và xem mất đi điều gì.
-artist-alien-jump|9|Alien: less stretch|Alien: giãn ít lại|Tone down the stretch of a finished jump and keep its shape readable.|Giảm độ giãn của cú nhảy có sẵn mà dáng vẫn rõ.
-artist-blink|9|Goblin Girl: a slower blink|Goblin Girl: chớp mắt chậm hơn|Hold the closed eye a little longer while she keeps walking.|Giữ mắt nhắm lâu hơn một chút trong lúc nhân vật vẫn đi.
-artist-stagger|9|Spinosaurus: a bouncing button|Spinosaurus: nút bấm nảy|Change when a menu button squashes and springs back.|Đổi thời điểm nút trong menu bẹp xuống và bật lên.

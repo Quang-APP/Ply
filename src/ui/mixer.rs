@@ -44,7 +44,7 @@ pub fn show(e:&mut Editor,ui:&mut Ui,r:Rect){
  let t=theme();ui.horizontal(|ui|{
   if icon_slot(ui,icons::LEFT,false,vec2(29.,31.),29.,16.,tr("Back to keyframes"),"Esc").clicked(){e.toggle_mixer();return}
   glyph(ui,icons::BLEND,tr("Animation mixer"));title(ui,tr("Mixer"));
-  ui.add_enabled_ui(e.selected_mix().is_some(),|ui|{if icon_slot(ui,if e.playing{icons::PAUSE}else{icons::PLAY},e.playing,vec2(31.,31.),29.,16.,tr("Play / pause"),"Space").clicked(){e.playing=!e.playing;e.frame_time=std::time::Instant::now();}});
+  ui.add_enabled_ui(e.selected_mix().is_some(),|ui|{if icon_slot(ui,if e.playing{icons::PAUSE}else{icons::PLAY},e.playing,vec2(31.,31.),29.,16.,tr("Play / pause"),"Space").clicked(){e.toggle_play();}});
   let mut id=e.mix_id.clone();let choices=e.project.scene.mixes.iter().map(|m|(Some(m.id.clone()),m.name.clone())).collect::<Vec<_>>();
   if combo(ui,"mix-select",&mut id,&choices,110.){e.mix_id=id;e.time=0.;e.pose_dirty=true;e.texture_dirty=true;}
   if icon_slot(ui,icons::PLUS,false,vec2(26.,31.),26.,16.,tr("New mix"),"").clicked(){e.add_mix();}
